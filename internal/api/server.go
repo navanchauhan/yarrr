@@ -157,14 +157,18 @@ func (s *Server) withIdempotency(next http.HandlerFunc) http.HandlerFunc {
 			next(w, r)
 			return
 		}
+		if len(key) < 8 || len(key) > 128 {
+			writeError(w, http.StatusBadRequest, "validation_error", "Idempotency-Key must be between 8 and 128 characters", false)
+			return
+		}
 		body, _ := io.ReadAll(r.Body)
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		sum := sha256.Sum256(body)
 		reqHash := hex.EncodeToString(sum[:])
 
 		if cached, ok, err := s.svc.Store.GetIdempotency(r.Context(), key); err == nil && ok {
-			if cached.RequestSHA256 != reqHash {
-				writeError(w, http.StatusConflict, "idempotency_conflict", "Idempotency-Key reused with different payload", false)
+			if cached.RequestSHA256 != reqHash || cached.Method != r.Method || cached.Path != r.URL.Path {
+				writeError(w, http.StatusConflict, "idempotency_conflict", "Idempotency-Key reused with different request", false)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
@@ -638,6 +642,14 @@ func (s *Server) handleRestoreRecycle(w http.ResponseWriter, r *http.Request) {
 	entry, err := s.svc.Recycle.Restore(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "not_found", "recycle entry not found", false)
+		return
+	}
+	if errors.Is(err, recycle.ErrRestoreCollision) {
+		writeError(w, http.StatusConflict, "restore_collision", err.Error(), false)
+		return
+	}
+	if errors.Is(err, recycle.ErrRestoreOutOfBounds) {
+		writeError(w, http.StatusBadRequest, "restore_out_of_bounds", err.Error(), false)
 		return
 	}
 	if err != nil {

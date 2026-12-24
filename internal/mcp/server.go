@@ -153,6 +153,9 @@ func (s *Server) HandleRPC(ctx context.Context, req rpcRequest) rpcResponse {
 }
 
 func (s *Server) handleResourceRead(ctx context.Context, req rpcRequest) rpcResponse {
+	if principal, ok := auth.PrincipalFromContext(ctx); ok && !principal.HasScope("yarrr:read") {
+		return rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32003, Message: "forbidden: scope yarrr:read required"}}
+	}
 	var p struct {
 		URI string `json:"uri"`
 	}

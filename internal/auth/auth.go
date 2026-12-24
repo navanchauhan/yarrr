@@ -159,6 +159,9 @@ func (a *Authenticator) verifyJWT(ctx context.Context, token string) (Principal,
 		return Principal{}, err
 	}
 
+	if hdr.Alg != "RS256" && hdr.Alg != "EdDSA" {
+		return Principal{}, fmt.Errorf("unsupported jwt alg %q", hdr.Alg)
+	}
 	pub, err := a.getPublicKey(ctx, hdr.Kid)
 	if err != nil {
 		return Principal{}, err
@@ -196,11 +199,12 @@ func (a *Authenticator) verifyJWT(ctx context.Context, token string) (Principal,
 		return Principal{}, err
 	}
 	var claims struct {
-		Iss   string `json:"iss"`
-		Sub   string `json:"sub"`
-		Exp   int64  `json:"exp"`
-		Aud   any    `json:"aud"`
-		Scope string `json:"scope"`
+		Iss   string   `json:"iss"`
+		Sub   string   `json:"sub"`
+		Exp   int64    `json:"exp"`
+		Nbf   int64    `json:"nbf"`
+		Aud   any      `json:"aud"`
+		Scope string   `json:"scope"`
 		Scp   []string `json:"scp"`
 	}
 	if err := json.Unmarshal(claimBytes, &claims); err != nil {
@@ -209,8 +213,12 @@ func (a *Authenticator) verifyJWT(ctx context.Context, token string) (Principal,
 	if strings.TrimRight(claims.Iss, "/") != strings.TrimRight(a.OIDC.IssuerURL, "/") {
 		return Principal{}, errors.New("jwt issuer mismatch")
 	}
-	if claims.Exp <= time.Now().Unix() {
+	nowUnix := time.Now().Unix()
+	if claims.Exp <= nowUnix {
 		return Principal{}, errors.New("jwt expired")
+	}
+	if claims.Nbf > 0 && claims.Nbf > nowUnix {
+		return Principal{}, errors.New("jwt not yet valid (nbf)")
 	}
 	if a.OIDC.Audience != "" && !matchesAud(claims.Aud, a.OIDC.Audience) {
 		return Principal{}, errors.New("jwt audience mismatch")
