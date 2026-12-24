@@ -96,6 +96,21 @@
         "unreleased_downloads": 0,
         "released_library_status_after_watcher": "available"
       }
+    },
+    {
+      "id": "PIPE-ADOPT-SEED-01",
+      "description": "Adopt a foreign multi-file .torrent whose video file already exists in the Jellyfin library under a different filename: dry-run reports reclaimable bytes without side effects; apply compacts non-media files into .partfile, verifies 100% SHA-1 piece integrity against the library file, starts seeding with zero duplication, and survives daemon restart",
+      "input": {
+        "dry_run_then_apply": true,
+        "restart_daemon": true
+      },
+      "expected": {
+        "verified_pieces_match_total": true,
+        "terminal_download_status": "seeding",
+        "zero_duplication_relocated": true,
+        "source_files_untouched": true,
+        "survives_restart_seeding": true
+      }
     }
   ]
 }

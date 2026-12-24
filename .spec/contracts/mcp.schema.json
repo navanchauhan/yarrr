@@ -183,6 +183,23 @@
           "approve_upgrade": { "type": "boolean" }
         }
       }
+    },
+    {
+      "name": "yarrr_torrents_adopt",
+      "description": "Dry-run preview or adopt foreign .torrent files (single torrent or qBittorrent BT_backup directory) into zero-duplication AirVPN seeding against existing library files with 100% SHA-1 piece verification (never deletes source files).",
+      "read_only": false,
+      "required_scope": "yarrr:write",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "torrent_path": { "type": "string" },
+          "backup_dir": { "type": "string" },
+          "source_dirs": { "type": "array", "items": { "type": "string" } },
+          "categories": { "type": "array", "items": { "type": "string" } },
+          "dry_run": { "type": "boolean" },
+          "limit": { "type": "integer", "minimum": 1 }
+        }
+      }
     }
   ],
   "resources": [

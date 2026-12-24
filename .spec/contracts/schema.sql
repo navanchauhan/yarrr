@@ -161,6 +161,7 @@ CREATE TABLE IF NOT EXISTS downloads (
     seed_ratio REAL NOT NULL DEFAULT 0.0 CHECK (seed_ratio >= 0.0),
     staging_path TEXT,
     partfile_path TEXT,
+    metainfo_path TEXT,
     last_progress_at TEXT,
     metadata_started_at TEXT,
     error_code TEXT,
@@ -178,6 +179,7 @@ CREATE TABLE IF NOT EXISTS torrent_file_maps (
     torrent_byte_length INTEGER NOT NULL CHECK (torrent_byte_length >= 0),
     storage_kind TEXT NOT NULL CHECK (storage_kind IN ('staging', 'library_relocated', 'boundary_partfile', 'skipped')),
     disk_path TEXT,
+    partfile_offset INTEGER NOT NULL DEFAULT 0 CHECK (partfile_offset >= 0),
     media_file_id TEXT REFERENCES media_files(id) ON DELETE SET NULL,
     UNIQUE (download_id, torrent_file_index)
 );

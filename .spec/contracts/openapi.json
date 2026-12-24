@@ -338,6 +338,28 @@
         "responses": { "204": { "description": "Removed" } }
       }
     },
+    "/api/v1/torrents/adopt": {
+      "post": {
+        "operationId": "adoptForeignTorrent",
+        "summary": "Adopt a foreign .torrent file (e.g. from qBittorrent), map media files to existing library files with zero duplication, compact non-media files into .partfile, verify 100% SHA-1 piece integrity, and start seeding over AirVPN (dry_run defaults to true; never deletes source files)",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "200": { "description": "Dry-run plan or verified seeding adoption result" },
+          "400": { "description": "Validation or unmatched torrent error" },
+          "409": { "description": "Torrent already tracked or SHA-1 verification failed" }
+        }
+      }
+    },
+    "/api/v1/torrents/adopt-batch": {
+      "post": {
+        "operationId": "adoptForeignTorrentsBatch",
+        "summary": "Scan a foreign torrent backup directory (e.g. qBittorrent BT_backup) with optional category filtering, dry-run match against indexed library files, and optionally verify & adopt into zero-duplication AirVPN seeding",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "200": { "description": "Batch adoption summary and per-torrent results" }
+        }
+      }
+    },
     "/api/v1/airvpn/status": {
       "get": { "operationId": "getAirVPNStatus", "summary": "Inspect AirVPN WireGuard tunnel state, active server, forwarded port, and kill-switch status", "responses": { "200": { "description": "AirVPN status" } } }
     },
