@@ -76,12 +76,19 @@ type TraktConfig struct {
 	AccessTokenEnv  string `json:"access_token_env"`
 }
 
+type OpenSubtitlesConfig struct {
+	BaseURL     string `json:"base_url"`
+	APIKeyEnv   string `json:"api_key_env"`
+	UsernameEnv string `json:"username_env,omitempty"`
+	PasswordEnv string `json:"password_env,omitempty"`
+}
+
 type ProvidersConfig struct {
-	TMDB          ProviderEndpoint `json:"tmdb"`
-	TVDB          ProviderEndpoint `json:"tvdb"`
-	OpenSubtitles ProviderEndpoint `json:"opensubtitles"`
-	Jellyfin      ProviderEndpoint `json:"jellyfin"`
-	Trakt         TraktConfig      `json:"trakt"`
+	TMDB          ProviderEndpoint    `json:"tmdb"`
+	TVDB          ProviderEndpoint    `json:"tvdb"`
+	OpenSubtitles OpenSubtitlesConfig `json:"opensubtitles"`
+	Jellyfin      ProviderEndpoint    `json:"jellyfin"`
+	Trakt         TraktConfig         `json:"trakt"`
 }
 
 type Config struct {
@@ -131,7 +138,7 @@ func Default() Config {
 		Providers: ProvidersConfig{
 			TMDB:          ProviderEndpoint{BaseURL: "https://api.themoviedb.org/3", APIKeyEnv: "YARRR_TMDB_API_KEY"},
 			TVDB:          ProviderEndpoint{BaseURL: "https://api4.thetvdb.com/v4", APIKeyEnv: "YARRR_TVDB_API_KEY"},
-			OpenSubtitles: ProviderEndpoint{BaseURL: "https://api.opensubtitles.com/api/v1", APIKeyEnv: "YARRR_OPENSUBTITLES_API_KEY"},
+			OpenSubtitles: OpenSubtitlesConfig{BaseURL: "https://api.opensubtitles.com/api/v1", APIKeyEnv: "YARRR_OPENSUBTITLES_API_KEY", UsernameEnv: "YARRR_OPENSUBTITLES_USERNAME", PasswordEnv: "YARRR_OPENSUBTITLES_PASSWORD"},
 			Jellyfin:      ProviderEndpoint{APIKeyEnv: "YARRR_JELLYFIN_API_KEY"},
 			Trakt:         TraktConfig{BaseURL: "https://api.trakt.tv", ClientIDEnv: "YARRR_TRAKT_CLIENT_ID", ClientSecretEnv: "YARRR_TRAKT_CLIENT_SECRET", AccessTokenEnv: "YARRR_TRAKT_ACCESS_TOKEN"},
 		},

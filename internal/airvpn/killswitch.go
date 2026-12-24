@@ -18,6 +18,7 @@ var (
 type TunnelBackend interface {
 	DialContext(ctx context.Context, network, addr string) (net.Conn, error)
 	ListenTCP(port int) (net.Listener, error)
+	ListenPacket(port int) (net.PacketConn, error)
 	LookupHost(ctx context.Context, host string) ([]string, error)
 	Close() error
 }
@@ -30,6 +31,7 @@ type TunnelFactory func(ctx context.Context, wgCfg WireGuardConfig, forwardedPor
 type BitTorrentTransport interface {
 	DialContext(ctx context.Context, network, addr string) (net.Conn, error)
 	ListenTCP(ctx context.Context) (net.Listener, error)
+	ListenPacket(network, addr string) (net.PacketConn, error)
 	LookupHost(ctx context.Context, host string) ([]string, error)
 	IsAllowed() bool
 }
@@ -45,6 +47,7 @@ type Manager struct {
 	factory       TunnelFactory
 	apiClient     *APIClient
 	onTunnelDown  func()
+	onTunnelUp    func()
 }
 
 func NewManager(enabled bool, wgCfg WireGuardConfig, forwardedPort int, apiClient *APIClient, factory TunnelFactory) *Manager {
@@ -65,6 +68,12 @@ func NewManager(enabled bool, wgCfg WireGuardConfig, forwardedPort int, apiClien
 func (m *Manager) SetOnTunnelDown(fn func()) {
 	m.mu.Lock()
 	m.onTunnelDown = fn
+	m.mu.Unlock()
+}
+
+func (m *Manager) SetOnTunnelUp(fn func()) {
+	m.mu.Lock()
+	m.onTunnelUp = fn
 	m.mu.Unlock()
 }
 
@@ -116,7 +125,11 @@ func (m *Manager) Connect(ctx context.Context) error {
 	}
 	m.backend = backend
 	m.state = domain.AirVPNUp
+	upCB := m.onTunnelUp
 	m.mu.Unlock()
+	if upCB != nil {
+		upCB()
+	}
 	return nil
 }
 
@@ -227,6 +240,23 @@ func (m *Manager) ListenTCP(ctx context.Context) (net.Listener, error) {
 	return backend.ListenTCP(port)
 }
 
+func (m *Manager) ListenPacket(network, addr string) (net.PacketConn, error) {
+	m.mu.RLock()
+	enabled := m.enabled
+	state := m.state
+	backend := m.backend
+	port := m.forwardedPort
+	m.mu.RUnlock()
+
+	if !enabled {
+		return net.ListenPacket(network, addr)
+	}
+	if state != domain.AirVPNUp || backend == nil {
+		return nil, ErrVPNFailClosed
+	}
+	return backend.ListenPacket(port)
+}
+
 func (m *Manager) LookupHost(ctx context.Context, host string) ([]string, error) {
 	m.mu.RLock()
 	enabled := m.enabled
@@ -277,6 +307,15 @@ func (b *LoopbackBackend) ListenTCP(port int) (net.Listener, error) {
 		return net.Listen("tcp", "127.0.0.1:0")
 	}
 	return ln, err
+}
+
+func (b *LoopbackBackend) ListenPacket(port int) (net.PacketConn, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.closed {
+		return nil, ErrVPNFailClosed
+	}
+	return net.ListenPacket("udp", "127.0.0.1:0")
 }
 
 func (b *LoopbackBackend) LookupHost(_ context.Context, host string) ([]string, error) {

@@ -77,6 +77,10 @@ func (b *wireGuardNetstackBackend) ListenTCP(port int) (net.Listener, error) {
 	return b.tnet.ListenTCP(&net.TCPAddr{Port: port})
 }
 
+func (b *wireGuardNetstackBackend) ListenPacket(port int) (net.PacketConn, error) {
+	return b.tnet.ListenUDP(&net.UDPAddr{Port: port})
+}
+
 func (b *wireGuardNetstackBackend) LookupHost(ctx context.Context, host string) ([]string, error) {
 	return b.tnet.LookupContextHost(ctx, host)
 }

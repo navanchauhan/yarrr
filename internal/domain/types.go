@@ -221,6 +221,7 @@ type Download struct {
 	Protocol                  Protocol       `json:"protocol"`
 	ReleaseID                 string         `json:"release_id"`
 	ReleaseTitle              string         `json:"release_title"`
+	DownloadURL               string         `json:"download_url,omitempty"`
 	InfoHash                  string         `json:"info_hash,omitempty"`
 	Status                    DownloadStatus `json:"status"`
 	ProgressPct               float64        `json:"progress_pct"`

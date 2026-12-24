@@ -38,9 +38,10 @@ type Services struct {
 	Organizer     *organizer.Service
 	Recycle       *recycle.Manager
 	Subtitles     *subtitles.OpenSubtitlesClient
-	Jellyfin      *jellyfin.Client
-	Trakt         *trakt.Client
-	MCPHandler    http.Handler
+	Jellyfin         *jellyfin.Client
+	Trakt            *trakt.Client
+	MCPHandler       http.Handler
+	OnDownloadQueued func()
 }
 
 type Server struct {
@@ -74,6 +75,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /.well-known/oauth-protected-resource", s.handleOAuthResource)
 
 	s.mux.Handle("GET /api/v1/discover/search", s.protect("yarrr:read", s.handleDiscoverSearch))
+	s.mux.Handle("GET /api/v1/root-folders", s.protect("yarrr:read", s.handleListRootFolders))
+	s.mux.Handle("POST /api/v1/root-folders", s.protect("yarrr:write", s.handleCreateRootFolder))
 	s.mux.Handle("POST /api/v1/library/adopt", s.protect("yarrr:write", s.handleAdoptLibrary))
 	s.mux.Handle("POST /api/v1/library/rename", s.protect("yarrr:write", s.handleRenameLibrary))
 
@@ -244,6 +247,29 @@ func (s *Server) handleDiscoverSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"results": res})
+}
+
+func (s *Server) handleListRootFolders(w http.ResponseWriter, r *http.Request) {
+	list, err := s.svc.Store.ListRootFolders(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store_error", err.Error(), true)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"root_folders": list})
+}
+
+func (s *Server) handleCreateRootFolder(w http.ResponseWriter, r *http.Request) {
+	var rf domain.RootFolder
+	if err := json.NewDecoder(r.Body).Decode(&rf); err != nil || rf.Path == "" || rf.MediaType == "" {
+		writeError(w, http.StatusBadRequest, "validation_error", "media_type and path required", false)
+		return
+	}
+	saved, err := s.svc.Store.CreateRootFolder(r.Context(), rf)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "root_folder_error", err.Error(), false)
+		return
+	}
+	writeJSON(w, http.StatusCreated, saved)
 }
 
 func (s *Server) handleAdoptLibrary(w http.ResponseWriter, r *http.Request) {
@@ -509,6 +535,7 @@ func (s *Server) handleGrabRelease(w http.ResponseWriter, r *http.Request) {
 		Protocol       domain.Protocol `json:"protocol"`
 		ReleaseID      string          `json:"release_id"`
 		ReleaseTitle   string          `json:"release_title"`
+		DownloadURL    string          `json:"download_url"`
 		InfoHash       string          `json:"info_hash"`
 		ApproveUpgrade bool            `json:"approve_upgrade"`
 	}
@@ -546,6 +573,7 @@ func (s *Server) handleGrabRelease(w http.ResponseWriter, r *http.Request) {
 		Protocol:     body.Protocol,
 		ReleaseID:    body.ReleaseID,
 		ReleaseTitle: body.ReleaseTitle,
+		DownloadURL:  body.DownloadURL,
 		InfoHash:     body.InfoHash,
 		Status:       status,
 	})
@@ -556,6 +584,9 @@ func (s *Server) handleGrabRelease(w http.ResponseWriter, r *http.Request) {
 	_, _ = s.svc.Store.EmitEvent(r.Context(), "download.queued", "download", dl.ID, map[string]any{
 		"protocol": dl.Protocol, "release_id": dl.ReleaseID, "status": dl.Status,
 	})
+	if s.svc.OnDownloadQueued != nil {
+		s.svc.OnDownloadQueued()
+	}
 	writeJSON(w, http.StatusAccepted, dl)
 }
 

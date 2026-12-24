@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"flag"
 	"fmt"
 	"net/http"
@@ -28,19 +29,29 @@ import (
 	"github.com/navanchauhan/yarrr/internal/subtitles"
 	"github.com/navanchauhan/yarrr/internal/trakt"
 	"github.com/navanchauhan/yarrr/internal/usenet"
+	"github.com/navanchauhan/yarrr/internal/worker"
 )
 
-const Version = "0.1.0"
+const Version = "0.2.0"
+
+type runtimeOpts struct {
+	TwinMode bool // Localhost-only offline twin mode (loopback VPN backend + insecure localhost NNTP TLS + no external DHT)
+}
 
 type runtimeApp struct {
 	Store     *store.Store
 	AirVPN    *airvpn.Manager
 	BT        *bittorrent.Engine
+	Worker    *worker.Worker
 	APIServer *api.Server
 	MCPServer *mcp.Server
 }
 
-func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory) (*runtimeApp, error) {
+func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory, opts ...runtimeOpts) (*runtimeApp, error) {
+	var opt runtimeOpts
+	if len(opts) > 0 {
+		opt = opts[0]
+	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -58,7 +69,13 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory) (*runti
 		}
 	}
 	if tunnelFactory == nil {
-		tunnelFactory = newWireGuardNetstackBackend
+		if opt.TwinMode {
+			tunnelFactory = func(_ context.Context, _ airvpn.WireGuardConfig, _ int) (airvpn.TunnelBackend, error) {
+				return airvpn.NewLoopbackBackend(), nil
+			}
+		} else {
+			tunnelFactory = newWireGuardNetstackBackend
+		}
 	}
 	var vpnAPI *airvpn.APIClient
 	if key := config.ResolveSecret(cfg.AirVPN.APIKeyEnv); key != "" || cfg.AirVPN.APIBaseURL != "" {
@@ -66,16 +83,20 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory) (*runti
 	}
 	vpnMgr := airvpn.NewManager(cfg.AirVPN.Enabled, wgCfg, cfg.AirVPN.ForwardedPort, vpnAPI, tunnelFactory)
 	btEngine := bittorrent.NewEngine(vpnMgr)
-	vpnMgr.SetOnTunnelDown(btEngine.PauseForVPNDown)
 
 	var usenetCli *usenet.Client
 	if len(cfg.Usenet.Servers) > 0 {
 		s0 := cfg.Usenet.Servers[0]
+		var tlsCfg *tls.Config
+		if opt.TwinMode && (s0.Host == "127.0.0.1" || s0.Host == "localhost") {
+			tlsCfg = &tls.Config{InsecureSkipVerify: true, ServerName: s0.Host} // Local self-signed NNTP twin only
+		}
 		usenetCli = usenet.NewClient(usenet.ServerSpec{
 			Name:           s0.Name,
 			Host:           s0.Host,
 			Port:           s0.Port,
 			TLS:            s0.TLS,
+			TLSConfig:      tlsCfg,
 			MaxConnections: s0.MaxConnections,
 			Username:       config.ResolveSecret(s0.UsernameEnv),
 			Password:       config.ResolveSecret(s0.PasswordEnv),
@@ -89,6 +110,8 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory) (*runti
 	recMgr := recycle.NewManager(st)
 	orgSvc := organizer.NewService(st, recMgr)
 	subCli := subtitles.NewOpenSubtitlesClient(cfg.Providers.OpenSubtitles.BaseURL, config.ResolveSecret(cfg.Providers.OpenSubtitles.APIKeyEnv), nil, st)
+	subCli.Username = config.ResolveSecret(cfg.Providers.OpenSubtitles.UsernameEnv)
+	subCli.Password = config.ResolveSecret(cfg.Providers.OpenSubtitles.PasswordEnv)
 	jfCli := jellyfin.NewClient(cfg.Providers.Jellyfin.BaseURL, config.ResolveSecret(cfg.Providers.Jellyfin.APIKeyEnv), nil, st)
 	trkCli := trakt.NewClient(
 		cfg.Providers.Trakt.BaseURL,
@@ -97,6 +120,24 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory) (*runti
 		config.ResolveSecret(cfg.Providers.Trakt.AccessTokenEnv),
 		nil, st,
 	)
+
+	dlWorker := worker.New(worker.Deps{
+		Store:       st,
+		AirVPN:      vpnMgr,
+		Usenet:      usenetCli,
+		Organizer:   orgSvc,
+		Recycle:     recMgr,
+		Subtitles:   subCli,
+		Jellyfin:    jfCli,
+		StagingDir:  cfg.BitTorrent.StagingDir,
+		PartfileDir: cfg.BitTorrent.PartfileDir,
+		DisableDHT:  opt.TwinMode,
+	})
+	vpnMgr.SetOnTunnelDown(func() {
+		btEngine.PauseForVPNDown()
+		dlWorker.PauseForVPNDown()
+	})
+	vpnMgr.SetOnTunnelUp(dlWorker.ResumePausedVPN)
 
 	mcpSrv := mcp.NewServer(mcp.Deps{
 		Version: Version, Store: st, Catalog: catSvc, Indexers: idxAgg,
@@ -111,28 +152,33 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory) (*runti
 		Version: Version, Store: st, Auth: authenticator, Catalog: catSvc,
 		Indexers: idxAgg, AirVPN: vpnMgr, Usenet: usenetCli, Organizer: orgSvc,
 		Recycle: recMgr, Subtitles: subCli, Jellyfin: jfCli, Trakt: trkCli,
-		MCPHandler: mcpHTTP,
+		MCPHandler:       mcpHTTP,
+		OnDownloadQueued: dlWorker.Notify,
 	})
 
 	return &runtimeApp{
 		Store:     st,
 		AirVPN:    vpnMgr,
 		BT:        btEngine,
+		Worker:    dlWorker,
 		APIServer: apiSrv,
 		MCPServer: mcpSrv,
 	}, nil
 }
 
-func loadConfigFlag(args []string) (config.Config, error) {
+func loadConfigFlag(args []string) (config.Config, runtimeOpts, error) {
 	fs := flag.NewFlagSet("yarrr", flag.ContinueOnError)
 	cfgPath := fs.String("config", "", "path to yarrr config JSON")
+	twinMode := fs.Bool("twin-mode", false, "localhost-only offline twin mode for black-box conformance")
 	if err := fs.Parse(args); err != nil {
-		return config.Config{}, err
+		return config.Config{}, runtimeOpts{}, err
 	}
+	opt := runtimeOpts{TwinMode: *twinMode}
 	if *cfgPath != "" {
-		return config.LoadFile(*cfgPath)
+		cfg, err := config.LoadFile(*cfgPath)
+		return cfg, opt, err
 	}
-	return config.Default(), nil
+	return config.Default(), opt, nil
 }
 
 func main() {
@@ -144,12 +190,12 @@ func main() {
 	case "version":
 		fmt.Println("yarrr", Version)
 	case "serve":
-		cfg, err := loadConfigFlag(os.Args[2:])
+		cfg, opt, err := loadConfigFlag(os.Args[2:])
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "config error: %s\n", domain.RedactSecrets(err.Error()))
 			os.Exit(1)
 		}
-		app, err := buildRuntime(cfg, nil)
+		app, err := buildRuntime(cfg, nil, opt)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "init error: %s\n", domain.RedactSecrets(err.Error()))
 			os.Exit(1)
@@ -159,12 +205,14 @@ func main() {
 
 		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer stop()
-		if cfg.AirVPN.Enabled && cfg.AirVPN.WireGuardConfigPath != "" {
+		if cfg.AirVPN.Enabled && (cfg.AirVPN.WireGuardConfigPath != "" || opt.TwinMode) {
 			if err := app.AirVPN.Connect(ctx); err != nil {
-				// Fail-closed: HTTP API still comes up in degraded state so operators/agents can inspect/fix AirVPN.
 				fmt.Fprintf(os.Stderr, "airvpn fail-closed warning: %s\n", domain.RedactSecrets(err.Error()))
 			}
 		}
+
+		// Launch asynchronous background download & post-processing worker
+		go app.Worker.Start(ctx)
 
 		srv := &http.Server{
 			Addr:              cfg.Server.ListenAddr,
@@ -188,12 +236,12 @@ func main() {
 			fmt.Fprintln(os.Stderr, "usage: yarrr mcp stdio [--config path]")
 			os.Exit(2)
 		}
-		cfg, err := loadConfigFlag(os.Args[3:])
+		cfg, opt, err := loadConfigFlag(os.Args[3:])
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "config error: %v\n", err)
 			os.Exit(1)
 		}
-		app, err := buildRuntime(cfg, nil)
+		app, err := buildRuntime(cfg, nil, opt)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "init error: %v\n", err)
 			os.Exit(1)

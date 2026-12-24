@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/navanchauhan/yarrr/internal/domain"
@@ -19,11 +20,17 @@ import (
 )
 
 // OpenSubtitlesClient implements OpenSubtitles REST API v1 (sole v1 subtitle provider per RULING-03).
+// Supports both application Api-Key and optional user login (POST /login) for full account/VIP quota.
 type OpenSubtitlesClient struct {
 	BaseURL    string
 	APIKey     string
+	Username   string
+	Password   string
 	HTTPClient *http.Client
 	Store      *store.Store
+
+	mu        sync.Mutex
+	userToken string
 }
 
 func NewOpenSubtitlesClient(baseURL, apiKey string, httpClient *http.Client, st *store.Store) *OpenSubtitlesClient {
@@ -68,6 +75,58 @@ func (c *OpenSubtitlesClient) SearchAndDownload(ctx context.Context, req FetchRe
 	return downloaded, nil
 }
 
+func (c *OpenSubtitlesClient) ensureUserToken(ctx context.Context) string {
+	if c.Username == "" || c.Password == "" {
+		return ""
+	}
+	c.mu.Lock()
+	if c.userToken != "" {
+		tok := c.userToken
+		c.mu.Unlock()
+		return tok
+	}
+	c.mu.Unlock()
+
+	body, _ := json.Marshal(map[string]string{"username": c.Username, "password": c.Password})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/login", bytes.NewReader(body))
+	if err != nil {
+		return ""
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "Yarrr v0.1")
+	if c.APIKey != "" {
+		req.Header.Set("Api-Key", c.APIKey)
+	}
+	resp, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return ""
+	}
+	var loginRes struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&loginRes); err != nil {
+		return ""
+	}
+	c.mu.Lock()
+	c.userToken = loginRes.Token
+	c.mu.Unlock()
+	return loginRes.Token
+}
+
+func (c *OpenSubtitlesClient) applyAuth(ctx context.Context, req *http.Request) {
+	req.Header.Set("User-Agent", "Yarrr v0.1")
+	if c.APIKey != "" {
+		req.Header.Set("Api-Key", c.APIKey)
+	}
+	if tok := c.ensureUserToken(ctx); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+}
+
 func (c *OpenSubtitlesClient) fetchOneLanguage(ctx context.Context, req FetchRequest, lang string) (*domain.Subtitle, error) {
 	q := url.Values{"languages": {lang}}
 	if req.TMDBID > 0 {
@@ -86,10 +145,7 @@ func (c *OpenSubtitlesClient) fetchOneLanguage(ctx context.Context, req FetchReq
 	if err != nil {
 		return nil, err
 	}
-	if c.APIKey != "" {
-		searchReq.Header.Set("Api-Key", c.APIKey)
-	}
-	searchReq.Header.Set("User-Agent", "Yarrr v0.1")
+	c.applyAuth(ctx, searchReq)
 	resp, err := c.HTTPClient.Do(searchReq)
 	if err != nil {
 		return nil, err
@@ -127,9 +183,7 @@ func (c *OpenSubtitlesClient) fetchOneLanguage(ctx context.Context, req FetchReq
 		return nil, err
 	}
 	dlReq.Header.Set("Content-Type", "application/json")
-	if c.APIKey != "" {
-		dlReq.Header.Set("Api-Key", c.APIKey)
-	}
+	c.applyAuth(ctx, dlReq)
 	dlResp, err := c.HTTPClient.Do(dlReq)
 	if err != nil {
 		return nil, err

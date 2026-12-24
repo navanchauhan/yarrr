@@ -159,6 +159,7 @@ CREATE TABLE IF NOT EXISTS downloads (
     protocol TEXT NOT NULL CHECK (protocol IN ('usenet', 'bittorrent')),
     release_id TEXT NOT NULL,
     release_title TEXT NOT NULL,
+    download_url TEXT,
     info_hash TEXT,
     status TEXT NOT NULL CHECK (status IN (
         'queued', 'fetching_metadata', 'downloading', 'verifying', 'unpacking',
@@ -300,6 +301,8 @@ func Open(dbPath string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("apply schema DDL: %w", err)
 	}
+	// Non-destructive column migration for existing SQLite databases.
+	_, _ = db.Exec(`ALTER TABLE downloads ADD COLUMN download_url TEXT;`)
 
 	s := &Store{
 		db:          db,
@@ -339,9 +342,9 @@ func (s *Store) seedDefaults(ctx context.Context) error {
 	}
 	// Seed built-in indexers: NZBgeek, TPB, YTS enabled; LimeTorrents strictly disabled by default (RULING-03).
 	defaultIndexers := []domain.Indexer{
-		{ID: "idx-nzbgeek", Name: "NZBgeek", Kind: "newznab", Protocol: domain.ProtocolUsenet, Enabled: true, BaseURL: "https://api.nzbgeek.info", Priority: 10, TimeoutMS: 15000, ConfigJSON: "{}"},
+		{ID: "idx-nzbgeek", Name: "NZBgeek", Kind: "newznab", Protocol: domain.ProtocolUsenet, Enabled: true, BaseURL: "https://api.nzbgeek.info/api", Priority: 10, TimeoutMS: 15000, ConfigJSON: "{}", SecretRef: "YARRR_NZBGEEK_API_KEY"},
 		{ID: "idx-tpb", Name: "The Pirate Bay", Kind: "native_tpb", Protocol: domain.ProtocolBitTorrent, Enabled: true, BaseURL: "https://apibay.org", Priority: 40, TimeoutMS: 15000, ConfigJSON: "{}"},
-		{ID: "idx-yts", Name: "YTS", Kind: "native_yts", Protocol: domain.ProtocolBitTorrent, Enabled: true, BaseURL: "https://yts.mx/api/v2", Priority: 45, TimeoutMS: 15000, ConfigJSON: "{}"},
+		{ID: "idx-yts", Name: "YTS", Kind: "native_yts", Protocol: domain.ProtocolBitTorrent, Enabled: true, BaseURL: "https://yts.rs/api/v2", Priority: 45, TimeoutMS: 15000, ConfigJSON: "{}"},
 		{ID: "idx-limetorrents", Name: "LimeTorrents", Kind: "native_limetorrents", Protocol: domain.ProtocolBitTorrent, Enabled: false, BaseURL: "https://www.limetorrents.lol", Priority: 90, TimeoutMS: 15000, ConfigJSON: `{"shipped_disabled_by_default":true}`},
 	}
 	for _, idx := range defaultIndexers {
@@ -919,18 +922,20 @@ func (s *Store) UpsertDownload(ctx context.Context, d domain.Download) (domain.D
 	}
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO downloads(
-			id, media_item_id, episode_id, indexer_id, protocol, release_id, release_title, info_hash,
+			id, media_item_id, episode_id, indexer_id, protocol, release_id, release_title, download_url, info_hash,
 			status, progress_pct, bytes_total, bytes_done, bytes_uploaded, seed_ratio,
 			staging_path, partfile_path, last_progress_at, metadata_started_at, error_code, error_message
-		) VALUES (?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, NULLIF(?, ''), NULLIF(?, ''))
+		) VALUES (?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, NULLIF(?, ''), NULLIF(?, ''))
 		ON CONFLICT(id) DO UPDATE SET
+			download_url=COALESCE(NULLIF(excluded.download_url, ''), downloads.download_url),
+			info_hash=COALESCE(NULLIF(excluded.info_hash, ''), downloads.info_hash),
 			status=excluded.status, progress_pct=excluded.progress_pct, bytes_total=excluded.bytes_total,
 			bytes_done=excluded.bytes_done, bytes_uploaded=excluded.bytes_uploaded, seed_ratio=excluded.seed_ratio,
 			staging_path=excluded.staging_path, partfile_path=excluded.partfile_path,
 			last_progress_at=excluded.last_progress_at, metadata_started_at=excluded.metadata_started_at,
 			error_code=excluded.error_code, error_message=excluded.error_message,
 			updated_at=strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
-		d.ID, d.MediaItemID, d.EpisodeID, d.IndexerID, string(d.Protocol), d.ReleaseID, d.ReleaseTitle, d.InfoHash,
+		d.ID, d.MediaItemID, d.EpisodeID, d.IndexerID, string(d.Protocol), d.ReleaseID, d.ReleaseTitle, d.DownloadURL, d.InfoHash,
 		string(d.Status), d.ProgressPct, d.BytesTotal, d.BytesDone, d.BytesUploaded, d.SeedRatio,
 		d.StagingPath, d.PartfilePath, lastProg, metaStart, d.ErrorCode, domain.RedactSecrets(d.ErrorMessage),
 	)
@@ -939,7 +944,7 @@ func (s *Store) UpsertDownload(ctx context.Context, d domain.Download) (domain.D
 
 func (s *Store) ListDownloads(ctx context.Context) ([]domain.Download, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT d.id, d.media_item_id, d.episode_id, d.indexer_id, d.protocol, d.release_id, d.release_title, d.info_hash,
+		SELECT d.id, d.media_item_id, d.episode_id, d.indexer_id, d.protocol, d.release_id, d.release_title, d.download_url, d.info_hash,
 		       d.status, d.progress_pct, d.bytes_total, d.bytes_done, d.bytes_uploaded, d.seed_ratio,
 		       d.staging_path, d.partfile_path, d.last_progress_at, d.metadata_started_at, d.error_code, d.error_message,
 		       EXISTS(SELECT 1 FROM torrent_file_maps m WHERE m.download_id = d.id AND m.storage_kind = 'library_relocated')
@@ -951,11 +956,11 @@ func (s *Store) ListDownloads(ctx context.Context) ([]domain.Download, error) {
 	var out []domain.Download
 	for rows.Next() {
 		var d domain.Download
-		var mediaID, epID, idxID, infoHash, staging, partfile, lastProg, metaStart, errCode, errMsg sql.NullString
+		var mediaID, epID, idxID, dlURL, infoHash, staging, partfile, lastProg, metaStart, errCode, errMsg sql.NullString
 		var proto, status string
 		var relocated int
 		if err := rows.Scan(
-			&d.ID, &mediaID, &epID, &idxID, &proto, &d.ReleaseID, &d.ReleaseTitle, &infoHash,
+			&d.ID, &mediaID, &epID, &idxID, &proto, &d.ReleaseID, &d.ReleaseTitle, &dlURL, &infoHash,
 			&status, &d.ProgressPct, &d.BytesTotal, &d.BytesDone, &d.BytesUploaded, &d.SeedRatio,
 			&staging, &partfile, &lastProg, &metaStart, &errCode, &errMsg, &relocated,
 		); err != nil {
@@ -965,6 +970,7 @@ func (s *Store) ListDownloads(ctx context.Context) ([]domain.Download, error) {
 		d.EpisodeID = epID.String
 		d.IndexerID = idxID.String
 		d.Protocol = domain.Protocol(proto)
+		d.DownloadURL = dlURL.String
 		d.InfoHash = infoHash.String
 		d.Status = domain.DownloadStatus(status)
 		d.StagingPath = staging.String

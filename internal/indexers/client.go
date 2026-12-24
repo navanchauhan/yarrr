@@ -130,9 +130,11 @@ func (a *Aggregator) searchXMLFeed(ctx context.Context, idx domain.Indexer, q Se
 				params.Set("ep", strconv.Itoa(q.Episode))
 			}
 		} else {
-			params.Set("t", "movie")
 			if q.TMDBID > 0 {
+				params.Set("t", "movie")
 				params.Set("tmdbid", strconv.Itoa(q.TMDBID))
+			} else {
+				params.Set("t", "search")
 			}
 		}
 		if q.Query != "" {
