@@ -32,7 +32,7 @@ import (
 	"github.com/navanchauhan/yarrr/internal/worker"
 )
 
-const Version = "0.2.0"
+const Version = "0.2.1"
 
 type runtimeOpts struct {
 	TwinMode bool // Localhost-only offline twin mode (loopback VPN backend + insecure localhost NNTP TLS + no external DHT)
@@ -122,16 +122,17 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory, opts ..
 	)
 
 	dlWorker := worker.New(worker.Deps{
-		Store:       st,
-		AirVPN:      vpnMgr,
-		Usenet:      usenetCli,
-		Organizer:   orgSvc,
-		Recycle:     recMgr,
-		Subtitles:   subCli,
-		Jellyfin:    jfCli,
-		StagingDir:  cfg.BitTorrent.StagingDir,
-		PartfileDir: cfg.BitTorrent.PartfileDir,
-		DisableDHT:  opt.TwinMode,
+		Store:         st,
+		AirVPN:        vpnMgr,
+		Usenet:        usenetCli,
+		Organizer:     orgSvc,
+		Recycle:       recMgr,
+		Subtitles:     subCli,
+		Jellyfin:      jfCli,
+		ResolveSecret: config.ResolveSecret,
+		StagingDir:    cfg.BitTorrent.StagingDir,
+		PartfileDir:   cfg.BitTorrent.PartfileDir,
+		DisableDHT:    opt.TwinMode,
 	})
 	vpnMgr.SetOnTunnelDown(func() {
 		btEngine.PauseForVPNDown()
@@ -142,6 +143,7 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory, opts ..
 	mcpSrv := mcp.NewServer(mcp.Deps{
 		Version: Version, Store: st, Catalog: catSvc, Indexers: idxAgg,
 		AirVPN: vpnMgr, Organizer: orgSvc, Subtitles: subCli, Jellyfin: jfCli, Trakt: trkCli,
+		OnDownloadQueued: dlWorker.Notify,
 	})
 	authenticator := auth.NewAuthenticator(config.ResolveSecret(cfg.Auth.APIKeyEnv), cfg.Auth.OIDC, nil)
 	var mcpHTTP http.Handler

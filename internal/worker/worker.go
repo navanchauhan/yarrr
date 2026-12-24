@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -37,10 +38,11 @@ type Deps struct {
 	Recycle     *recycle.Manager
 	Subtitles   *subtitles.OpenSubtitlesClient
 	Jellyfin    *jellyfin.Client
-	HTTPClient  *http.Client
-	StagingDir  string
-	PartfileDir string
-	DisableDHT  bool
+	HTTPClient    *http.Client
+	ResolveSecret func(ref string) string
+	StagingDir    string
+	PartfileDir   string
+	DisableDHT    bool
 }
 
 // Worker drives queued Usenet and BitTorrent downloads asynchronously all the way through
@@ -213,14 +215,15 @@ func (w *Worker) processUsenet(ctx context.Context, dl domain.Download) {
 	dl.LastProgressAt = &now
 	_, _ = w.deps.Store.UpsertDownload(ctx, dl)
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, dl.DownloadURL, nil)
+	fetchURL := w.injectIndexerAuth(ctx, dl.IndexerID, dl.DownloadURL)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fetchURL, nil)
 	if err != nil {
-		w.failJob(ctx, dl, "nzb_fetch_error", err.Error())
+		w.failJob(ctx, dl, "nzb_fetch_error", domain.RedactSecrets(err.Error()))
 		return
 	}
 	resp, err := w.deps.HTTPClient.Do(req)
 	if err != nil {
-		w.failJob(ctx, dl, "nzb_fetch_error", err.Error())
+		w.failJob(ctx, dl, "nzb_fetch_error", domain.RedactSecrets(err.Error()))
 		return
 	}
 	defer resp.Body.Close()
@@ -572,6 +575,34 @@ func (w *Worker) postImportHooks(ctx context.Context, mediaItemID, episodeID str
 	if w.deps.Jellyfin != nil {
 		_ = w.deps.Jellyfin.NotifyMediaUpdated(ctx, mf.AbsolutePath, "Created")
 	}
+}
+
+// injectIndexerAuth attaches an indexer's SecretRef (e.g. NZBgeek apikey) strictly in-memory
+// at outbound fetch time so raw secrets are never persisted in downloads.download_url or API/MCP responses.
+func (w *Worker) injectIndexerAuth(ctx context.Context, indexerID, rawURL string) string {
+	if indexerID == "" || w.deps.ResolveSecret == nil || rawURL == "" {
+		return rawURL
+	}
+	list, err := w.deps.Store.ListIndexers(ctx)
+	if err != nil {
+		return rawURL
+	}
+	for _, idx := range list {
+		if idx.ID == indexerID && idx.SecretRef != "" {
+			if secret := w.deps.ResolveSecret(idx.SecretRef); secret != "" {
+				if u, err := url.Parse(rawURL); err == nil {
+					q := u.Query()
+					if q.Get("apikey") == "" {
+						q.Set("apikey", secret)
+						u.RawQuery = q.Encode()
+						return u.String()
+					}
+				}
+			}
+			break
+		}
+	}
+	return rawURL
 }
 
 func pickLargestVideo(paths []string) string {
