@@ -7,9 +7,11 @@ outcome-complete vertical journeys strictly over HTTP /api/v1/*, /mcp, filesyste
 and twin /_twin/state assertions (zero internal Go package imports).
 """
 
+import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -71,6 +73,34 @@ def poll_download_status(yarrr_url: str, hdrs: dict, dl_id: str, target_statuses
                     raise AssertionError(f"Download {dl_id} FAILED unexpectedly: {d}")
         time.sleep(0.2)
     raise AssertionError(f"Download {dl_id} timed out waiting for {target_statuses}; last={last}")
+
+
+def bencode(obj) -> bytes:
+    if isinstance(obj, int):
+        return f"i{obj}e".encode("ascii")
+    if isinstance(obj, bytes):
+        return f"{len(obj)}:".encode("ascii") + obj
+    if isinstance(obj, str):
+        b = obj.encode("utf-8")
+        return f"{len(b)}:".encode("ascii") + b
+    if isinstance(obj, list):
+        return b"l" + b"".join(bencode(x) for x in obj) + b"e"
+    if isinstance(obj, dict):
+        items = sorted((k.encode("utf-8") if isinstance(k, str) else k, v) for k, v in obj.items())
+        return b"d" + b"".join(bencode(k) + bencode(v) for k, v in items) + b"e"
+    raise TypeError(type(obj))
+
+
+def build_foreign_torrent(torrent_name: str, files: list[tuple[list[str], bytes]], piece_len: int = 16384) -> bytes:
+    stream = b"".join(data for _, data in files)
+    pieces = b"".join(hashlib.sha1(stream[i:i + piece_len]).digest() for i in range(0, len(stream), piece_len))
+    info = {
+        "name": torrent_name,
+        "piece length": piece_len,
+        "pieces": pieces,
+        "files": [{"length": len(data), "path": parts} for parts, data in files],
+    }
+    return bencode({"info": info})
 
 
 def main():
@@ -290,9 +320,71 @@ def main():
             assert str(want_inc_vid) in tstate["jellyfin_notifications"], f"Jellyfin not notified for RAR5 failover video: {tstate}"
             assert tstate["opensubtitles_logins"] >= 1, f"OpenSubtitles user login not exercised: {tstate}"
 
-            # 8. MCP /mcp black-box check (12 tools, 4 resources)
+            # 8. PIPE-ADOPT-SEED-01: Foreign qBittorrent multi-file torrent adoption (dry-run -> SHA-1 verify -> seeding -> daemon restart)
+            qbit_data = tmp / "qbit-data"
+            qbit_backup = tmp / "qbit-backup"
+            foreign_name = "Dune.Part.Two.2024.1080p.BluRay.Foreign"
+            foreign_dir = qbit_data / foreign_name
+            foreign_dir.mkdir(parents=True)
+            qbit_backup.mkdir(parents=True)
+
+            readme_bytes = b"Foreign qBittorrent companion file\n"
+            vid_bytes = want_u_vid.read_bytes()
+            sample_bytes = b"FOREIGN-SAMPLE-CLIP-" * 200
+            (foreign_dir / "README.txt").write_bytes(readme_bytes)
+            (foreign_dir / "Dune.Part.Two.2024.Foreign.mkv").write_bytes(vid_bytes)
+            (foreign_dir / "Sample.mp4").write_bytes(sample_bytes)
+
+            foreign_meta = build_foreign_torrent(foreign_name, [
+                (["README.txt"], readme_bytes),
+                (["Dune.Part.Two.2024.Foreign.mkv"], vid_bytes),
+                (["Sample.mp4"], sample_bytes),
+            ])
+            (qbit_backup / "foreign01.torrent").write_bytes(foreign_meta)
+            (qbit_backup / "foreign01.fastresume").write_bytes(bencode({
+                "qBt-category": "radarr",
+                "qBt-savePath": "/data",
+                "qBt-name": foreign_name,
+            }))
+
+            # 8a. Dry-run scan: adoptable=1, adopted=0, zero side effects
+            c, ad_dry = http_json("POST", f"{yarrr_url}/api/v1/torrents/adopt-batch", {
+                "backup_dir": str(qbit_backup),
+                "path_mappings": {"/data": str(qbit_data)},
+                "categories": ["radarr"],
+                "dry_run": True,
+            }, hdrs)
+            assert c == 200 and ad_dry["adoptable"] == 1 and ad_dry["adopted"] == 0, f"adopt dry-run failed: {c} {ad_dry}"
+            assert ad_dry["reclaimable_bytes"] == len(vid_bytes), f"reclaimable_bytes wrong: {ad_dry}"
+
+            # 8b. Apply adoption: compacts non-media to .partfile, verifies 100% SHA-1 against library file, starts seeding!
+            c, ad_apply = http_json("POST", f"{yarrr_url}/api/v1/torrents/adopt-batch", {
+                "backup_dir": str(qbit_backup),
+                "path_mappings": {"/data": str(qbit_data)},
+                "categories": ["radarr"],
+                "dry_run": False,
+            }, hdrs)
+            assert c == 200 and ad_apply["adopted"] == 1, f"adopt apply failed: {c} {ad_apply}"
+            ad_item = ad_apply["results"][0]
+            assert ad_item["verified_pieces"] == ad_item["total_pieces"] and ad_item["total_pieces"] > 0, f"SHA-1 verify wrong: {ad_item}"
+            assert (foreign_dir / "Dune.Part.Two.2024.Foreign.mkv").is_file(), "yarrr must never delete foreign source files itself"
+
+            # 8c. Simulate user deleting qBit's duplicate folder, then RESTART yarrr daemon and verify seeding persists!
+            shutil.rmtree(qbit_data)
+            yarrr_proc.terminate()
+            yarrr_proc.wait(timeout=5)
+            yarrr_proc = subprocess.Popen(
+                [str(yarrr_bin), "serve", f"--config={cfg_path}", "--twin-mode"],
+                cwd=REPO_ROOT, env=run_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            )
+            wait_ready(f"{yarrr_url}/healthz")
+            _, dls_restarted = http_json("GET", f"{yarrr_url}/api/v1/downloads", headers=hdrs)
+            adopted_after = [d for d in dls_restarted.get("downloads", []) if d.get("info_hash") == ad_item["info_hash"]]
+            assert len(adopted_after) == 1 and adopted_after[0]["status"] == "seeding" and adopted_after[0]["zero_duplication_relocated"] is True, f"adopted seed did not persist across restart: {adopted_after}"
+
+            # 9. MCP /mcp black-box check (13 tools, 4 resources)
             c, mcp_res = http_json("POST", f"{yarrr_url}/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, hdrs)
-            assert c == 200 and len(mcp_res["result"]["tools"]) == 12, f"expected 12 MCP tools, got: {mcp_res}"
+            assert c == 200 and len(mcp_res["result"]["tools"]) == 13, f"expected 13 MCP tools, got: {mcp_res}"
             c, res_list = http_json("POST", f"{yarrr_url}/mcp", {"jsonrpc": "2.0", "id": 2, "method": "resources/list"}, hdrs)
             assert c == 200 and len(res_list["result"]["resources"]) == 4, f"expected 4 MCP resources, got: {res_list}"
 
@@ -305,7 +397,8 @@ def main():
                     "PIPE-FALLTHROUGH-01 (zip-slip poison -> blocklisted, zero library pollution)",
                     "PIPE-WATCHER-01 (announced future movie skipped; released missing movie found & watched)",
                     "PIPE-FAILOVER-RAR-01 (NNTP 430 -> encrypted RAR5 -> clean RAR5 pure-Go unpack -> import+NFO+.srt+Jellyfin)",
-                    "MCP /mcp (12 tools, 4 resources)"
+                    "PIPE-ADOPT-SEED-01 (foreign qBit torrent dry-run -> .partfile + 100% SHA-1 verify -> zero-dup seed -> survives daemon restart)",
+                    "MCP /mcp (13 tools, 4 resources)"
                 ],
                 "twin_state": tstate,
             }, indent=2))
