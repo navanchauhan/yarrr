@@ -1,5 +1,5 @@
 {
-  "seed_version": "1.0.0",
+  "seed_version": "1.1.0",
   "movies": [
     {
       "tmdb_id": 438631,
@@ -8,6 +8,9 @@
       "year": 2021,
       "runtime_minutes": 155,
       "collection_id": 726871,
+      "in_cinemas_date": "2021-10-22",
+      "digital_release_date": "2021-10-22",
+      "physical_release_date": "2022-01-11",
       "overview": "Paul Atreides leads nomadic tribes in a battle to control the desert planet Arrakis."
     },
     {
@@ -17,6 +20,9 @@
       "year": 2024,
       "runtime_minutes": 166,
       "collection_id": 726871,
+      "in_cinemas_date": "2024-03-01",
+      "digital_release_date": "2024-04-16",
+      "physical_release_date": "2024-05-14",
       "overview": "Paul Atreides unites with the Fremen while on a warpath of revenge."
     },
     {
@@ -26,7 +32,22 @@
       "year": 2010,
       "runtime_minutes": 148,
       "collection_id": null,
+      "in_cinemas_date": "2010-07-16",
+      "digital_release_date": "2010-12-07",
+      "physical_release_date": "2010-12-07",
       "overview": "A thief who steals corporate secrets through dream-sharing technology."
+    },
+    {
+      "tmdb_id": 999901,
+      "imdb_id": "tt9999901",
+      "title": "Dune: Messiah",
+      "year": 2028,
+      "runtime_minutes": 150,
+      "collection_id": 726871,
+      "in_cinemas_date": "2028-12-18",
+      "digital_release_date": "2029-02-15",
+      "physical_release_date": "2029-03-01",
+      "overview": "Upcoming future release used to verify announced-to-digital release watching."
     }
   ],
   "collections": [

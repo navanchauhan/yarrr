@@ -168,14 +168,21 @@
     "worker": {
       "write_scope": [
         "internal/worker/",
+        "internal/unpack/",
+        "internal/profiles/",
+        "internal/release/",
         "internal/bittorrent/",
         "internal/airvpn/",
         "internal/indexers/",
         "internal/subtitles/",
+        "internal/metadata/",
+        "internal/catalog/",
         "internal/store/",
         "internal/domain/",
         "internal/config/",
         "internal/api/",
+        "internal/mcp/",
+        "internal/cli/",
         "cmd/yarrr/",
         "go.mod",
         "go.sum"

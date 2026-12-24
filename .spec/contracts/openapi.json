@@ -99,6 +99,14 @@
           "folder_path": { "type": "string" },
           "profile_id": { "type": "string" },
           "monitored": { "type": "boolean" },
+          "minimum_availability": { "type": "string", "enum": ["announced", "in_cinemas", "released"] },
+          "in_cinemas_date": { "type": "string" },
+          "digital_release_date": { "type": "string" },
+          "physical_release_date": { "type": "string" },
+          "availability_status": { "type": "string", "enum": ["announced", "in_cinemas", "released"] },
+          "library_status": { "type": "string", "enum": ["unreleased", "missing", "downloading", "available"] },
+          "has_file": { "type": "boolean" },
+          "last_searched_at": { "type": "string" },
           "adopted_in_place": { "type": "boolean" },
           "write_nfo": { "type": "boolean" }
         }
@@ -238,11 +246,53 @@
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
         "responses": { "200": { "description": "Media details" }, "404": { "description": "Not found" } }
       },
+      "patch": {
+        "operationId": "updateMedia",
+        "summary": "Update monitoring, profile, minimum_availability, or NFO settings on a tracked media item",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Updated media item" }, "404": { "description": "Not found" } }
+      },
       "delete": {
         "operationId": "deleteMedia",
         "summary": "Remove tracking and optionally move files to recycle folder",
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
         "responses": { "204": { "description": "Removed" } }
+      }
+    },
+    "/api/v1/media/{id}/search": {
+      "post": {
+        "operationId": "searchAndGrabMedia",
+        "summary": "Search enabled indexers for a media item (or episode) and enqueue the top eligible candidate with automatic failover",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "202": { "description": "Candidate queued for background download with failover" },
+          "200": { "description": "Search completed with no eligible candidates" },
+          "409": { "description": "Existing file present and upgrade not approved" }
+        }
+      }
+    },
+    "/api/v1/wanted/missing": {
+      "get": {
+        "operationId": "listWantedMissing",
+        "summary": "List monitored movies and episodes without files (defaults to released/aired items; pass include_unreleased=true to include announced/in-cinemas)",
+        "parameters": [
+          { "name": "include_unreleased", "in": "query", "required": false, "schema": { "type": "boolean" } }
+        ],
+        "responses": { "200": { "description": "Missing monitored items" } }
+      }
+    },
+    "/api/v1/wanted/cutoff": {
+      "get": {
+        "operationId": "listWantedCutoff",
+        "summary": "List monitored items that have a file below their profile cutoff quality",
+        "responses": { "200": { "description": "Cutoff-unmet items" } }
+      }
+    },
+    "/api/v1/watcher/run": {
+      "post": {
+        "operationId": "triggerWatcherPass",
+        "summary": "Trigger an immediate release-watcher pass (refresh upcoming release dates, search released missing items, and check auto-upgrade cutoffs)",
+        "responses": { "200": { "description": "Watcher pass summary" } }
       }
     },
     "/api/v1/collections": {

@@ -41,6 +41,7 @@
           "root_folder_id": { "type": "string" },
           "profile_id": { "type": "string" },
           "monitored": { "type": "boolean" },
+          "minimum_availability": { "type": "string", "enum": ["announced", "in_cinemas", "released"] },
           "search_now": { "type": "boolean" }
         }
       }
@@ -139,11 +140,55 @@
           "target": { "type": "string", "enum": ["jellyfin", "trakt", "all"] }
         }
       }
+    },
+    {
+      "name": "yarrr_media_update",
+      "description": "Update monitoring, profile, or minimum_availability (announced|in_cinemas|released) for a tracked movie or TV show.",
+      "read_only": false,
+      "required_scope": "yarrr:write",
+      "input_schema": {
+        "type": "object",
+        "required": ["media_item_id"],
+        "properties": {
+          "media_item_id": { "type": "string" },
+          "monitored": { "type": "boolean" },
+          "profile_id": { "type": "string" },
+          "minimum_availability": { "type": "string", "enum": ["announced", "in_cinemas", "released"] }
+        }
+      }
+    },
+    {
+      "name": "yarrr_wanted_list",
+      "description": "List monitored missing movies/episodes (optionally including unreleased upcoming titles) or cutoff-unmet items.",
+      "read_only": true,
+      "required_scope": "yarrr:read",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "kind": { "type": "string", "enum": ["missing", "cutoff"] },
+          "include_unreleased": { "type": "boolean" }
+        }
+      }
+    },
+    {
+      "name": "yarrr_watcher_trigger",
+      "description": "Trigger an immediate release-watcher check across monitored missing items, or search-and-grab with failover for one media_item_id.",
+      "read_only": false,
+      "required_scope": "yarrr:write",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "media_item_id": { "type": "string" },
+          "episode_id": { "type": "string" },
+          "approve_upgrade": { "type": "boolean" }
+        }
+      }
     }
   ],
   "resources": [
     { "uri": "yarrr://health", "required_scope": "yarrr:read", "description": "Live health, SQLite WAL, AirVPN tunnel/kill-switch, and Usenet connection telemetry." },
     { "uri": "yarrr://library/summary", "required_scope": "yarrr:read", "description": "Summary counts of tracked movies, TV shows, collections, and recycle entries." },
-    { "uri": "yarrr://profiles", "required_scope": "yarrr:read", "description": "Configured Media Profiles including seeded HD 2GB/hr." }
+    { "uri": "yarrr://profiles", "required_scope": "yarrr:read", "description": "Configured Media Profiles including seeded HD 2GB/hr." },
+    { "uri": "yarrr://wanted/missing", "required_scope": "yarrr:read", "description": "Monitored missing and upcoming unreleased movies and episodes." }
   ]
 }

@@ -69,6 +69,11 @@ CREATE TABLE IF NOT EXISTS media_items (
     folder_path TEXT NOT NULL,
     profile_id TEXT NOT NULL REFERENCES media_profiles(id) ON DELETE RESTRICT,
     monitored INTEGER NOT NULL DEFAULT 1 CHECK (monitored IN (0, 1)),
+    minimum_availability TEXT NOT NULL DEFAULT 'released' CHECK (minimum_availability IN ('announced', 'in_cinemas', 'released')),
+    in_cinemas_date TEXT,
+    digital_release_date TEXT,
+    physical_release_date TEXT,
+    last_searched_at TEXT,
     adopted_in_place INTEGER NOT NULL DEFAULT 0 CHECK (adopted_in_place IN (0, 1)),
     write_nfo INTEGER NOT NULL DEFAULT 1 CHECK (write_nfo IN (0, 1)),
     metadata_json TEXT NOT NULL DEFAULT '{}',
@@ -188,7 +193,7 @@ CREATE TABLE IF NOT EXISTS blocklist (
     reason TEXT NOT NULL CHECK (reason IN (
         'zero_seeders', 'metadata_stuck', 'no_progress_stall',
         'poison_file', 'password_protected', 'fake_extension',
-        'par2_unrepairable', 'manual'
+        'par2_unrepairable', 'nntp_missing_article', 'unpack_failed', 'manual'
     )),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     UNIQUE (protocol, release_id)

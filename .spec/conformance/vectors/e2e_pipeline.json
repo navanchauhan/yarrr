@@ -61,6 +61,41 @@
         "download_status": "paused_vpn_down",
         "bittorrent_allowed": false
       }
+    },
+    {
+      "id": "PIPE-FAILOVER-RAR-01",
+      "description": "Automatic candidate failover across dead NNTP 430 + genuinely encrypted RAR5 + unencrypted RAR5 extraction to completed import, NFO, OpenSubtitles, and Jellyfin notification",
+      "input": {
+        "tmdb_id": 27205,
+        "candidates": [
+          "nzbgeek-inception-dead-430",
+          "nzbgeek-inception-enc-rar",
+          "nzbgeek-inception-clean-rar"
+        ]
+      },
+      "expected": {
+        "first_blocklist_reason": "nntp_missing_article",
+        "second_blocklist_reason": "password_protected",
+        "final_download_status": "completed",
+        "library_file_exists": true,
+        "nfo_file_exists": true,
+        "subtitle_sidecar_exists": true,
+        "jellyfin_notified_exact_path": true
+      }
+    },
+    {
+      "id": "PIPE-WATCHER-01",
+      "description": "Announced future movie (Dune: Messiah 999901) stays unreleased and is not grabbed by watcher while released missing movie (Inception 27205) appears in wanted/missing and is auto-grabbed via watcher pass",
+      "input": {
+        "unreleased_tmdb_id": 999901,
+        "released_tmdb_id": 27205
+      },
+      "expected": {
+        "unreleased_availability_status": "announced",
+        "unreleased_library_status": "unreleased",
+        "unreleased_downloads": 0,
+        "released_library_status_after_watcher": "available"
+      }
     }
   ]
 }

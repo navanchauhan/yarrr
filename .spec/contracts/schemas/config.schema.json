@@ -94,6 +94,16 @@
         "jellyfin": { "type": "object" },
         "trakt": { "type": "object" }
       }
+    },
+    "watcher": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "missing_poll_interval_seconds": { "type": "integer", "minimum": 10, "default": 900 },
+        "metadata_refresh_interval_seconds": { "type": "integer", "minimum": 60, "default": 21600 },
+        "auto_failover": { "type": "boolean", "default": true },
+        "max_failover_attempts": { "type": "integer", "minimum": 1, "maximum": 20, "default": 5 }
+      }
     }
   }
 }
