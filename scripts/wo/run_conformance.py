@@ -230,16 +230,71 @@ def main():
             done_p = poll_download_status(yarrr_url, hdrs, dl_poison["id"], {"blocklisted"})
             assert done_p["status"] == "blocklisted"
 
-            # 6. Verify stateful twin side effects via /_twin/state!
+            # 6. PIPE-WATCHER-01 & PIPE-FAILOVER-RAR-01:
+            # Add upcoming unreleased movie (Dune: Messiah 999901) + released missing movie (Inception 27205).
+            c, messiah = http_json("POST", f"{yarrr_url}/api/v1/media", {
+                "media_type": "movie", "tmdb_id": 999901, "root_folder_id": "rf-movies",
+                "monitored": True, "minimum_availability": "released",
+            }, hdrs)
+            assert c == 201 and messiah["availability_status"] == "announced" and messiah["library_status"] == "unreleased", f"messiah state wrong: {messiah}"
+
+            c, inception = http_json("POST", f"{yarrr_url}/api/v1/media", {
+                "media_type": "movie", "tmdb_id": 27205, "root_folder_id": "rf-movies",
+                "monitored": True, "minimum_availability": "released",
+            }, hdrs)
+            assert c == 201 and inception["availability_status"] == "released" and inception["library_status"] == "missing", f"inception state wrong: {inception}"
+
+            # Wanted/missing defaults to released items only; include_unreleased=true includes Dune: Messiah.
+            c, w_rel = http_json("GET", f"{yarrr_url}/api/v1/wanted/missing", headers=hdrs)
+            assert c == 200
+            rel_ids = {m["id"] for m in w_rel.get("movies", [])}
+            assert inception["id"] in rel_ids and messiah["id"] not in rel_ids, f"wanted/missing filter wrong: {w_rel}"
+
+            c, w_all = http_json("GET", f"{yarrr_url}/api/v1/wanted/missing?include_unreleased=true", headers=hdrs)
+            assert c == 200
+            all_ids = {m["id"] for m in w_all.get("movies", [])}
+            assert inception["id"] in all_ids and messiah["id"] in all_ids, f"wanted/missing?include_unreleased=true wrong: {w_all}"
+
+            # Trigger release watcher pass -> skips Dune: Messiah, grabs Inception dead-430 -> auto-failover -> enc-rar -> clean RAR5 -> completed!
+            c, wsum = http_json("POST", f"{yarrr_url}/api/v1/watcher/run", {"refresh_metadata": True}, hdrs)
+            assert c == 200 and wsum["unreleased_skipped"] >= 1 and wsum["downloads_enqueued"] >= 1, f"watcher run wrong: {wsum}"
+
+            deadline = time.time() + 25.0
+            by_rel = {}
+            while time.time() < deadline:
+                _, dls = http_json("GET", f"{yarrr_url}/api/v1/downloads", headers=hdrs)
+                by_rel = {d["release_id"]: d for d in dls.get("downloads", [])}
+                if by_rel.get("nzbgeek-inception-clean-rar", {}).get("status") == "completed":
+                    break
+                time.sleep(0.2)
+            assert by_rel.get("nzbgeek-inception-dead-430", {}).get("error_code") == "nntp_missing_article", f"dead-430 not blocklisted properly: {by_rel}"
+            assert by_rel.get("nzbgeek-inception-enc-rar", {}).get("error_code") == "password_protected", f"enc-rar not blocklisted properly: {by_rel}"
+            assert by_rel.get("nzbgeek-inception-clean-rar", {}).get("status") == "completed", f"clean-rar failover did not complete: {by_rel}"
+
+            # Verify Dune: Messiah still has zero downloads and remains unreleased; Inception is now available on disk.
+            _, dls_after = http_json("GET", f"{yarrr_url}/api/v1/downloads", headers=hdrs)
+            messiah_dls = [d for d in dls_after.get("downloads", []) if d.get("media_item_id") == messiah["id"]]
+            assert len(messiah_dls) == 0, f"unreleased movie should not have downloads: {messiah_dls}"
+            _, inc_get = http_json("GET", f"{yarrr_url}/api/v1/media/{inception['id']}", headers=hdrs)
+            assert inc_get["item"]["library_status"] == "available" and inc_get["item"]["has_file"] is True
+            want_inc_vid = movies_root / "Inception (2010) [tmdbid-27205]" / "Inception (2010).mkv"
+            want_inc_nfo = movies_root / "Inception (2010) [tmdbid-27205]" / "Inception (2010).nfo"
+            want_inc_srt = movies_root / "Inception (2010) [tmdbid-27205]" / "Inception (2010).en.srt"
+            assert want_inc_vid.is_file() and want_inc_nfo.is_file() and want_inc_srt.is_file(), "PIPE-FAILOVER-RAR-01 missing video/nfo/srt"
+
+            # 7. Verify stateful twin side effects via /_twin/state!
             _, tstate = http_json("GET", f"{twin_url}/_twin/state")
             assert tstate["limetorrents_hits"] == 0, f"LimeTorrents was queried: {tstate}"
             assert str(want_u_vid) in tstate["jellyfin_notifications"], f"Jellyfin not notified for Usenet video: {tstate}"
             assert str(want_bt_vid) in tstate["jellyfin_notifications"], f"Jellyfin not notified for BT video: {tstate}"
+            assert str(want_inc_vid) in tstate["jellyfin_notifications"], f"Jellyfin not notified for RAR5 failover video: {tstate}"
             assert tstate["opensubtitles_logins"] >= 1, f"OpenSubtitles user login not exercised: {tstate}"
 
-            # 7. MCP /mcp black-box check
+            # 8. MCP /mcp black-box check (12 tools, 4 resources)
             c, mcp_res = http_json("POST", f"{yarrr_url}/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, hdrs)
-            assert c == 200 and len(mcp_res["result"]["tools"]) == 9
+            assert c == 200 and len(mcp_res["result"]["tools"]) == 12, f"expected 12 MCP tools, got: {mcp_res}"
+            c, res_list = http_json("POST", f"{yarrr_url}/mcp", {"jsonrpc": "2.0", "id": 2, "method": "resources/list"}, hdrs)
+            assert c == 200 and len(res_list["result"]["resources"]) == 4, f"expected 4 MCP resources, got: {res_list}"
 
             print(json.dumps({
                 "status": "PASS",
@@ -248,7 +303,9 @@ def main():
                     "PIPE-USENET-01 (NZB -> TLS NNTP -> yEnc -> unpack -> import+NFO -> OpenSubtitles login+.srt -> Jellyfin notify)",
                     "PIPE-BT-01 (anacrolix swarm over AirVPN -> zero-dup move-and-seed -> NFO -> OpenSubtitles -> Jellyfin notify)",
                     "PIPE-FALLTHROUGH-01 (zip-slip poison -> blocklisted, zero library pollution)",
-                    "MCP /mcp (9 tools)"
+                    "PIPE-WATCHER-01 (announced future movie skipped; released missing movie found & watched)",
+                    "PIPE-FAILOVER-RAR-01 (NNTP 430 -> encrypted RAR5 -> clean RAR5 pure-Go unpack -> import+NFO+.srt+Jellyfin)",
+                    "MCP /mcp (12 tools, 4 resources)"
                 ],
                 "twin_state": tstate,
             }, indent=2))

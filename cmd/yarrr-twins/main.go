@@ -35,6 +35,7 @@ import (
 	"github.com/anacrolix/torrent/bencode"
 	"github.com/anacrolix/torrent/metainfo"
 
+	"github.com/navanchauhan/yarrr/internal/unpack"
 	"github.com/navanchauhan/yarrr/internal/usenet"
 )
 
@@ -229,9 +230,15 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+	cleanRAR := unpack.BuildStoreRAR5(map[string][]byte{
+		"Inception.2010.1080p.BluRay.mkv": bytes.Repeat([]byte("INCEPTION-RAR5-USENET-VIDEO-"), 2048),
+	})
+	encRAR := unpack.BuildEncryptedRAR5()
 	articles := map[string][]byte{
-		"dune2-seg1@newsdemon.twin":   usenet.EncodeYEnc("Dune.Part.Two.2024.zip", cleanZIP),
-		"zipslip-seg1@newsdemon.twin": usenet.EncodeYEnc("Evil.zip", slipZIP),
+		"dune2-seg1@newsdemon.twin":        usenet.EncodeYEnc("Dune.Part.Two.2024.zip", cleanZIP),
+		"zipslip-seg1@newsdemon.twin":      usenet.EncodeYEnc("Evil.zip", slipZIP),
+		"inception-enc-rar@newsdemon.twin": usenet.EncodeYEnc("Inception.2010.Encrypted.rar", encRAR),
+		"inception-clean-rar@newsdemon.twin": usenet.EncodeYEnc("Inception.2010.Clean.rar", cleanRAR),
 	}
 	srvTLS, err := selfSignedServerTLS()
 	if err != nil {
@@ -372,11 +379,36 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 			for _, raw := range movies {
 				m := raw.(map[string]any)
 				if int(m["tmdb_id"].(float64)) == id {
+					inCin, _ := m["in_cinemas_date"].(string)
+					digRel, _ := m["digital_release_date"].(string)
+					physRel, _ := m["physical_release_date"].(string)
+					if inCin == "" {
+						inCin = fmt.Sprintf("%d-03-01", int(m["year"].(float64)))
+					}
+					var rdItems []map[string]any
+					if inCin != "" {
+						rdItems = append(rdItems, map[string]any{"type": 3, "release_date": inCin + "T00:00:00.000Z"})
+					}
+					if digRel != "" {
+						rdItems = append(rdItems, map[string]any{"type": 4, "release_date": digRel + "T00:00:00.000Z"})
+					}
+					if physRel != "" {
+						rdItems = append(rdItems, map[string]any{"type": 5, "release_date": physRel + "T00:00:00.000Z"})
+					}
 					_ = json.NewEncoder(w).Encode(map[string]any{
 						"id": id, "imdb_id": m["imdb_id"], "title": m["title"],
-						"release_date": fmt.Sprintf("%d-03-01", int(m["year"].(float64))),
-						"runtime":      int(m["runtime_minutes"].(float64)),
-						"overview":     m["overview"],
+						"release_date":          inCin,
+						"in_cinemas_date":       inCin,
+						"digital_release_date":  digRel,
+						"physical_release_date": physRel,
+						"runtime":               int(m["runtime_minutes"].(float64)),
+						"overview":              m["overview"],
+						"release_dates": map[string]any{
+							"results": []map[string]any{{
+								"iso_3166_1":    "US",
+								"release_dates": rdItems,
+							}},
+						},
 					})
 					return
 				}
@@ -465,6 +497,29 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 	// Indexers twin (NZBgeek Newznab + NZB payloads, native TPB, native YTS + .torrent, disabled LimeTorrents)
 	mux.HandleFunc("/indexers/newznab/nzbgeek/api", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/xml")
+		q := strings.ToLower(r.URL.Query().Get("q"))
+		tmdbID := r.URL.Query().Get("tmdbid")
+		if tmdbID == "27205" || strings.Contains(q, "inception") {
+			_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+<item>
+  <title>Inception.2010.1080p.BluRay.x264-DEAD430</title>
+  <guid>nzbgeek-inception-dead-430</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-inception-dead-430.nzb" length="2100000000" type="application/x-nzb"/>
+</item>
+<item>
+  <title>Inception.2010.1080p.BluRay.x264-ENCRAR</title>
+  <guid>nzbgeek-inception-enc-rar</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-inception-enc-rar.nzb" length="2200000000" type="application/x-nzb"/>
+</item>
+<item>
+  <title>Inception.2010.1080p.BluRay.x264-CLEANRAR</title>
+  <guid>nzbgeek-inception-clean-rar</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-inception-clean-rar.nzb" length="2300000000" type="application/x-nzb"/>
+</item>
+</channel></rss>`, st.baseURL, st.baseURL, st.baseURL)
+			return
+		}
 		_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><item>
   <title>Dune.Part.Two.2024.1080p.BluRay.x264-GROUP</title>
@@ -479,6 +534,18 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/indexers/nzb/nzb-zipslip-poison.nzb", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/x-nzb")
 		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Poison"><groups><group>alt.binaries.movies</group></groups><segments><segment bytes="1024" number="1">zipslip-seg1@newsdemon.twin</segment></segments></file></nzb>`))
+	})
+	mux.HandleFunc("/indexers/nzb/nzbgeek-inception-dead-430.nzb", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-nzb")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Inception Dead"><groups><group>alt.binaries.movies</group></groups><segments><segment bytes="1024" number="1">inception-dead-430@newsdemon.twin</segment></segments></file></nzb>`))
+	})
+	mux.HandleFunc("/indexers/nzb/nzbgeek-inception-enc-rar.nzb", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-nzb")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Inception Enc"><groups><group>alt.binaries.movies</group></groups><segments><segment bytes="1024" number="1">inception-enc-rar@newsdemon.twin</segment></segments></file></nzb>`))
+	})
+	mux.HandleFunc("/indexers/nzb/nzbgeek-inception-clean-rar.nzb", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-nzb")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Inception Clean"><groups><group>alt.binaries.movies</group></groups><segments><segment bytes="4096" number="1">inception-clean-rar@newsdemon.twin</segment></segments></file></nzb>`))
 	})
 	mux.HandleFunc("/indexers/native/tpb/q.php", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
