@@ -20,6 +20,8 @@ type ServerInfo struct {
 	BWMax       int    `json:"bw_max"`
 	LatencyMS   int    `json:"latency_ms"`
 	WGEndpoint  string `json:"wg_endpoint"`
+	IPv4In1     string `json:"ip_v4_in1,omitempty"`
+	IPv4In3     string `json:"ip_v4_in3,omitempty"`
 }
 
 type ForwardedPort struct {
@@ -125,8 +127,17 @@ func (c *APIClient) DiscoverBestServerAndPort(ctx context.Context, preferredCoun
 		}
 	}
 
+	best := healthy[0]
+	if best.WGEndpoint == "" {
+		if best.IPv4In1 != "" {
+			best.WGEndpoint = best.IPv4In1 + ":1637"
+		} else if best.IPv4In3 != "" {
+			best.WGEndpoint = best.IPv4In3 + ":1637"
+		}
+	}
+
 	return APIDiscoveryResult{
-		BestServer:    healthy[0],
+		BestServer:    best,
 		ForwardedPort: port,
 	}, nil
 }
