@@ -1,0 +1,112 @@
+package profiles_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/navanchauhan/yarrr/internal/domain"
+	"github.com/navanchauhan/yarrr/internal/profiles"
+)
+
+func intPtr(v int) *int { return &v }
+
+func TestHD2GBHrConformanceVectors(t *testing.T) {
+	prof := domain.DefaultHD2GBHrProfile()
+	const mb = int64(1024 * 1024)
+
+	// PROF-01: Prefer Usenet over BitTorrent even if BitTorrent has higher quality or seeders
+	ranked, _ := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType:      domain.MediaTypeMovie,
+		RuntimeMinutes: 166,
+	}, []profiles.Candidate{
+		{ReleaseID: "yts-dune2-1080p", Protocol: domain.ProtocolBitTorrent, Title: "Dune.Part.Two.2024.1080p.BluRay.YTS", SizeBytes: 2950 * mb, Seeders: intPtr(120)},
+		{ReleaseID: "nzbgeek-dune2-1080p", Protocol: domain.ProtocolUsenet, Title: "Dune.Part.Two.2024.1080p.WEB-DL-GRP", SizeBytes: 4200 * mb},
+	})
+	if len(ranked) != 2 || ranked[0].ReleaseID != "nzbgeek-dune2-1080p" {
+		t.Fatalf("PROF-01 failed: expected Usenet first, got %+v", ranked)
+	}
+
+	// PROF-02: Enforce 33.3 MB/min movies & 25.0 MB/min TV
+	rMov, _ := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType: domain.MediaTypeMovie, RuntimeMinutes: 120,
+	}, []profiles.Candidate{
+		{ReleaseID: "over-movie", Protocol: domain.ProtocolUsenet, Title: "Movie.2024.1080p.BluRay", SizeBytes: 4200 * mb},
+	})
+	if len(rMov) != 0 {
+		t.Fatalf("PROF-02 movie cap failed: expected 0 accepted, got %d", len(rMov))
+	}
+	rTV, _ := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType: domain.MediaTypeSeries, RuntimeMinutes: 50,
+	}, []profiles.Candidate{
+		{ReleaseID: "over-tv", Protocol: domain.ProtocolUsenet, Title: "Show.S01E01.1080p.WEB-DL", SizeBytes: 1400 * mb},
+	})
+	if len(rTV) != 0 {
+		t.Fatalf("PROF-02 TV cap failed: expected 0 accepted, got %d", len(rTV))
+	}
+
+	// PROF-03: 4K fallback ONLY when zero 1080p exists; never auto-upgrade 1080p to 4K
+	only4k := []profiles.Candidate{
+		{ReleaseID: "nzb-4k", Protocol: domain.ProtocolUsenet, Title: "Movie.2024.2160p.WEB-DL", SizeBytes: 3500 * mb},
+	}
+	rMissing, _ := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType: domain.MediaTypeMovie, RuntimeMinutes: 120,
+	}, only4k)
+	if len(rMissing) != 1 || rMissing[0].ReleaseID != "nzb-4k" {
+		t.Fatalf("PROF-03 4K fallback for missing item failed: %+v", rMissing)
+	}
+	autoProf := prof
+	autoProf.AutoUpgrade = true
+	rNoUpg4k, _ := profiles.EvaluateAndRank(autoProf, profiles.RankRequest{
+		MediaType: domain.MediaTypeMovie, RuntimeMinutes: 120, ExistingResolution: "1080p",
+	}, only4k)
+	if len(rNoUpg4k) != 0 {
+		t.Fatalf("PROF-03 no auto-upgrade 1080p->4K failed: %+v", rNoUpg4k)
+	}
+
+	// PROF-04: Dead seeders, poison files, fake double extension, password-protected archive
+	rPoison, rej := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType: domain.MediaTypeMovie, RuntimeMinutes: 166,
+	}, []profiles.Candidate{
+		{ReleaseID: "dead-0", Protocol: domain.ProtocolBitTorrent, Title: "Dune.2024.1080p.BluRay", SizeBytes: 3000 * mb, Seeders: intPtr(0)},
+		{ReleaseID: "dead-nil", Protocol: domain.ProtocolBitTorrent, Title: "Dune.2024.1080p.BluRay", SizeBytes: 3000 * mb, Seeders: nil},
+		{ReleaseID: "poison-exe", Protocol: domain.ProtocolBitTorrent, Title: "Dune.2024.1080p.BluRay", SizeBytes: 3000 * mb, Seeders: intPtr(50), Files: []string{"Dune.mkv.exe"}},
+		{ReleaseID: "pw-rar", Protocol: domain.ProtocolUsenet, Title: "Dune.2024.1080p.BluRay", SizeBytes: 3000 * mb, PasswordProtected: true},
+	})
+	if len(rPoison) != 0 || len(rej) != 4 {
+		t.Fatalf("PROF-04 failed: accepted=%d rejected=%d", len(rPoison), len(rej))
+	}
+
+	// Default auto_upgrade=false prevents replacement without manual approval
+	rNoAuto, _ := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType: domain.MediaTypeMovie, RuntimeMinutes: 166, ExistingResolution: "1080p", ManualApproval: false,
+	}, []profiles.Candidate{
+		{ReleaseID: "nzb-better", Protocol: domain.ProtocolUsenet, Title: "Dune.2024.1080p.BluRay", SizeBytes: 3000 * mb},
+	})
+	if len(rNoAuto) != 0 {
+		t.Fatalf("expected 0 when auto_upgrade=false and manual_approval=false")
+	}
+}
+
+func TestStallTimeouts(t *testing.T) {
+	prof := domain.DefaultHD2GBHrProfile()
+	now := time.Now().UTC()
+	metaOld := now.Add(-61 * time.Minute)
+	stalled, reason := profiles.CheckStall(domain.Download{
+		Protocol:          domain.ProtocolBitTorrent,
+		Status:            domain.DownloadFetchingMetadata,
+		MetadataStartedAt: &metaOld,
+	}, prof, now)
+	if !stalled || reason != "metadata_stuck" {
+		t.Fatalf("expected metadata_stuck stall, got stalled=%v reason=%s", stalled, reason)
+	}
+
+	progOld := now.Add(-25 * time.Hour)
+	stalled, reason = profiles.CheckStall(domain.Download{
+		Protocol:       domain.ProtocolBitTorrent,
+		Status:         domain.DownloadDownloading,
+		LastProgressAt: &progOld,
+	}, prof, now)
+	if !stalled || reason != "no_progress_stall" {
+		t.Fatalf("expected no_progress_stall, got stalled=%v reason=%s", stalled, reason)
+	}
+}
