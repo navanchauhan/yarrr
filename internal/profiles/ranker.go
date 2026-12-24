@@ -40,6 +40,10 @@ type Candidate struct {
 
 type RankRequest struct {
 	MediaType          domain.MediaType
+	Title              string
+	Year               int
+	Season             int
+	Episode            int
 	RuntimeMinutes     int
 	ExistingResolution string
 	ManualApproval     bool
@@ -104,14 +108,35 @@ func EvaluateAndRank(profile domain.MediaProfile, req RankRequest, candidates []
 			continue
 		}
 
-		// Fill resolution/quality from title if not supplied explicitly by indexer.
-		if c.Resolution == "" || c.Resolution == "unknown" || c.Quality == "" || c.Quality == "unknown" {
-			parsed := release.ParseTitle(c.Title)
-			if c.Resolution == "" || c.Resolution == "unknown" {
-				c.Resolution = parsed.Resolution
+		// Parse release metadata for resolution/quality/TV-episode/year/title validation.
+		parsed := release.ParseTitle(c.Title)
+		if c.Resolution == "" || c.Resolution == "unknown" {
+			c.Resolution = parsed.Resolution
+		}
+		if c.Quality == "" || c.Quality == "unknown" {
+			c.Quality = parsed.Quality
+		}
+
+		// ADV-07: Enforce Movie vs TV separation, title prefix match, and movie year match.
+		if req.MediaType == domain.MediaTypeMovie && parsed.IsTVRelease {
+			rejected = append(rejected, RejectedRelease{ReleaseID: c.ReleaseID, Title: c.Title, Reason: "media_type_mismatch"})
+			continue
+		}
+		if req.MediaType == domain.MediaTypeSeries && req.Season > 0 {
+			if parsed.Season != req.Season || (req.Episode > 0 && parsed.Episode != req.Episode) {
+				rejected = append(rejected, RejectedRelease{ReleaseID: c.ReleaseID, Title: c.Title, Reason: "episode_mismatch"})
+				continue
 			}
-			if c.Quality == "" || c.Quality == "unknown" {
-				c.Quality = parsed.Quality
+		}
+		if req.Title != "" && !release.TitleMatches(req.Title, c.Title) {
+			rejected = append(rejected, RejectedRelease{ReleaseID: c.ReleaseID, Title: c.Title, Reason: "title_mismatch"})
+			continue
+		}
+		if req.MediaType == domain.MediaTypeMovie && req.Year > 0 && parsed.Year > 0 {
+			diff := parsed.Year - req.Year
+			if diff < -1 || diff > 1 {
+				rejected = append(rejected, RejectedRelease{ReleaseID: c.ReleaseID, Title: c.Title, Reason: "year_mismatch"})
+				continue
 			}
 		}
 

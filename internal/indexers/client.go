@@ -180,7 +180,7 @@ func (a *Aggregator) searchXMLFeed(ctx context.Context, idx domain.Indexer, q Se
 			Protocol:    idx.Protocol,
 			Title:       strings.TrimSpace(it.Title),
 			SizeBytes:   it.Enclosure.Length,
-			DownloadURL: dlURL,
+			DownloadURL: domain.SanitizeDownloadURL(dlURL),
 		}
 		for _, attr := range it.Attrs {
 			switch strings.ToLower(attr.Name) {
@@ -328,7 +328,7 @@ func (a *Aggregator) searchNativeYTS(ctx context.Context, idx domain.Indexer, q 
 				SizeBytes:   t.SizeBytes,
 				Seeders:     &seeds,
 				InfoHash:    ih,
-				DownloadURL: dlURL,
+				DownloadURL: domain.SanitizeDownloadURL(dlURL),
 				Files:       t.Files,
 			})
 		}

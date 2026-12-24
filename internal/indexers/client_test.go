@@ -23,7 +23,7 @@ func TestAggregatorNativeTPBYTSNewznabAndDisabledLimeTorrents(t *testing.T) {
     <item>
       <title>Dune.Part.Two.2024.1080p.BluRay-GRP</title>
       <guid>nzb-1</guid>
-      <enclosure url="http://local/dl/nzb-1" length="4200000000" type="application/x-nzb"/>
+      <enclosure url="http://local/dl/nzb-1?t=get&amp;id=1&amp;apikey=SUPER_SECRET_NZBGEEK_KEY" length="4200000000" type="application/x-nzb"/>
     </item>
   </channel>
 </rss>`))
@@ -59,5 +59,11 @@ func TestAggregatorNativeTPBYTSNewznabAndDisabledLimeTorrents(t *testing.T) {
 	}
 	if limeHits.Load() != 0 {
 		t.Fatalf("disabled LimeTorrents indexer should NEVER be queried")
+	}
+	// ADV-05: Assert NZBgeek API key was stripped from DownloadURL
+	for _, c := range cands {
+		if c.IndexerID == "idx-nzbgeek" && c.DownloadURL != "http://local/dl/nzb-1?id=1&t=get" {
+			t.Fatalf("ADV-05 API key leaked in DownloadURL: %q", c.DownloadURL)
+		}
 	}
 }

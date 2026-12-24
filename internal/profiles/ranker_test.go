@@ -85,6 +85,18 @@ func TestHD2GBHrConformanceVectors(t *testing.T) {
 	if len(rNoAuto) != 0 {
 		t.Fatalf("expected 0 when auto_upgrade=false and manual_approval=false")
 	}
+
+	// ADV-07: Movie search for Juno (2007) rejects Vida the Vet TV episode & wrong year
+	rJuno, rejJuno := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType: domain.MediaTypeMovie, Title: "Juno", Year: 2007, RuntimeMinutes: 96,
+	}, []profiles.Candidate{
+		{ReleaseID: "juno-real", Protocol: domain.ProtocolUsenet, Title: "Juno.2007.1080p.BluRay.x264-GRP", SizeBytes: 1970 * mb},
+		{ReleaseID: "vida-tv", Protocol: domain.ProtocolUsenet, Title: "Vida.the.Vet.S01E05.Juno.1080p.WEB-DL", SizeBytes: 500 * mb},
+		{ReleaseID: "juno-wrong-yr", Protocol: domain.ProtocolUsenet, Title: "Juno.2024.1080p.WEB-DL", SizeBytes: 1800 * mb},
+	})
+	if len(rJuno) != 1 || rJuno[0].ReleaseID != "juno-real" || len(rejJuno) != 2 {
+		t.Fatalf("ADV-07 failed: ranked=%+v rejected=%+v", rJuno, rejJuno)
+	}
 }
 
 func TestStallTimeouts(t *testing.T) {

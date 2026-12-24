@@ -8,16 +8,20 @@ import (
 )
 
 var (
-	reSeasonEp = regexp.MustCompile(`(?i)\bS(\d{1,2})E(\d{1,2})\b`)
-	reYear     = regexp.MustCompile(`\b(19\d{2}|20\d{2})\b`)
+	reSeasonEp   = regexp.MustCompile(`(?i)\bS(\d{1,2})E(\d{1,2})\b`)
+	reAltEp      = regexp.MustCompile(`(?i)\b(\d{1,2})x(\d{2})\b`)
+	reSeasonOnly = regexp.MustCompile(`(?i)\b(?:S\d{1,2}\b|Season[\s._-]*\d{1,2}\b|Complete[\s._-]*Series\b)`)
+	reYear       = regexp.MustCompile(`\b(19\d{2}|20\d{2})\b`)
+	reNonAlnum   = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
 type Parsed struct {
-	Resolution string
-	Quality    string
-	Season     int
-	Episode    int
-	Year       int
+	Resolution  string
+	Quality     string
+	Season      int
+	Episode     int
+	Year        int
+	IsTVRelease bool
 }
 
 func ParseTitle(title string) Parsed {
@@ -66,11 +70,42 @@ func ParseTitle(title string) Parsed {
 	if m := reSeasonEp.FindStringSubmatch(title); len(m) == 3 {
 		p.Season, _ = strconv.Atoi(m[1])
 		p.Episode, _ = strconv.Atoi(m[2])
+		p.IsTVRelease = true
+	} else if m := reAltEp.FindStringSubmatch(title); len(m) == 3 {
+		p.Season, _ = strconv.Atoi(m[1])
+		p.Episode, _ = strconv.Atoi(m[2])
+		p.IsTVRelease = true
+	} else if reSeasonOnly.MatchString(title) {
+		p.IsTVRelease = true
 	}
 	if m := reYear.FindStringSubmatch(title); len(m) == 2 {
 		p.Year, _ = strconv.Atoi(m[1])
 	}
 	return p
+}
+
+func tokenizeNormalized(s string) []string {
+	clean := reNonAlnum.ReplaceAllString(strings.ToLower(s), " ")
+	return strings.Fields(clean)
+}
+
+// TitleMatches verifies that the release title begins with the target title tokens
+// (preventing false positives like "Vida.the.Vet.S01E05.Juno..." matching movie "Juno").
+func TitleMatches(targetTitle, releaseTitle string) bool {
+	want := tokenizeNormalized(targetTitle)
+	if len(want) == 0 {
+		return true
+	}
+	got := tokenizeNormalized(releaseTitle)
+	if len(got) < len(want) {
+		return false
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+	return true
 }
 
 var defaultPoisonExts = []string{".exe", ".bat", ".cmd", ".scr", ".msi", ".lnk", ".vbs", ".ps1", ".sh", ".com", ".pif"}
