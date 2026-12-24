@@ -44,6 +44,7 @@ type SwarmRelocatingStorage struct {
 	stagingDir string
 	mu         sync.RWMutex
 	torrents   map[string]*swarmTorrentStore // keyed by lowercase hex infohash
+	preloaded  map[string]*swarmTorrentStore // pre-mapped spans for adopted & restart-restored seeds
 }
 
 func NewSwarmRelocatingStorage(stagingDir string) (*SwarmRelocatingStorage, error) {
@@ -53,7 +54,43 @@ func NewSwarmRelocatingStorage(stagingDir string) (*SwarmRelocatingStorage, erro
 	return &SwarmRelocatingStorage{
 		stagingDir: stagingDir,
 		torrents:   make(map[string]*swarmTorrentStore),
+		preloaded:  make(map[string]*swarmTorrentStore),
 	}, nil
+}
+
+// RegisterPreMappedFromMaps primes storage with already-relocated library spans & partfile offsets
+// so an adopted or restart-restored torrent immediately seeds from existing library files with zero staging writes.
+func (s *SwarmRelocatingStorage) RegisterPreMappedFromMaps(infoHashHex string, pieceLength, totalLength int64, partfilePath string, maps []domain.TorrentFileMap, numPieces int, markAllComplete bool) {
+	ihHex := strings.ToLower(infoHashHex)
+	spans := make([]swarmSpan, len(maps))
+	for i, m := range maps {
+		spans[i] = swarmSpan{
+			index:          m.TorrentFileIndex,
+			relPath:        m.TorrentRelPath,
+			offset:         m.TorrentByteOffset,
+			length:         m.TorrentByteLength,
+			kind:           SpanKind(m.StorageKind),
+			diskPath:       m.DiskPath,
+			partfileOffset: m.PartfileOffset,
+		}
+	}
+	completed := make(map[int]bool, numPieces)
+	if markAllComplete {
+		for p := 0; p < numPieces; p++ {
+			completed[p] = true
+		}
+	}
+	ts := &swarmTorrentStore{
+		infoHashHex:  ihHex,
+		pieceLength:  pieceLength,
+		totalLength:  totalLength,
+		partfilePath: partfilePath,
+		spans:        spans,
+		completed:    completed,
+	}
+	s.mu.Lock()
+	s.preloaded[ihHex] = ts
+	s.mu.Unlock()
 }
 
 type swarmSpan struct {
@@ -78,6 +115,20 @@ type swarmTorrentStore struct {
 
 func (s *SwarmRelocatingStorage) OpenTorrent(_ context.Context, info *metainfo.Info, infoHash metainfo.Hash) (storage.TorrentImpl, error) {
 	ihHex := strings.ToLower(infoHash.HexString())
+	s.mu.Lock()
+	if pre, ok := s.preloaded[ihHex]; ok {
+		delete(s.preloaded, ihHex)
+		s.torrents[ihHex] = pre
+		s.mu.Unlock()
+		return storage.TorrentImpl{
+			Piece: func(p metainfo.Piece) storage.PieceImpl {
+				return &swarmPieceImpl{ts: pre, piece: p}
+			},
+			Close: func() error { return nil },
+		}, nil
+	}
+	s.mu.Unlock()
+
 	files := info.UpvertedFiles()
 	spans := make([]swarmSpan, len(files))
 	var off int64
@@ -342,6 +393,7 @@ func (s *SwarmRelocatingStorage) RelocateAndKeepSeeding(infoHashHex, downloadID 
 			TorrentByteLength: sp.length,
 			StorageKind:       string(sp.kind),
 			DiskPath:          sp.diskPath,
+			PartfileOffset:    sp.partfileOffset,
 		}
 	}
 	return maps, nil
@@ -497,6 +549,37 @@ func (sc *SwarmClient) AddMetaInfoBytes(raw []byte) (*torrent.Torrent, error) {
 	sc.torrents[ih] = t
 	sc.mu.Unlock()
 	return t, nil
+}
+
+func (sc *SwarmClient) AddPreMappedSeedingTorrent(raw []byte, partfilePath string, maps []domain.TorrentFileMap) (*torrent.Torrent, error) {
+	if !sc.transport.IsAllowed() {
+		return nil, airvpn.ErrVPNFailClosed
+	}
+	mi, err := metainfo.Load(bytes.NewReader(raw))
+	if err != nil {
+		return nil, fmt.Errorf("parse .torrent metainfo: %w", err)
+	}
+	info, err := mi.UnmarshalInfo()
+	if err != nil {
+		return nil, fmt.Errorf("unmarshal torrent info: %w", err)
+	}
+	ih := strings.ToLower(mi.HashInfoBytes().HexString())
+	sc.storage.RegisterPreMappedFromMaps(ih, info.PieceLength, info.TotalLength(), partfilePath, maps, info.NumPieces(), true)
+	t, err := sc.client.AddTorrent(mi)
+	if err != nil {
+		return nil, err
+	}
+	sc.mu.Lock()
+	sc.torrents[ih] = t
+	sc.mu.Unlock()
+	return t, nil
+}
+
+func (sc *SwarmClient) HasTorrent(infoHashHex string) bool {
+	sc.mu.RLock()
+	_, ok := sc.torrents[strings.ToLower(infoHashHex)]
+	sc.mu.RUnlock()
+	return ok
 }
 
 func (sc *SwarmClient) RelocateAndKeepSeeding(infoHashHex, downloadID string, mediaTargets map[int]string, partfilePath string) ([]domain.TorrentFileMap, error) {

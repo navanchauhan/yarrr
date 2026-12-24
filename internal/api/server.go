@@ -108,6 +108,8 @@ func (s *Server) registerRoutes() {
 	s.mux.Handle("GET /api/v1/downloads", s.protect("yarrr:read", s.handleListDownloads))
 	s.mux.Handle("POST /api/v1/downloads", s.protect("yarrr:write", s.handleGrabRelease))
 	s.mux.Handle("DELETE /api/v1/downloads/{id}", s.protect("yarrr:write", s.handleDeleteDownload))
+	s.mux.Handle("POST /api/v1/torrents/adopt", s.protect("yarrr:write", s.handleAdoptForeignTorrent))
+	s.mux.Handle("POST /api/v1/torrents/adopt-batch", s.protect("yarrr:write", s.handleAdoptForeignTorrentsBatch))
 
 	s.mux.Handle("GET /api/v1/airvpn/status", s.protect("yarrr:read", s.handleAirVPNStatus))
 	s.mux.Handle("POST /api/v1/airvpn/select-best-server", s.protect("yarrr:admin", s.handleAirVPNSelectBest))
@@ -609,6 +611,50 @@ func (s *Server) handleWatcherRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, sum)
+}
+
+func (s *Server) handleAdoptForeignTorrent(w http.ResponseWriter, r *http.Request) {
+	if s.svc.Worker == nil {
+		writeError(w, http.StatusServiceUnavailable, "worker_unavailable", "background worker not configured", true)
+		return
+	}
+	var req worker.AdoptTorrentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "validation_error", "invalid json", false)
+		return
+	}
+	res, err := s.svc.Worker.AdoptForeignTorrent(r.Context(), req)
+	if errors.Is(err, worker.ErrVerificationFailed) {
+		writeError(w, http.StatusConflict, "sha1_verification_failed", err.Error(), false)
+		return
+	}
+	if errors.Is(err, worker.ErrNotAdoptable) {
+		writeJSON(w, http.StatusBadRequest, res)
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "adopt_torrent_error", domain.RedactSecrets(err.Error()), false)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleAdoptForeignTorrentsBatch(w http.ResponseWriter, r *http.Request) {
+	if s.svc.Worker == nil {
+		writeError(w, http.StatusServiceUnavailable, "worker_unavailable", "background worker not configured", true)
+		return
+	}
+	var req worker.AdoptBatchRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "validation_error", "invalid json", false)
+		return
+	}
+	res, err := s.svc.Worker.AdoptForeignTorrentsBatch(r.Context(), req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "adopt_batch_error", domain.RedactSecrets(err.Error()), false)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (s *Server) handleDeleteMedia(w http.ResponseWriter, r *http.Request) {

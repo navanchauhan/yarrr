@@ -177,6 +177,7 @@ CREATE TABLE IF NOT EXISTS downloads (
     seed_ratio REAL NOT NULL DEFAULT 0.0 CHECK (seed_ratio >= 0.0),
     staging_path TEXT,
     partfile_path TEXT,
+    metainfo_path TEXT,
     last_progress_at TEXT,
     metadata_started_at TEXT,
     error_code TEXT,
@@ -194,6 +195,7 @@ CREATE TABLE IF NOT EXISTS torrent_file_maps (
     torrent_byte_length INTEGER NOT NULL CHECK (torrent_byte_length >= 0),
     storage_kind TEXT NOT NULL CHECK (storage_kind IN ('staging', 'library_relocated', 'boundary_partfile', 'skipped')),
     disk_path TEXT,
+    partfile_offset INTEGER NOT NULL DEFAULT 0 CHECK (partfile_offset >= 0),
     media_file_id TEXT REFERENCES media_files(id) ON DELETE SET NULL,
     UNIQUE (download_id, torrent_file_index)
 );
@@ -308,6 +310,8 @@ func Open(dbPath string) (*Store, error) {
 	}
 	// Non-destructive online migrations for existing SQLite databases.
 	_, _ = db.Exec(`ALTER TABLE downloads ADD COLUMN download_url TEXT;`)
+	_, _ = db.Exec(`ALTER TABLE downloads ADD COLUMN metainfo_path TEXT;`)
+	_, _ = db.Exec(`ALTER TABLE torrent_file_maps ADD COLUMN partfile_offset INTEGER NOT NULL DEFAULT 0;`)
 	_, _ = db.Exec(`ALTER TABLE media_items ADD COLUMN minimum_availability TEXT NOT NULL DEFAULT 'released';`)
 	_, _ = db.Exec(`ALTER TABLE media_items ADD COLUMN in_cinemas_date TEXT;`)
 	_, _ = db.Exec(`ALTER TABLE media_items ADD COLUMN digital_release_date TEXT;`)
@@ -908,6 +912,34 @@ func (s *Store) UpsertMediaFile(ctx context.Context, mf domain.MediaFile) (domai
 	return mf, nil
 }
 
+func (s *Store) ListAllMediaFiles(ctx context.Context) ([]domain.MediaFile, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, media_item_id, episode_id, relative_path, absolute_path, size_bytes,
+		       sha256, quality, resolution, source_protocol, adopted_in_place, nfo_path
+		FROM media_files ORDER BY size_bytes DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.MediaFile
+	for rows.Next() {
+		var mf domain.MediaFile
+		var epID, sha, proto, nfo sql.NullString
+		var adopted int
+		if err := rows.Scan(&mf.ID, &mf.MediaItemID, &epID, &mf.RelativePath, &mf.AbsolutePath, &mf.SizeBytes,
+			&sha, &mf.Quality, &mf.Resolution, &proto, &adopted, &nfo); err != nil {
+			return nil, err
+		}
+		mf.EpisodeID = epID.String
+		mf.SHA256 = sha.String
+		mf.SourceProtocol = domain.Protocol(proto.String)
+		mf.AdoptedInPlace = adopted == 1
+		mf.NFOPath = nfo.String
+		out = append(out, mf)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) ListMediaFiles(ctx context.Context, mediaItemID string) ([]domain.MediaFile, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, media_item_id, episode_id, relative_path, absolute_path, size_bytes,
@@ -1053,29 +1085,44 @@ func (s *Store) UpsertDownload(ctx context.Context, d domain.Download) (domain.D
 		INSERT INTO downloads(
 			id, media_item_id, episode_id, indexer_id, protocol, release_id, release_title, download_url, info_hash,
 			status, progress_pct, bytes_total, bytes_done, bytes_uploaded, seed_ratio,
-			staging_path, partfile_path, last_progress_at, metadata_started_at, error_code, error_message
-		) VALUES (?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, NULLIF(?, ''), NULLIF(?, ''))
+			staging_path, partfile_path, metainfo_path, last_progress_at, metadata_started_at, error_code, error_message
+		) VALUES (?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, NULLIF(?, ''), NULLIF(?, ''))
 		ON CONFLICT(id) DO UPDATE SET
 			download_url=COALESCE(NULLIF(excluded.download_url, ''), downloads.download_url),
 			info_hash=COALESCE(NULLIF(excluded.info_hash, ''), downloads.info_hash),
 			status=excluded.status, progress_pct=excluded.progress_pct, bytes_total=excluded.bytes_total,
 			bytes_done=excluded.bytes_done, bytes_uploaded=excluded.bytes_uploaded, seed_ratio=excluded.seed_ratio,
 			staging_path=excluded.staging_path, partfile_path=excluded.partfile_path,
+			metainfo_path=COALESCE(NULLIF(excluded.metainfo_path, ''), downloads.metainfo_path),
 			last_progress_at=excluded.last_progress_at, metadata_started_at=excluded.metadata_started_at,
 			error_code=excluded.error_code, error_message=excluded.error_message,
 			updated_at=strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
 		d.ID, d.MediaItemID, d.EpisodeID, d.IndexerID, string(d.Protocol), d.ReleaseID, d.ReleaseTitle, d.DownloadURL, d.InfoHash,
 		string(d.Status), d.ProgressPct, d.BytesTotal, d.BytesDone, d.BytesUploaded, d.SeedRatio,
-		d.StagingPath, d.PartfilePath, lastProg, metaStart, d.ErrorCode, domain.RedactSecrets(d.ErrorMessage),
+		d.StagingPath, d.PartfilePath, d.MetaInfoPath, lastProg, metaStart, d.ErrorCode, domain.RedactSecrets(d.ErrorMessage),
 	)
 	return d, err
+}
+
+func (s *Store) FindDownloadByInfoHash(ctx context.Context, infoHash string) (domain.Download, error) {
+	dls, err := s.ListDownloads(ctx)
+	if err != nil {
+		return domain.Download{}, err
+	}
+	ih := strings.ToLower(strings.TrimSpace(infoHash))
+	for _, d := range dls {
+		if strings.EqualFold(d.InfoHash, ih) {
+			return d, nil
+		}
+	}
+	return domain.Download{}, ErrNotFound
 }
 
 func (s *Store) ListDownloads(ctx context.Context) ([]domain.Download, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT d.id, d.media_item_id, d.episode_id, d.indexer_id, d.protocol, d.release_id, d.release_title, d.download_url, d.info_hash,
 		       d.status, d.progress_pct, d.bytes_total, d.bytes_done, d.bytes_uploaded, d.seed_ratio,
-		       d.staging_path, d.partfile_path, d.last_progress_at, d.metadata_started_at, d.error_code, d.error_message,
+		       d.staging_path, d.partfile_path, d.metainfo_path, d.last_progress_at, d.metadata_started_at, d.error_code, d.error_message,
 		       EXISTS(SELECT 1 FROM torrent_file_maps m WHERE m.download_id = d.id AND m.storage_kind = 'library_relocated')
 		FROM downloads d ORDER BY d.created_at DESC`)
 	if err != nil {
@@ -1085,13 +1132,13 @@ func (s *Store) ListDownloads(ctx context.Context) ([]domain.Download, error) {
 	var out []domain.Download
 	for rows.Next() {
 		var d domain.Download
-		var mediaID, epID, idxID, dlURL, infoHash, staging, partfile, lastProg, metaStart, errCode, errMsg sql.NullString
+		var mediaID, epID, idxID, dlURL, infoHash, staging, partfile, metainfoPath, lastProg, metaStart, errCode, errMsg sql.NullString
 		var proto, status string
 		var relocated int
 		if err := rows.Scan(
 			&d.ID, &mediaID, &epID, &idxID, &proto, &d.ReleaseID, &d.ReleaseTitle, &dlURL, &infoHash,
 			&status, &d.ProgressPct, &d.BytesTotal, &d.BytesDone, &d.BytesUploaded, &d.SeedRatio,
-			&staging, &partfile, &lastProg, &metaStart, &errCode, &errMsg, &relocated,
+			&staging, &partfile, &metainfoPath, &lastProg, &metaStart, &errCode, &errMsg, &relocated,
 		); err != nil {
 			return nil, err
 		}
@@ -1104,6 +1151,7 @@ func (s *Store) ListDownloads(ctx context.Context) ([]domain.Download, error) {
 		d.Status = domain.DownloadStatus(status)
 		d.StagingPath = staging.String
 		d.PartfilePath = partfile.String
+		d.MetaInfoPath = metainfoPath.String
 		d.ErrorCode = errCode.String
 		d.ErrorMessage = errMsg.String
 		d.ZeroDuplicationRelocated = relocated == 1
@@ -1141,12 +1189,13 @@ func (s *Store) UpsertTorrentFileMap(ctx context.Context, m domain.TorrentFileMa
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO torrent_file_maps(
 			id, download_id, torrent_file_index, torrent_rel_path, torrent_byte_offset,
-			torrent_byte_length, storage_kind, disk_path, media_file_id
-		) VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''))
+			torrent_byte_length, storage_kind, disk_path, partfile_offset, media_file_id
+		) VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, NULLIF(?, ''))
 		ON CONFLICT(download_id, torrent_file_index) DO UPDATE SET
-			storage_kind=excluded.storage_kind, disk_path=excluded.disk_path, media_file_id=excluded.media_file_id`,
+			storage_kind=excluded.storage_kind, disk_path=excluded.disk_path,
+			partfile_offset=excluded.partfile_offset, media_file_id=excluded.media_file_id`,
 		m.ID, m.DownloadID, m.TorrentFileIndex, m.TorrentRelPath, m.TorrentByteOffset,
-		m.TorrentByteLength, m.StorageKind, m.DiskPath, m.MediaFileID,
+		m.TorrentByteLength, m.StorageKind, m.DiskPath, m.PartfileOffset, m.MediaFileID,
 	)
 	return err
 }
@@ -1154,7 +1203,7 @@ func (s *Store) UpsertTorrentFileMap(ctx context.Context, m domain.TorrentFileMa
 func (s *Store) ListTorrentFileMaps(ctx context.Context, downloadID string) ([]domain.TorrentFileMap, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, download_id, torrent_file_index, torrent_rel_path, torrent_byte_offset,
-		       torrent_byte_length, storage_kind, disk_path, media_file_id
+		       torrent_byte_length, storage_kind, disk_path, partfile_offset, media_file_id
 		FROM torrent_file_maps WHERE download_id = ? ORDER BY torrent_file_index ASC`, downloadID)
 	if err != nil {
 		return nil, err
@@ -1165,7 +1214,7 @@ func (s *Store) ListTorrentFileMaps(ctx context.Context, downloadID string) ([]d
 		var m domain.TorrentFileMap
 		var diskPath, mfID sql.NullString
 		if err := rows.Scan(&m.ID, &m.DownloadID, &m.TorrentFileIndex, &m.TorrentRelPath,
-			&m.TorrentByteOffset, &m.TorrentByteLength, &m.StorageKind, &diskPath, &mfID); err != nil {
+			&m.TorrentByteOffset, &m.TorrentByteLength, &m.StorageKind, &diskPath, &m.PartfileOffset, &mfID); err != nil {
 			return nil, err
 		}
 		m.DiskPath = diskPath.String

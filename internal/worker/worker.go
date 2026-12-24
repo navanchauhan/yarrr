@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -113,10 +114,15 @@ func (w *Worker) ResumePausedVPN() {
 	}
 	for _, dl := range dls {
 		if dl.Protocol == domain.ProtocolBitTorrent && dl.Status == domain.DownloadPausedVPNDown {
-			dl.Status = domain.DownloadQueued
+			if dl.MetaInfoPath != "" {
+				dl.Status = domain.DownloadSeeding
+			} else {
+				dl.Status = domain.DownloadQueued
+			}
 			_, _ = w.deps.Store.UpsertDownload(ctx, dl)
 		}
 	}
+	w.RestoreSeedingTorrents(ctx)
 	w.Notify()
 }
 
@@ -150,6 +156,7 @@ func (w *Worker) ensureSwarm(ctx context.Context) (*bittorrent.SwarmClient, erro
 }
 
 func (w *Worker) Start(ctx context.Context) {
+	w.RestoreSeedingTorrents(ctx)
 	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
 	defer w.PauseForVPNDown()
@@ -729,6 +736,10 @@ func (w *Worker) processBitTorrent(ctx context.Context, dl domain.Download) {
 	dl.ProgressPct = 100
 	dl.BytesDone = dl.BytesTotal
 	dl.PartfilePath = partfilePath
+	dl.MetaInfoPath = persistMetaInfo(w.deps.PartfileDir, ihHex, func(buf *bytes.Buffer) error {
+		mi := t.Metainfo()
+		return mi.Write(buf)
+	})
 	dl.ZeroDuplicationRelocated = true
 	_, _ = w.deps.Store.UpsertDownload(ctx, dl)
 	_, _ = w.deps.Store.EmitEvent(ctx, "download.relocated_seeding", "download", dl.ID, map[string]any{

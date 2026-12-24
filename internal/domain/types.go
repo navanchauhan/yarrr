@@ -337,9 +337,10 @@ type Download struct {
 	BytesDone                 int64          `json:"bytes_done"`
 	BytesUploaded             int64          `json:"bytes_uploaded"`
 	SeedRatio                 float64        `json:"seed_ratio"`
-	StagingPath               string         `json:"staging_path,omitempty"`
-	PartfilePath              string         `json:"partfile_path,omitempty"`
-	ZeroDuplicationRelocated  bool           `json:"zero_duplication_relocated"`
+	StagingPath              string         `json:"staging_path,omitempty"`
+	PartfilePath             string         `json:"partfile_path,omitempty"`
+	MetaInfoPath             string         `json:"metainfo_path,omitempty"`
+	ZeroDuplicationRelocated bool           `json:"zero_duplication_relocated"`
 	LastProgressAt            *time.Time     `json:"last_progress_at,omitempty"`
 	MetadataStartedAt         *time.Time     `json:"metadata_started_at,omitempty"`
 	ErrorCode                 string         `json:"error_code,omitempty"`
@@ -355,6 +356,7 @@ type TorrentFileMap struct {
 	TorrentByteLength int64  `json:"torrent_byte_length"`
 	StorageKind       string `json:"storage_kind"`
 	DiskPath          string `json:"disk_path,omitempty"`
+	PartfileOffset    int64  `json:"partfile_offset,omitempty"`
 	MediaFileID       string `json:"media_file_id,omitempty"`
 }
 

@@ -101,6 +101,43 @@ func RunClientCommand(args []string, opts Options) int {
 		return do(http.MethodGet, "/api/v1/wanted/missing", nil)
 	case "watcher":
 		return do(http.MethodPost, "/api/v1/watcher/run", map[string]any{"refresh_metadata": true})
+	case "adopt-torrents":
+		fs := flag.NewFlagSet("adopt-torrents", flag.ContinueOnError)
+		fs.SetOutput(opts.Err)
+		backupDir := fs.String("backup-dir", "", "qBittorrent BT_backup directory")
+		torrentPath := fs.String("torrent", "", "single .torrent path")
+		sourceDir := fs.String("source-dir", "", "foreign downloads directory for non-media companions")
+		categories := fs.String("categories", "", "comma-separated qBit categories (e.g. radarr,tv-sonarr)")
+		apply := fs.Bool("apply", false, "apply adoption & start seeding (default is dry-run)")
+		limit := fs.Int("limit", 0, "optional cap on number of torrents to adopt")
+		if err := fs.Parse(args[1:]); err != nil {
+			return 2
+		}
+		dryRun := !*apply
+		var srcDirs []string
+		if *sourceDir != "" {
+			srcDirs = []string{*sourceDir}
+		}
+		if *backupDir != "" {
+			var cats []string
+			for _, c := range strings.Split(*categories, ",") {
+				if c = strings.TrimSpace(c); c != "" {
+					cats = append(cats, c)
+				}
+			}
+			return do(http.MethodPost, "/api/v1/torrents/adopt-batch", map[string]any{
+				"backup_dir":  *backupDir,
+				"source_dirs": srcDirs,
+				"categories":  cats,
+				"dry_run":     dryRun,
+				"limit":       *limit,
+			})
+		}
+		return do(http.MethodPost, "/api/v1/torrents/adopt", map[string]any{
+			"torrent_path": *torrentPath,
+			"source_dirs":  srcDirs,
+			"dry_run":      dryRun,
+		})
 	case "profiles":
 		return do(http.MethodGet, "/api/v1/profiles", nil)
 	case "indexers":

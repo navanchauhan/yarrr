@@ -96,8 +96,8 @@ func TestAPIAndMCPContracts(t *testing.T) {
 		} `json:"result"`
 	}
 	_ = json.Unmarshal(wm.Body.Bytes(), &rpcResp)
-	if len(rpcResp.Result.Tools) != 12 {
-		t.Fatalf("expected 12 MCP tools, got %d", len(rpcResp.Result.Tools))
+	if len(rpcResp.Result.Tools) != 13 {
+		t.Fatalf("expected 13 MCP tools, got %d", len(rpcResp.Result.Tools))
 	}
 
 	// PATCH /api/v1/media/{id} & GET /api/v1/wanted/missing

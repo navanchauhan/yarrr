@@ -88,6 +88,7 @@ func (s *Server) toolCatalog() []toolDef {
 		{Name: "yarrr_media_update", Description: "Update monitoring, profile, or minimum_availability (announced|in_cinemas|released) on a tracked movie or series.", RequiredScope: "yarrr:write", InputSchema: map[string]any{"type": "object", "required": []string{"media_item_id"}}},
 		{Name: "yarrr_wanted_list", Description: "List monitored missing movies/episodes (optionally including unreleased upcoming titles) or cutoff-unmet items.", RequiredScope: "yarrr:read", InputSchema: map[string]any{"type": "object"}},
 		{Name: "yarrr_watcher_trigger", Description: "Trigger a release-watcher pass across monitored missing items, or search-and-grab with failover for one media_item_id.", RequiredScope: "yarrr:write", InputSchema: map[string]any{"type": "object"}},
+		{Name: "yarrr_torrents_adopt", Description: "Dry-run preview or adopt foreign .torrent files (single or qBittorrent BT_backup batch) into zero-duplication AirVPN seeding with 100% SHA-1 verification.", RequiredScope: "yarrr:write", InputSchema: map[string]any{"type": "object"}},
 	}
 }
 
@@ -542,6 +543,37 @@ func (s *Server) handleToolCall(ctx context.Context, req rpcRequest) rpcResponse
 				break
 			}
 			out, err = s.deps.Watcher.RunOnce(ctx, true)
+		}
+	case "yarrr_torrents_adopt":
+		if s.deps.Worker == nil {
+			err = fmt.Errorf("background worker unavailable")
+			break
+		}
+		var args struct {
+			TorrentPath  string            `json:"torrent_path"`
+			BackupDir    string            `json:"backup_dir"`
+			SourceDirs   []string          `json:"source_dirs"`
+			PathMappings map[string]string `json:"path_mappings"`
+			Categories   []string          `json:"categories"`
+			DryRun       *bool             `json:"dry_run"`
+			Limit        int               `json:"limit"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		if args.BackupDir != "" {
+			out, err = s.deps.Worker.AdoptForeignTorrentsBatch(ctx, worker.AdoptBatchRequest{
+				BackupDir:    args.BackupDir,
+				SourceDirs:   args.SourceDirs,
+				PathMappings: args.PathMappings,
+				Categories:   args.Categories,
+				DryRun:       args.DryRun,
+				Limit:        args.Limit,
+			})
+		} else {
+			out, err = s.deps.Worker.AdoptForeignTorrent(ctx, worker.AdoptTorrentRequest{
+				TorrentPath: args.TorrentPath,
+				SourceDirs:  args.SourceDirs,
+				DryRun:      args.DryRun,
+			})
 		}
 	default:
 		return rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32601, Message: "unknown tool"}}
