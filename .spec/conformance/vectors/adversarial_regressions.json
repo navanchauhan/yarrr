@@ -25,6 +25,30 @@
       "description": "Idempotency-Key rejects length <8 or >128 with 400 and rejects cross-path/different-payload reuse with 409",
       "input": { "short_key": "short7!", "reused_key_diff_payload": "idem-probe-0001" },
       "expected": { "short_key_status": 400, "conflict_status": 409 }
+    },
+    {
+      "id": "ADV-05",
+      "description": "Release search results and stored downloads NEVER expose indexer apikey/passkey/token query params in download_url (Hard Invariant #4)",
+      "input": { "raw_enclosure_url": "https://api.nzbgeek.info/api?t=get&id=123&apikey=SECRET_KEY_XYZ" },
+      "expected": { "sanitized_contains_secret": false, "apikey_injected_only_internally_on_fetch": true }
+    },
+    {
+      "id": "ADV-06",
+      "description": "In-place adoption ignores Jellyfin trailers, extras, featurettes, and samples so movies with only a trailer remain missing/grab-eligible",
+      "input": { "files": ["Juno (2007)/Juno (2007)-trailer.mp4", "Juno (2007)/trailers/trailer.mkv", "Juno (2007)/Sample.mkv"] },
+      "expected": { "adopted_media_files": 0, "files_renamed": 0 }
+    },
+    {
+      "id": "ADV-07",
+      "description": "Movie release search rejects TV episodes (SxxExx), mismatched titles (e.g. Vida the Vet episode named Juno), and mismatched years",
+      "input": { "media_type": "movie", "title": "Juno", "year": 2007, "candidates": ["Juno.2007.1080p.BluRay", "Vida.the.Vet.S01E05.Juno.1080p.WEB-DL", "Juno.2024.1080p.WEB-DL"] },
+      "expected": { "accepted_titles": ["Juno.2007.1080p.BluRay"] }
+    },
+    {
+      "id": "ADV-08",
+      "description": "MCP yarrr_releases_search_and_grab enforces the exact same upgrade gate as HTTP API and honors grab_best=true by enqueueing and waking the worker",
+      "input": { "grab_best": true, "existing_file_present": true, "approve_upgrade": false },
+      "expected": { "mcp_blocks_unapproved_upgrade": true, "mcp_grabs_when_missing_or_approved": true }
     }
   ]
 }
