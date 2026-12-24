@@ -13,7 +13,7 @@
   ],
   "security": [
     { "ApiKeyAuth": [] },
-    { "OAuth2PocketID": ["yarrr:read", "yarrr:write"] }
+    { "OAuth2PocketID": ["yarrr:read"] }
   ],
   "components": {
     "securitySchemes": {
@@ -109,6 +109,7 @@
         "properties": {
           "dry_run": { "type": "boolean" },
           "applied": { "type": "boolean" },
+          "preview_token": { "type": "string" },
           "operations": {
             "type": "array",
             "items": {
@@ -293,9 +294,9 @@
     "/api/v1/recycle/{id}/restore": {
       "post": {
         "operationId": "restoreRecycleEntry",
-        "summary": "Restore a recycled media file and its companion subtitles back to their original paths",
+        "summary": "Restore a recycled media file and its companion subtitles back to their original paths (returns 409 if original_path is occupied)",
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
-        "responses": { "200": { "description": "Restored" } }
+        "responses": { "200": { "description": "Restored" }, "409": { "description": "Original path occupied by active file" } }
       }
     },
     "/api/v1/sync/jellyfin": {

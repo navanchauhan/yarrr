@@ -1,0 +1,30 @@
+{
+  "suite": "adversarial_regressions",
+  "source": "Isolated Adversarial Verifier blind probe pass (one-way ratchet)",
+  "vectors": [
+    {
+      "id": "ADV-01",
+      "description": "Reject Windows backslash traversal entries inside archives on POSIX hosts",
+      "input": { "archive_entry": "..\\..\\outside_win.mkv" },
+      "expected": { "rejected": true, "error_kind": "path_traversal" }
+    },
+    {
+      "id": "ADV-02",
+      "description": "Recycle restore onto an occupied original_path refuses to overwrite active managed media (409)",
+      "input": { "original_path_occupied": true },
+      "expected": { "http_status": 409, "active_file_untouched": true }
+    },
+    {
+      "id": "ADV-03",
+      "description": "Pocket ID JWT rejects alg:none, HS256 alg-confusion, expired exp, and premature nbf tokens",
+      "input": { "token_attacks": ["alg_none", "hs256_confusion", "expired_exp", "future_nbf"] },
+      "expected": { "all_http_status": 401 }
+    },
+    {
+      "id": "ADV-04",
+      "description": "Idempotency-Key rejects length <8 or >128 with 400 and rejects cross-path/different-payload reuse with 409",
+      "input": { "short_key": "short7!", "reused_key_diff_payload": "idem-probe-0001" },
+      "expected": { "short_key_status": 400, "conflict_status": 409 }
+    }
+  ]
+}

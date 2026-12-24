@@ -142,8 +142,8 @@
     }
   ],
   "resources": [
-    { "uri": "yarrr://health", "description": "Live health, SQLite WAL, AirVPN tunnel/kill-switch, and Usenet connection telemetry." },
-    { "uri": "yarrr://library/summary", "description": "Summary counts of tracked movies, TV shows, collections, and recycle entries." },
-    { "uri": "yarrr://profiles", "description": "Configured Media Profiles including seeded HD 2GB/hr." }
+    { "uri": "yarrr://health", "required_scope": "yarrr:read", "description": "Live health, SQLite WAL, AirVPN tunnel/kill-switch, and Usenet connection telemetry." },
+    { "uri": "yarrr://library/summary", "required_scope": "yarrr:read", "description": "Summary counts of tracked movies, TV shows, collections, and recycle entries." },
+    { "uri": "yarrr://profiles", "required_scope": "yarrr:read", "description": "Configured Media Profiles including seeded HD 2GB/hr." }
   ]
 }

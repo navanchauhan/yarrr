@@ -8,6 +8,7 @@
     ".spec/conformance/vectors/airvpn_killswitch.json",
     ".spec/conformance/vectors/move_and_seed_recycle.json",
     ".spec/conformance/vectors/api_and_mcp_contracts.json",
-    ".spec/conformance/vectors/ecosystem_sync.json"
+    ".spec/conformance/vectors/ecosystem_sync.json",
+    ".spec/conformance/vectors/adversarial_regressions.json"
   ]
 }
