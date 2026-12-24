@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""
+Executable Black-Box Conformance Runner for Yarrr.
+Compiles yarrr & yarrr-twins (CGO_ENABLED=0), boots the standalone stateful twin daemon
+loaded strictly from .spec/twins/seeds/, boots the compiled yarrr binary, and executes
+outcome-complete vertical journeys strictly over HTTP /api/v1/*, /mcp, filesystem checks,
+and twin /_twin/state assertions (zero internal Go package imports).
+"""
+
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def http_json(method: str, url: str, body=None, headers=None, timeout=15):
+    hdrs = dict(headers or {})
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        hdrs.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8")
+            return resp.status, (json.loads(raw) if raw.strip() else {})
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8")
+        return e.code, (json.loads(raw) if raw.strip() else {})
+
+
+def wait_ready(url: str, timeout_s: float = 15.0):
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        try:
+            code, _ = http_json("GET", url, timeout=2)
+            if code == 200:
+                return
+        except Exception:
+            pass
+        time.sleep(0.15)
+    raise RuntimeError(f"Service did not become ready at {url}")
+
+
+def poll_download_status(yarrr_url: str, hdrs: dict, dl_id: str, target_statuses: set[str], timeout_s: float = 25.0) -> dict:
+    deadline = time.time() + timeout_s
+    last = {}
+    while time.time() < deadline:
+        code, body = http_json("GET", f"{yarrr_url}/api/v1/downloads", headers=hdrs)
+        assert code == 200, f"list downloads failed: {code}"
+        for d in body.get("downloads", []):
+            if d["id"] == dl_id:
+                last = d
+                if d["status"] in target_statuses:
+                    return d
+                if d["status"] == "failed":
+                    raise AssertionError(f"Download {dl_id} FAILED unexpectedly: {d}")
+        time.sleep(0.2)
+    raise AssertionError(f"Download {dl_id} timed out waiting for {target_statuses}; last={last}")
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="yarrr-conformance-") as tmp_str:
+        tmp = Path(tmp_str)
+        yarrr_bin = tmp / "yarrr"
+        twins_bin = tmp / "yarrr-twins"
+
+        env = os.environ.copy()
+        env["CGO_ENABLED"] = "0"
+        subprocess.run(["go", "build", "-o", str(yarrr_bin), "./cmd/yarrr"], cwd=REPO_ROOT, env=env, check=True)
+        subprocess.run(["go", "build", "-o", str(twins_bin), "./cmd/yarrr-twins"], cwd=REPO_ROOT, env=env, check=True)
+
+        twin_http_port = free_port()
+        twin_nntp_port = free_port()
+        yarrr_port = free_port()
+        twin_url = f"http://127.0.0.1:{twin_http_port}"
+        yarrr_url = f"http://127.0.0.1:{yarrr_port}"
+
+        twins_proc = subprocess.Popen(
+            [str(twins_bin), f"--http=127.0.0.1:{twin_http_port}", f"--nntp=127.0.0.1:{twin_nntp_port}", "--seeds=.spec/twins/seeds"],
+            cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+        yarrr_proc = None
+        try:
+            wait_ready(f"{twin_url}/_twin/state")
+
+            movies_root = tmp / "movies"
+            tv_root = tmp / "tv"
+            staging_dir = tmp / "staging"
+            partfile_dir = tmp / "partfiles"
+            movies_root.mkdir()
+            tv_root.mkdir()
+
+            cfg = {
+                "server": {"listen_addr": f"127.0.0.1:{yarrr_port}", "enable_mcp_http": True},
+                "database": {"path": str(tmp / "yarrr.sqlite"), "wal_mode": True},
+                "auth": {
+                    "api_key_env": "YARRR_CONF_API_KEY",
+                    "oidc": {"enabled": True, "provider_kind": "pocket_id", "issuer_url": f"{twin_url}/pocketid", "audience": "yarrr"},
+                },
+                "airvpn": {
+                    "enabled": True, "fail_closed": True, "forwarded_port": 0,
+                    "api_base_url": f"{twin_url}/airvpn", "api_key_env": "YARRR_CONF_AIRVPN_KEY",
+                    "auto_select_best_server": True,
+                },
+                "usenet": {
+                    "route_usenet_via_vpn": False,
+                    "servers": [{
+                        "name": "NewsDemon-Twin", "host": "127.0.0.1", "port": twin_nntp_port,
+                        "tls": True, "max_connections": 10,
+                        "username_env": "YARRR_CONF_NNTP_USER", "password_env": "YARRR_CONF_NNTP_PASS",
+                    }],
+                },
+                "bittorrent": {"staging_dir": str(staging_dir), "partfile_dir": str(partfile_dir), "zero_duplication_relocate": True},
+                "providers": {
+                    "tmdb": {"base_url": f"{twin_url}/tmdb", "api_key_env": "YARRR_CONF_API_KEY"},
+                    "tvdb": {"base_url": f"{twin_url}/tvdb", "api_key_env": "YARRR_CONF_API_KEY"},
+                    "opensubtitles": {"base_url": f"{twin_url}/opensubtitles", "api_key_env": "YARRR_CONF_API_KEY", "username_env": "YARRR_CONF_OS_USER", "password_env": "YARRR_CONF_OS_PASS"},
+                    "jellyfin": {"base_url": f"{twin_url}/jellyfin", "api_key_env": "YARRR_CONF_API_KEY"},
+                    "trakt": {"base_url": f"{twin_url}/trakt", "access_token_env": "YARRR_CONF_API_KEY"},
+                },
+            }
+            cfg_path = tmp / "config.json"
+            cfg_path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+            run_env = os.environ.copy()
+            run_env.update({
+                "YARRR_CONF_API_KEY": "conformance-owner-key",
+                "YARRR_CONF_AIRVPN_KEY": "conformance-airvpn-key",
+                "YARRR_CONF_NNTP_USER": "twinuser",
+                "YARRR_CONF_NNTP_PASS": "twinpass",
+                "YARRR_CONF_OS_USER": "osuser",
+                "YARRR_CONF_OS_PASS": "ospass",
+            })
+            yarrr_proc = subprocess.Popen(
+                [str(yarrr_bin), "serve", f"--config={cfg_path}", "--twin-mode"],
+                cwd=REPO_ROOT, env=run_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            )
+            wait_ready(f"{yarrr_url}/healthz")
+
+            hdrs = {"X-Api-Key": "conformance-owner-key"}
+
+            # 0. Register root folders via API + point indexers to local twins (LimeTorrents stays disabled)
+            c, rf_m = http_json("POST", f"{yarrr_url}/api/v1/root-folders", {"id": "rf-movies", "media_type": "movie", "path": str(movies_root)}, hdrs)
+            assert c == 201, f"create movies root failed: {c} {rf_m}"
+            for idx in [
+                {"id": "idx-nzbgeek", "name": "NZBgeek", "kind": "newznab", "protocol": "usenet", "enabled": True, "base_url": f"{twin_url}/indexers/newznab/nzbgeek/api", "priority": 10, "timeout_ms": 5000},
+                {"id": "idx-tpb", "name": "The Pirate Bay", "kind": "native_tpb", "protocol": "bittorrent", "enabled": True, "base_url": f"{twin_url}/indexers/native/tpb", "priority": 40, "timeout_ms": 5000},
+                {"id": "idx-yts", "name": "YTS", "kind": "native_yts", "protocol": "bittorrent", "enabled": True, "base_url": f"{twin_url}/indexers/native/yts", "priority": 45, "timeout_ms": 5000},
+                {"id": "idx-limetorrents", "name": "LimeTorrents", "kind": "native_limetorrents", "protocol": "bittorrent", "enabled": False, "base_url": f"{twin_url}/indexers/native/limetorrents", "priority": 90, "timeout_ms": 5000},
+            ]:
+                c, _ = http_json("POST", f"{yarrr_url}/api/v1/indexers", idx, hdrs)
+                assert c == 201
+
+            # 1. AUTH-02: Pocket ID OIDC readonly JWT -> 200 GET, 403 POST
+            _, ro_tok = http_json("POST", f"{twin_url}/_twin/mint-jwt", {"sub": "agent-ro", "scope": "yarrr:read"})
+            c_get, _ = http_json("GET", f"{yarrr_url}/api/v1/media", headers={"Authorization": f"Bearer {ro_tok['token']}"})
+            c_post, _ = http_json("POST", f"{yarrr_url}/api/v1/media", {"media_type": "movie", "tmdb_id": 693134, "root_folder_id": "rf-movies"}, headers={"Authorization": f"Bearer {ro_tok['token']}"})
+            assert c_get == 200 and c_post == 403, f"AUTH-02 failed: get={c_get} post={c_post}"
+
+            # 2. Add Dune Collection (flat folders) & verify release search (Usenet > BT, LimeTorrents 0 hits)
+            c, col = http_json("POST", f"{yarrr_url}/api/v1/collections", {"tmdb_id": 726871, "root_folder_id": "rf-movies", "monitored": True}, hdrs)
+            assert c == 201 and len(col["items"]) == 2
+            by_tmdb = {it["tmdb_id"]: it for it in col["items"]}
+            dune1_id = by_tmdb[438631]["id"]
+            dune2_id = by_tmdb[693134]["id"]
+
+            c, rels = http_json("POST", f"{yarrr_url}/api/v1/releases/search", {"media_item_id": dune2_id}, hdrs)
+            assert c == 200 and rels["ranked"][0]["protocol"] == "usenet", f"Usenet priority failed: {rels}"
+
+            # 3. PIPE-USENET-01: Full async Usenet NZB -> TLS NNTP -> yEnc -> unpack -> Jellyfin import + NFO -> OpenSubtitles .en.srt -> Jellyfin notify
+            c, dl_usenet = http_json("POST", f"{yarrr_url}/api/v1/downloads", {
+                "media_item_id": dune2_id,
+                "protocol": "usenet",
+                "release_id": "nzbgeek-dune2-1080p",
+                "release_title": "Dune.Part.Two.2024.1080p.BluRay.x264-GROUP",
+                "download_url": f"{twin_url}/indexers/nzb/nzbgeek-dune2-1080p.nzb",
+            }, hdrs)
+            assert c == 202, f"grab usenet failed: {c} {dl_usenet}"
+            done_u = poll_download_status(yarrr_url, hdrs, dl_usenet["id"], {"completed"})
+            assert done_u["progress_pct"] == 100
+            want_u_vid = movies_root / "Dune - Part Two (2024) [tmdbid-693134]" / "Dune - Part Two (2024).mkv"
+            want_u_nfo = movies_root / "Dune - Part Two (2024) [tmdbid-693134]" / "Dune - Part Two (2024).nfo"
+            want_u_srt = movies_root / "Dune - Part Two (2024) [tmdbid-693134]" / "Dune - Part Two (2024).en.srt"
+            assert want_u_vid.is_file() and want_u_nfo.is_file() and want_u_srt.is_file(), "PIPE-USENET-01 missing video/nfo/srt on disk"
+
+            # 4. PIPE-BT-01: Full async BitTorrent (anacrolix over AirVPN transport -> live seeder twin -> zero-dup move-and-seed -> NFO -> OpenSubtitles -> Jellyfin notify)
+            c, dl_bt = http_json("POST", f"{yarrr_url}/api/v1/downloads", {
+                "media_item_id": dune1_id,
+                "protocol": "bittorrent",
+                "release_id": "yts-dune1-1080p",
+                "release_title": "Dune.2021.1080p.BluRay.YTS",
+                "download_url": f"{twin_url}/indexers/torrent/yts-dune1-1080p.torrent",
+            }, hdrs)
+            assert c == 202, f"grab bt failed: {c} {dl_bt}"
+            done_bt = poll_download_status(yarrr_url, hdrs, dl_bt["id"], {"seeding"})
+            assert done_bt["zero_duplication_relocated"] is True, f"PIPE-BT-01 not zero-dup relocated: {done_bt}"
+            want_bt_vid = movies_root / "Dune (2021) [tmdbid-438631]" / "Dune (2021).mp4"
+            want_bt_nfo = movies_root / "Dune (2021) [tmdbid-438631]" / "Dune (2021).nfo"
+            want_bt_srt = movies_root / "Dune (2021) [tmdbid-438631]" / "Dune (2021).en.srt"
+            assert want_bt_vid.is_file() and want_bt_nfo.is_file() and want_bt_srt.is_file(), "PIPE-BT-01 missing video/nfo/srt on disk"
+            # Verify ZERO video duplication: staging dir has no .mp4 left!
+            leftover_mp4s = list(staging_dir.rglob("*.mp4")) if staging_dir.exists() else []
+            assert not leftover_mp4s, f"PIPE-BT-01 duplicate video left in staging: {leftover_mp4s}"
+
+            # 5. PIPE-FALLTHROUGH-01: Zip-slip poison NZB -> blocklisted, zero library pollution!
+            c, dl_poison = http_json("POST", f"{yarrr_url}/api/v1/downloads", {
+                "media_item_id": dune2_id,
+                "protocol": "usenet",
+                "release_id": "nzb-zipslip-poison",
+                "release_title": "Evil.2024.1080p.BluRay",
+                "download_url": f"{twin_url}/indexers/nzb/nzb-zipslip-poison.nzb",
+                "approve_upgrade": True,
+            }, hdrs)
+            assert c == 202
+            done_p = poll_download_status(yarrr_url, hdrs, dl_poison["id"], {"blocklisted"})
+            assert done_p["status"] == "blocklisted"
+
+            # 6. Verify stateful twin side effects via /_twin/state!
+            _, tstate = http_json("GET", f"{twin_url}/_twin/state")
+            assert tstate["limetorrents_hits"] == 0, f"LimeTorrents was queried: {tstate}"
+            assert str(want_u_vid) in tstate["jellyfin_notifications"], f"Jellyfin not notified for Usenet video: {tstate}"
+            assert str(want_bt_vid) in tstate["jellyfin_notifications"], f"Jellyfin not notified for BT video: {tstate}"
+            assert tstate["opensubtitles_logins"] >= 1, f"OpenSubtitles user login not exercised: {tstate}"
+
+            # 7. MCP /mcp black-box check
+            c, mcp_res = http_json("POST", f"{yarrr_url}/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, hdrs)
+            assert c == 200 and len(mcp_res["result"]["tools"]) == 9
+
+            print(json.dumps({
+                "status": "PASS",
+                "journeys_verified": [
+                    "AUTH-02 (Pocket ID OIDC JWKS)",
+                    "PIPE-USENET-01 (NZB -> TLS NNTP -> yEnc -> unpack -> import+NFO -> OpenSubtitles login+.srt -> Jellyfin notify)",
+                    "PIPE-BT-01 (anacrolix swarm over AirVPN -> zero-dup move-and-seed -> NFO -> OpenSubtitles -> Jellyfin notify)",
+                    "PIPE-FALLTHROUGH-01 (zip-slip poison -> blocklisted, zero library pollution)",
+                    "MCP /mcp (9 tools)"
+                ],
+                "twin_state": tstate,
+            }, indent=2))
+        finally:
+            if yarrr_proc:
+                yarrr_proc.terminate()
+                try:
+                    yarrr_proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    yarrr_proc.kill()
+            twins_proc.terminate()
+            try:
+                twins_proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                twins_proc.kill()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,616 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"math/big"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/anacrolix/torrent"
+	"github.com/anacrolix/torrent/bencode"
+	"github.com/anacrolix/torrent/metainfo"
+
+	"github.com/navanchauhan/yarrr/internal/usenet"
+)
+
+type twinState struct {
+	mu                   sync.Mutex
+	baseURL              string
+	seedsDir             string
+	tmdbSeed             map[string]any
+	tvdbSeed             map[string]any
+	airvpnSeed           map[string]any
+	opensubtitlesSeed    map[string]any
+	jellyfinSeed         map[string]any
+	traktSeed            map[string]any
+	jellyfinNotified     []string
+	jellyfinRefreshes    int
+	limetorrentsHits     atomic.Int64
+	opensubtitlesLogins  atomic.Int64
+	faultAirVPN503       atomic.Bool
+	rsaPriv              *rsa.PrivateKey
+	seederClient         *torrent.Client
+	seederPeerIP         net.IP
+	seederPeerPort       int
+	dune1TorrentBytes    []byte
+	dune1InfoHashHex     string
+}
+
+func loadJSONFile(path string) (map[string]any, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	return out, json.Unmarshal(raw, &out)
+}
+
+func makeZIPBytes(entries map[string][]byte) ([]byte, error) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, data := range entries {
+		w, err := zw.Create(name)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := w.Write(data); err != nil {
+			return nil, err
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func selfSignedServerTLS() (*tls.Config, error) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "127.0.0.1"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+		KeyUsage:     x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		return nil, err
+	}
+	return &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}}, nil
+}
+
+func (st *twinState) startBitTorrentTwin(tmpDir, trackerURL string) error {
+	srcDir := filepath.Join(tmpDir, "Dune.2021.1080p.BluRay.YTS")
+	files := map[string][]byte{
+		"README.txt":                         []byte("YTS Twin Seeder\n"),
+		"Dune.2021.1080p.BluRay.YTS.mp4":     bytes.Repeat([]byte("DUNE-1-TWIN-VIDEO-STREAM-"), 4096),
+		"Sample.mp4":                         bytes.Repeat([]byte("SAMPLE-CLIP-"), 2048),
+	}
+	for rel, data := range files {
+		p := filepath.Join(srcDir, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			return err
+		}
+	}
+
+	info := metainfo.Info{PieceLength: 16384}
+	if err := info.BuildFromFilePath(srcDir); err != nil {
+		return err
+	}
+	infoBytes, err := bencode.Marshal(info)
+	if err != nil {
+		return err
+	}
+	mi := metainfo.MetaInfo{
+		Announce:  trackerURL,
+		InfoBytes: infoBytes,
+	}
+	var buf bytes.Buffer
+	if err := mi.Write(&buf); err != nil {
+		return err
+	}
+	st.dune1TorrentBytes = buf.Bytes()
+	st.dune1InfoHashHex = strings.ToLower(mi.HashInfoBytes().HexString())
+
+	cfg := torrent.NewDefaultClientConfig()
+	cfg.DataDir = filepath.Dir(srcDir)
+	cfg.Seed = true
+	cfg.NoDHT = true
+	cfg.DisableUTP = true
+	cfg.NoDefaultPortForwarding = true
+	cfg.DisableWebtorrent = true
+	cfg.DisableIPv6 = true
+	cfg.SetListenAddr("127.0.0.1:0")
+	cl, err := torrent.NewClient(cfg)
+	if err != nil {
+		return err
+	}
+	t, err := cl.AddTorrent(&mi)
+	if err != nil {
+		cl.Close()
+		return err
+	}
+	<-t.GotInfo()
+	t.VerifyData()
+
+	st.seederClient = cl
+	addr := cl.ListenAddrs()[0].(*net.TCPAddr)
+	st.seederPeerIP = net.ParseIP("127.0.0.1").To4()
+	st.seederPeerPort = addr.Port
+	return nil
+}
+
+func main() {
+	httpAddr := flag.String("http", "127.0.0.1:19100", "HTTP bind address for stateful twin services")
+	nntpAddr := flag.String("nntp", "127.0.0.1:19563", "TLS NNTP bind address for NewsDemon twin")
+	seedsDir := flag.String("seeds", ".spec/twins/seeds", "path to .spec/twins/seeds directory")
+	flag.Parse()
+
+	priv, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		panic(err)
+	}
+	st := &twinState{
+		baseURL:  "http://" + *httpAddr,
+		seedsDir: *seedsDir,
+		rsaPriv:  priv,
+	}
+	for dst, name := range map[*map[string]any]string{
+		&st.tmdbSeed:          "tmdb.seed.json",
+		&st.tvdbSeed:          "tvdb.seed.json",
+		&st.airvpnSeed:        "airvpn.seed.json",
+		&st.opensubtitlesSeed: "opensubtitles.seed.json",
+		&st.jellyfinSeed:      "jellyfin.seed.json",
+		&st.traktSeed:         "trakt.seed.json",
+	} {
+		doc, err := loadJSONFile(filepath.Join(*seedsDir, name))
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "load seed %s: %v\n", name, err)
+			os.Exit(1)
+		}
+		*dst = doc
+	}
+
+	tmpDir, err := os.MkdirTemp("", "yarrr-twins-*")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	if err := st.startBitTorrentTwin(tmpDir, st.baseURL+"/tracker/announce"); err != nil {
+		fmt.Fprintf(os.Stderr, "start bt twin: %v\n", err)
+		os.Exit(1)
+	}
+	defer st.seederClient.Close()
+
+	// Start NewsDemon-style TLS NNTP twin serving real yEnc-encoded ZIP fixtures
+	cleanZIP, err := makeZIPBytes(map[string][]byte{
+		"Dune.Part.Two.2024.1080p.BluRay.mkv": bytes.Repeat([]byte("DUNE-PART-TWO-USENET-VIDEO-"), 2048),
+	})
+	if err != nil {
+		panic(err)
+	}
+	slipZIP, err := makeZIPBytes(map[string][]byte{
+		"../../../etc/evil.mkv": []byte("zip-slip-attack"),
+	})
+	if err != nil {
+		panic(err)
+	}
+	articles := map[string][]byte{
+		"dune2-seg1@newsdemon.twin":   usenet.EncodeYEnc("Dune.Part.Two.2024.zip", cleanZIP),
+		"zipslip-seg1@newsdemon.twin": usenet.EncodeYEnc("Evil.zip", slipZIP),
+	}
+	srvTLS, err := selfSignedServerTLS()
+	if err != nil {
+		panic(err)
+	}
+	nntpLn, err := tls.Listen("tcp", *nntpAddr, srvTLS)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "nntp tls listen: %v\n", err)
+		os.Exit(1)
+	}
+	defer nntpLn.Close()
+	go func() { _ = usenet.ServeMockNNTP(nntpLn, "twinuser", "twinpass", articles) }()
+
+	mux := http.NewServeMux()
+	st.registerRoutes(mux)
+
+	httpSrv := &http.Server{Addr: *httpAddr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		_ = httpSrv.Close()
+	}()
+
+	fmt.Printf("yarrr-twins ready http=%s nntp_tls=%s bt_seeder=127.0.0.1:%d dune1_ih=%s\n",
+		st.baseURL, nntpLn.Addr().String(), st.seederPeerPort, st.dune1InfoHashHex)
+	if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		fmt.Fprintf(os.Stderr, "http error: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func (st *twinState) registerRoutes(mux *http.ServeMux) {
+	// Control plane: /_twin/state, /_twin/reset, /_twin/fault, /_twin/mint-jwt
+	mux.HandleFunc("/_twin/state", func(w http.ResponseWriter, r *http.Request) {
+		st.mu.Lock()
+		notified := append([]string(nil), st.jellyfinNotified...)
+		refreshes := st.jellyfinRefreshes
+		st.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"jellyfin_notifications": notified,
+			"jellyfin_refreshes":     refreshes,
+			"limetorrents_hits":      st.limetorrentsHits.Load(),
+			"opensubtitles_logins":   st.opensubtitlesLogins.Load(),
+			"dune1_info_hash":        st.dune1InfoHashHex,
+			"bt_seeder_port":         st.seederPeerPort,
+		})
+	})
+	mux.HandleFunc("/_twin/reset", func(w http.ResponseWriter, r *http.Request) {
+		st.mu.Lock()
+		st.jellyfinNotified = nil
+		st.jellyfinRefreshes = 0
+		st.mu.Unlock()
+		st.limetorrentsHits.Store(0)
+		st.faultAirVPN503.Store(false)
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("/_twin/fault", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			AirVPN503 bool `json:"airvpn_503"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		st.faultAirVPN503.Store(body.AirVPN503)
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("/_twin/mint-jwt", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Sub   string `json:"sub"`
+			Scope string `json:"scope"`
+			Aud   string `json:"aud"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if body.Sub == "" {
+			body.Sub = "agent-twin"
+		}
+		if body.Aud == "" {
+			body.Aud = "yarrr"
+		}
+		hdr, _ := json.Marshal(map[string]string{"alg": "RS256", "kid": "twin-k1"})
+		clm, _ := json.Marshal(map[string]any{
+			"iss": st.baseURL + "/pocketid", "sub": body.Sub, "aud": body.Aud,
+			"exp": time.Now().Add(time.Hour).Unix(), "scope": body.Scope,
+		})
+		in := base64.RawURLEncoding.EncodeToString(hdr) + "." + base64.RawURLEncoding.EncodeToString(clm)
+		sum := sha256.Sum256([]byte(in))
+		sig, _ := rsa.SignPKCS1v15(rand.Reader, st.rsaPriv, crypto.SHA256, sum[:])
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"token": in + "." + base64.RawURLEncoding.EncodeToString(sig)})
+	})
+
+	// Pocket ID OIDC twin
+	mux.HandleFunc("/pocketid/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"issuer":   st.baseURL + "/pocketid",
+			"jwks_uri": st.baseURL + "/pocketid/.well-known/jwks.json",
+		})
+	})
+	mux.HandleFunc("/pocketid/.well-known/jwks.json", func(w http.ResponseWriter, r *http.Request) {
+		eBytes := big.NewInt(int64(st.rsaPriv.PublicKey.E)).Bytes()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"keys": []map[string]any{{
+				"kty": "RSA", "kid": "twin-k1", "alg": "RS256",
+				"n": base64.RawURLEncoding.EncodeToString(st.rsaPriv.PublicKey.N.Bytes()),
+				"e": base64.RawURLEncoding.EncodeToString(eBytes),
+			}},
+		})
+	})
+
+	// TMDB twin (served directly from tmdb.seed.json)
+	mux.HandleFunc("/tmdb/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		p := strings.TrimPrefix(r.URL.Path, "/tmdb")
+		movies, _ := st.tmdbSeed["movies"].([]any)
+		cols, _ := st.tmdbSeed["collections"].([]any)
+		switch {
+		case p == "/search/movie":
+			q := strings.ToLower(r.URL.Query().Get("query"))
+			var res []map[string]any
+			for _, raw := range movies {
+				m := raw.(map[string]any)
+				if strings.Contains(strings.ToLower(m["title"].(string)), q) {
+					res = append(res, map[string]any{"id": int(m["tmdb_id"].(float64)), "title": m["title"], "release_date": fmt.Sprintf("%d-01-01", int(m["year"].(float64))), "overview": m["overview"]})
+				}
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": res})
+		case p == "/search/collection":
+			var res []map[string]any
+			for _, raw := range cols {
+				c := raw.(map[string]any)
+				res = append(res, map[string]any{"id": int(c["tmdb_id"].(float64)), "name": c["title"], "overview": c["overview"]})
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": res})
+		case strings.HasPrefix(p, "/movie/"):
+			id, _ := strconv.Atoi(strings.TrimPrefix(p, "/movie/"))
+			for _, raw := range movies {
+				m := raw.(map[string]any)
+				if int(m["tmdb_id"].(float64)) == id {
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"id": id, "imdb_id": m["imdb_id"], "title": m["title"],
+						"release_date": fmt.Sprintf("%d-03-01", int(m["year"].(float64))),
+						"runtime":      int(m["runtime_minutes"].(float64)),
+						"overview":     m["overview"],
+					})
+					return
+				}
+			}
+			w.WriteHeader(http.StatusNotFound)
+		case strings.HasPrefix(p, "/collection/"):
+			id, _ := strconv.Atoi(strings.TrimPrefix(p, "/collection/"))
+			for _, raw := range cols {
+				c := raw.(map[string]any)
+				if int(c["tmdb_id"].(float64)) == id {
+					var parts []map[string]any
+					for _, pidRaw := range c["parts"].([]any) {
+						pid := int(pidRaw.(float64))
+						for _, mraw := range movies {
+							m := mraw.(map[string]any)
+							if int(m["tmdb_id"].(float64)) == pid {
+								parts = append(parts, map[string]any{
+									"id": pid, "title": m["title"],
+									"release_date": fmt.Sprintf("%d-03-01", int(m["year"].(float64))),
+									"runtime":      int(m["runtime_minutes"].(float64)),
+									"overview":     m["overview"],
+								})
+							}
+						}
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{"id": id, "name": c["title"], "overview": c["overview"], "parts": parts})
+					return
+				}
+			}
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+
+	// TVDB twin (served directly from tvdb.seed.json)
+	mux.HandleFunc("/tvdb/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		p := strings.TrimPrefix(r.URL.Path, "/tvdb")
+		if p == "/login" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]string{"token": "tvdb-twin-tok"}})
+			return
+		}
+		seriesList, _ := st.tvdbSeed["series"].([]any)
+		if p == "/search" {
+			q := strings.ToLower(r.URL.Query().Get("query"))
+			var out []map[string]any
+			for _, raw := range seriesList {
+				s := raw.(map[string]any)
+				if strings.Contains(strings.ToLower(s["title"].(string)), q) {
+					out = append(out, map[string]any{
+						"tvdb_id": fmt.Sprintf("%d", int(s["tvdb_id"].(float64))),
+						"name":    s["title"], "year": fmt.Sprintf("%d", int(s["year"].(float64))), "overview": s["overview"],
+					})
+				}
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": out})
+			return
+		}
+		if strings.HasPrefix(p, "/series/") {
+			segs := strings.Split(strings.TrimPrefix(p, "/series/"), "/")
+			id, _ := strconv.Atoi(segs[0])
+			for _, raw := range seriesList {
+				s := raw.(map[string]any)
+				if int(s["tvdb_id"].(float64)) == id {
+					var eps []map[string]any
+					for _, eraw := range s["episodes"].([]any) {
+						ep := eraw.(map[string]any)
+						eps = append(eps, map[string]any{
+							"id": int(ep["tvdb_episode_id"].(float64)), "seasonNumber": int(ep["season_number"].(float64)),
+							"number": int(ep["episode_number"].(float64)), "name": ep["title"],
+							"aired": ep["air_date"], "runtime": int(ep["runtime_minutes"].(float64)),
+						})
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"id": id, "name": s["title"], "firstAired": fmt.Sprintf("%d-01-01", int(s["year"].(float64))),
+							"averageRuntime": int(s["runtime_minutes"].(float64)), "episodes": eps,
+						},
+					})
+					return
+				}
+			}
+		}
+		w.WriteHeader(http.StatusNotFound)
+	})
+
+	// Indexers twin (NZBgeek Newznab + NZB payloads, native TPB, native YTS + .torrent, disabled LimeTorrents)
+	mux.HandleFunc("/indexers/newznab/nzbgeek/api", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/xml")
+		_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><item>
+  <title>Dune.Part.Two.2024.1080p.BluRay.x264-GROUP</title>
+  <guid>nzbgeek-dune2-1080p</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-dune2-1080p.nzb" length="4200000000" type="application/x-nzb"/>
+</item></channel></rss>`, st.baseURL)
+	})
+	mux.HandleFunc("/indexers/nzb/nzbgeek-dune2-1080p.nzb", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-nzb")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Dune"><groups><group>alt.binaries.movies</group></groups><segments><segment bytes="4096" number="1">dune2-seg1@newsdemon.twin</segment></segments></file></nzb>`))
+	})
+	mux.HandleFunc("/indexers/nzb/nzb-zipslip-poison.nzb", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-nzb")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Poison"><groups><group>alt.binaries.movies</group></groups><segments><segment bytes="1024" number="1">zipslip-seg1@newsdemon.twin</segment></segments></file></nzb>`))
+	})
+	mux.HandleFunc("/indexers/native/tpb/q.php", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[{"id":"dead1","name":"Dune.Part.Two.2024.1080p.DEAD","info_hash":"2222222222222222222222222222222222222222","seeders":"0","size":"3100000000"},{"id":"poison1","name":"Dune.Part.Two.2024.1080p.POISON","info_hash":"3333333333333333333333333333333333333333","seeders":"85","size":"2800000000","files":["Dune.mkv.exe"]}]`))
+	})
+	mux.HandleFunc("/indexers/native/yts/list_movies.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"status": "ok",
+			"data": map[string]any{
+				"movies": []map[string]any{{
+					"title": "Dune", "year": 2021,
+					"torrents": []map[string]any{{
+						"url":        st.baseURL + "/indexers/torrent/yts-dune1-1080p.torrent",
+						"hash":       st.dune1InfoHashHex,
+						"quality":    "1080p",
+						"type":       "bluray",
+						"seeds":      120,
+						"size_bytes": 2950000000,
+					}},
+				}},
+			},
+		})
+	})
+	mux.HandleFunc("/indexers/torrent/yts-dune1-1080p.torrent", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-bittorrent")
+		_, _ = w.Write(st.dune1TorrentBytes)
+	})
+	mux.HandleFunc("/indexers/native/limetorrents", func(w http.ResponseWriter, r *http.Request) {
+		st.limetorrentsHits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	})
+
+	// Compact BEP-3 HTTP BitTorrent tracker returning our live anacrolix seeder peer!
+	mux.HandleFunc("/tracker/announce", func(w http.ResponseWriter, r *http.Request) {
+		var peer [6]byte
+		copy(peer[0:4], st.seederPeerIP)
+		binary.BigEndian.PutUint16(peer[4:6], uint16(st.seederPeerPort))
+		raw, _ := bencode.Marshal(map[string]any{
+			"interval": 60,
+			"peers":    string(peer[:]),
+		})
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write(raw)
+	})
+
+	// AirVPN twin
+	mux.HandleFunc("/airvpn/status", func(w http.ResponseWriter, r *http.Request) {
+		if st.faultAirVPN503.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(st.airvpnSeed)
+	})
+
+	// OpenSubtitles twin (supports POST /login + /subtitles + /download + .srt)
+	mux.HandleFunc("/opensubtitles/", func(w http.ResponseWriter, r *http.Request) {
+		p := strings.TrimPrefix(r.URL.Path, "/opensubtitles")
+		switch p {
+		case "/login":
+			st.opensubtitlesLogins.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"token": "os-user-jwt-twin"})
+		case "/subtitles":
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": []map[string]any{{
+					"attributes": map[string]any{
+						"language":           "en",
+						"foreign_parts_only": false,
+						"hearing_impaired":   false,
+						"files":              []map[string]any{{"file_id": 90001}},
+					},
+				}},
+			})
+		case "/download":
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]string{"link": st.baseURL + "/opensubtitles/files/90001.srt"})
+		case "/files/90001.srt":
+			_, _ = w.Write([]byte("1\n00:00:01,000 --> 00:00:03,500\nPower over spice is power over all.\n"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+
+	// Stateful Jellyfin twin (tracks every /Library/Media/Updated path!)
+	mux.HandleFunc("/jellyfin/", func(w http.ResponseWriter, r *http.Request) {
+		p := strings.TrimPrefix(r.URL.Path, "/jellyfin")
+		switch p {
+		case "/Library/Media/Updated":
+			var body struct {
+				Updates []struct {
+					Path string `json:"Path"`
+				} `json:"Updates"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			st.mu.Lock()
+			for _, u := range body.Updates {
+				st.jellyfinNotified = append(st.jellyfinNotified, u.Path)
+			}
+			st.mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+		case "/Library/Refresh":
+			st.mu.Lock()
+			st.jellyfinRefreshes++
+			st.mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+		case "/Items":
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"Items": []map[string]any{{
+					"Id": "jf-item-inception", "Name": "Inception", "Type": "Movie",
+					"Path": "/media/movies/Inception (2010)/Inception.2010.1080p.mkv",
+				}},
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+
+	// Trakt twin
+	mux.HandleFunc("/trakt/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		p := strings.TrimPrefix(r.URL.Path, "/trakt")
+		if p == "/sync/watchlist" {
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"type": "movie", "movie": map[string]any{"title": "Dune: Part Two", "year": 2024, "ids": map[string]any{"tmdb": 693134}}},
+				{"type": "show", "show": map[string]any{"title": "Severance", "year": 2022, "ids": map[string]any{"tvdb": 371980}}},
+			})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	})
+}
