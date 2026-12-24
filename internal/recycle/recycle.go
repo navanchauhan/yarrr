@@ -2,9 +2,11 @@ package recycle
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,6 +14,11 @@ import (
 	"github.com/navanchauhan/yarrr/internal/bittorrent"
 	"github.com/navanchauhan/yarrr/internal/domain"
 	"github.com/navanchauhan/yarrr/internal/store"
+)
+
+var (
+	ErrRestoreCollision   = errors.New("recycle restore blocked: original_path is occupied by an active file")
+	ErrRestoreOutOfBounds = errors.New("recycle restore blocked: original_path escapes root folder")
 )
 
 type Manager struct {
@@ -87,12 +94,35 @@ func (m *Manager) MoveToRecycle(
 }
 
 // Restore returns a recycled video file and its companion subtitles back to their original paths.
+// Never overwrites an active file occupying original_path and never restores outside the root folder.
 func (m *Manager) Restore(ctx context.Context, entryID string) (domain.RecycleEntry, error) {
 	entry, err := m.Store.GetRecycleEntry(ctx, entryID)
 	if err != nil {
 		return domain.RecycleEntry{}, err
 	}
-	if err := bittorrent.MoveZeroDuplication(entry.RecycledPath, entry.OriginalPath); err != nil {
+	rf, err := m.Store.GetRootFolder(ctx, entry.RootFolderID)
+	if err != nil {
+		return entry, err
+	}
+	absRoot, err := filepath.Abs(rf.Path)
+	if err != nil {
+		return entry, err
+	}
+	absOrig, err := filepath.Abs(entry.OriginalPath)
+	if err != nil {
+		return entry, err
+	}
+	rootPrefix := absRoot
+	if !strings.HasSuffix(rootPrefix, string(os.PathSeparator)) {
+		rootPrefix += string(os.PathSeparator)
+	}
+	if !strings.HasPrefix(absOrig, rootPrefix) {
+		return entry, ErrRestoreOutOfBounds
+	}
+	if _, err := os.Stat(absOrig); err == nil {
+		return entry, ErrRestoreCollision
+	}
+	if err := bittorrent.MoveZeroDuplication(entry.RecycledPath, absOrig); err != nil {
 		return entry, fmt.Errorf("restore video: %w", err)
 	}
 	for _, pair := range entry.CompanionPaths {
@@ -100,9 +130,16 @@ func (m *Manager) Restore(ctx context.Context, entryID string) (domain.RecycleEn
 		if !ok {
 			continue
 		}
+		absComp, err := filepath.Abs(orig)
+		if err != nil || !strings.HasPrefix(absComp, rootPrefix) {
+			continue
+		}
 		if _, err := os.Stat(rec); err == nil {
-			if err := bittorrent.MoveZeroDuplication(rec, orig); err != nil {
-				return entry, fmt.Errorf("restore companion %s: %w", orig, err)
+			if _, occ := os.Stat(absComp); occ == nil {
+				continue
+			}
+			if err := bittorrent.MoveZeroDuplication(rec, absComp); err != nil {
+				return entry, fmt.Errorf("restore companion %s: %w", absComp, err)
 			}
 		}
 	}

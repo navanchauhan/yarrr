@@ -115,6 +115,13 @@ func TestNamingAdoptionDryRunRenameAndVerifiedRecycleUpgrade(t *testing.T) {
 	if !strings.HasPrefix(res.RecycledOld.RecycledPath, rf.RecyclePath) {
 		t.Fatalf("recycled file must live inside per-root recycle path %s, got %s", rf.RecyclePath, res.RecycledOld.RecycledPath)
 	}
+	// ADV-02: Restoring onto an occupied path MUST fail with ErrRestoreCollision and preserve active file!
+	_ = os.WriteFile(res.RecycledOld.OriginalPath, []byte("active-live-file"), 0o644)
+	if _, err := recMgr.Restore(ctx, res.RecycledOld.ID); !errors.Is(err, recycle.ErrRestoreCollision) {
+		t.Fatalf("ADV-02 expected ErrRestoreCollision, got %v", err)
+	}
+	_ = os.Remove(res.RecycledOld.OriginalPath)
+
 	// Verify NOT pruned at day 29, pruned at day 31!
 	if n, _ := recMgr.PruneExpired(ctx, now.Add(29*24*time.Hour)); n != 0 {
 		t.Fatalf("recycle entry must NOT be pruned before 30 days")
