@@ -135,9 +135,9 @@ func EvaluateAndRank(profile domain.MediaProfile, req RankRequest, candidates []
 			}
 		}
 
-		// Size cap check (33.3 MB/min movies, 25.0 MB/min TV).
+		// Size cap check (33.3 MB/min movies, 25.0 MB/min TV) with float64 tolerance so exact 33.3*120=3996.0 passes.
 		sizeMB := float64(c.SizeBytes) / (1024.0 * 1024.0)
-		if sizeMB > capMB {
+		if sizeMB > capMB+1e-6 {
 			rejected = append(rejected, RejectedRelease{
 				ReleaseID: c.ReleaseID,
 				Title:     c.Title,
