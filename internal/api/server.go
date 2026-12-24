@@ -494,11 +494,16 @@ func (s *Server) handleSearchReleases(w http.ResponseWriter, r *http.Request) {
 			prof = p
 		}
 		req.MediaType = item.MediaType
+		req.Title = item.Title
+		req.Year = item.Year
 		req.RuntimeMinutes = item.RuntimeMinutes
 		if files, _ := s.svc.Store.ListMediaFiles(r.Context(), item.ID); len(files) > 0 {
 			req.ExistingResolution = files[0].Resolution
 		}
 		q.Query = item.Title
+		if item.MediaType == domain.MediaTypeMovie && item.Year > 0 && item.TMDBID == 0 {
+			q.Query = fmt.Sprintf("%s %d", item.Title, item.Year)
+		}
 		q.MediaType = item.MediaType
 		q.TMDBID = item.TMDBID
 		q.TVDBID = item.TVDBID
@@ -506,6 +511,15 @@ func (s *Server) handleSearchReleases(w http.ResponseWriter, r *http.Request) {
 
 	idxList, _ := s.svc.Store.ListIndexers(r.Context())
 	cands, errs := s.svc.Indexers.SearchAll(r.Context(), idxList, q)
+	// Enforce blocklist + defense-in-depth URL sanitization before ranking/returning.
+	bl := map[string]bool{}
+	for i := range cands {
+		cands[i].DownloadURL = domain.SanitizeDownloadURL(cands[i].DownloadURL)
+		if ok, _ := s.svc.Store.IsBlocklisted(r.Context(), cands[i].Protocol, cands[i].ReleaseID); ok {
+			bl[cands[i].ReleaseID] = true
+		}
+	}
+	req.BlocklistedIDs = bl
 	ranked, rejected := profiles.EvaluateAndRank(prof, req, cands)
 	errStrings := map[string]string{}
 	for k, e := range errs {
@@ -573,7 +587,7 @@ func (s *Server) handleGrabRelease(w http.ResponseWriter, r *http.Request) {
 		Protocol:     body.Protocol,
 		ReleaseID:    body.ReleaseID,
 		ReleaseTitle: body.ReleaseTitle,
-		DownloadURL:  body.DownloadURL,
+		DownloadURL:  domain.SanitizeDownloadURL(body.DownloadURL),
 		InfoHash:     body.InfoHash,
 		Status:       status,
 	})

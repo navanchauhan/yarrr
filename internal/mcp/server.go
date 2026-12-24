@@ -28,9 +28,10 @@ type Deps struct {
 	Indexers  *indexers.Aggregator
 	AirVPN    *airvpn.Manager
 	Organizer *organizer.Service
-	Subtitles *subtitles.OpenSubtitlesClient
-	Jellyfin  *jellyfin.Client
-	Trakt     *trakt.Client
+	Subtitles        *subtitles.OpenSubtitlesClient
+	Jellyfin         *jellyfin.Client
+	Trakt            *trakt.Client
+	OnDownloadQueued func()
 }
 
 type Server struct {
@@ -269,6 +270,8 @@ func (s *Server) handleToolCall(ctx context.Context, req rpcRequest) rpcResponse
 	case "yarrr_releases_search_and_grab":
 		var args struct {
 			MediaItemID    string `json:"media_item_id"`
+			EpisodeID      string `json:"episode_id"`
+			GrabBest       bool   `json:"grab_best"`
 			ApproveUpgrade bool   `json:"approve_upgrade"`
 		}
 		_ = json.Unmarshal(p.Arguments, &args)
@@ -277,11 +280,80 @@ func (s *Server) handleToolCall(ctx context.Context, req rpcRequest) rpcResponse
 			err = e
 			break
 		}
-		prof, _ := s.deps.Store.GetMediaProfile(ctx, item.ProfileID)
+		prof := domain.DefaultHD2GBHrProfile()
+		if p2, pe := s.deps.Store.GetMediaProfile(ctx, item.ProfileID); pe == nil {
+			prof = p2
+		}
+		files, _ := s.deps.Store.ListMediaFiles(ctx, item.ID)
+		existingRes := ""
+		for _, f := range files {
+			if f.EpisodeID == args.EpisodeID {
+				existingRes = f.Resolution
+				if existingRes == "" {
+					existingRes = "unknown"
+				}
+				break
+			}
+		}
+		if existingRes != "" && !prof.AutoUpgrade && !args.ApproveUpgrade {
+			err = fmt.Errorf("upgrade_not_approved: existing media file present and auto_upgrade is disabled")
+			break
+		}
+		qStr := item.Title
+		if item.MediaType == domain.MediaTypeMovie && item.Year > 0 && item.TMDBID == 0 {
+			qStr = fmt.Sprintf("%s %d", item.Title, item.Year)
+		}
 		idxList, _ := s.deps.Store.ListIndexers(ctx)
-		cands, _ := s.deps.Indexers.SearchAll(ctx, idxList, indexers.SearchQuery{Query: item.Title, MediaType: item.MediaType, TMDBID: item.TMDBID, TVDBID: item.TVDBID})
-		ranked, rejected := profiles.EvaluateAndRank(prof, profiles.RankRequest{MediaType: item.MediaType, RuntimeMinutes: item.RuntimeMinutes, ManualApproval: args.ApproveUpgrade}, cands)
-		out = map[string]any{"ranked": ranked, "rejected": rejected}
+		cands, _ := s.deps.Indexers.SearchAll(ctx, idxList, indexers.SearchQuery{
+			Query: qStr, MediaType: item.MediaType, TMDBID: item.TMDBID, TVDBID: item.TVDBID,
+		})
+		bl := map[string]bool{}
+		for i := range cands {
+			cands[i].DownloadURL = domain.SanitizeDownloadURL(cands[i].DownloadURL)
+			if ok, _ := s.deps.Store.IsBlocklisted(ctx, cands[i].Protocol, cands[i].ReleaseID); ok {
+				bl[cands[i].ReleaseID] = true
+			}
+		}
+		ranked, rejected := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+			MediaType:          item.MediaType,
+			Title:              item.Title,
+			Year:               item.Year,
+			RuntimeMinutes:     item.RuntimeMinutes,
+			ExistingResolution: existingRes,
+			ManualApproval:     args.ApproveUpgrade,
+			BlocklistedIDs:     bl,
+		}, cands)
+		res := map[string]any{"ranked": ranked, "rejected": rejected}
+		if args.GrabBest && len(ranked) > 0 {
+			top := ranked[0]
+			st := domain.DownloadQueued
+			if top.Protocol == domain.ProtocolBitTorrent && s.deps.AirVPN != nil && !s.deps.AirVPN.IsAllowed() {
+				st = domain.DownloadPausedVPNDown
+			}
+			dl, derr := s.deps.Store.UpsertDownload(ctx, domain.Download{
+				MediaItemID:  item.ID,
+				EpisodeID:    args.EpisodeID,
+				IndexerID:    top.IndexerID,
+				Protocol:     top.Protocol,
+				ReleaseID:    top.ReleaseID,
+				ReleaseTitle: top.Title,
+				DownloadURL:  domain.SanitizeDownloadURL(top.DownloadURL),
+				InfoHash:     top.InfoHash,
+				Status:       st,
+			})
+			if derr != nil {
+				err = derr
+				break
+			}
+			_, _ = s.deps.Store.EmitEvent(ctx, "download.queued", "download", dl.ID, map[string]any{
+				"protocol": dl.Protocol, "release_id": dl.ReleaseID, "status": dl.Status, "source": "mcp",
+			})
+			if s.deps.OnDownloadQueued != nil {
+				s.deps.OnDownloadQueued()
+			}
+			res["grabbed"] = dl
+		}
+		out = res
 	case "yarrr_queue_status":
 		dls, e := s.deps.Store.ListDownloads(ctx)
 		vpn := domain.AirVPNHealth{Enabled: false, State: domain.AirVPNDisabled, BitTorrentAllowed: true}
