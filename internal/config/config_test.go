@@ -41,4 +41,11 @@ func TestSecretRedaction(t *testing.T) {
 	if redacted == raw || redacted != "connecting with api_key=[REDACTED] and password:[REDACTED]" {
 		t.Fatalf("unexpected redaction result: %q", redacted)
 	}
+
+	// ADV-05: Strip apikey/passkey/token query params from indexer download URLs
+	nzbURL := "https://api.nzbgeek.info/api?t=get&id=12345&apikey=SUPER_SECRET_NZBGEEK_KEY"
+	clean := domain.SanitizeDownloadURL(nzbURL)
+	if clean != "https://api.nzbgeek.info/api?id=12345&t=get" {
+		t.Fatalf("ADV-05 expected apikey stripped, got %q", clean)
+	}
 }

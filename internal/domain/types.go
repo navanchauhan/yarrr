@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -355,4 +356,44 @@ func RedactSecrets(s string, knownSecrets ...string) string {
 		}
 	}
 	return out
+}
+
+var secretQueryKeys = map[string]bool{
+	"apikey":        true,
+	"api_key":       true,
+	"api-key":       true,
+	"key":           true,
+	"passkey":       true,
+	"token":         true,
+	"access_token":  true,
+	"auth":          true,
+	"secret":        true,
+	"password":      true,
+}
+
+// SanitizeDownloadURL strips sensitive credential query parameters (e.g. NZBgeek apikey)
+// before a URL is stored, returned via HTTP API, or returned via MCP (Hard Invariant #4).
+func SanitizeDownloadURL(rawURL string) string {
+	if rawURL == "" || strings.HasPrefix(strings.ToLower(rawURL), "magnet:") {
+		return rawURL
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return RedactSecrets(rawURL)
+	}
+	if u.User != nil {
+		u.User = nil
+	}
+	q := u.Query()
+	changed := false
+	for k := range q {
+		if secretQueryKeys[strings.ToLower(k)] {
+			q.Del(k)
+			changed = true
+		}
+	}
+	if changed {
+		u.RawQuery = q.Encode()
+	}
+	return u.String()
 }
