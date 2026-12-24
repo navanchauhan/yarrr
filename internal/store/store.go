@@ -85,6 +85,11 @@ CREATE TABLE IF NOT EXISTS media_items (
     folder_path TEXT NOT NULL,
     profile_id TEXT NOT NULL REFERENCES media_profiles(id) ON DELETE RESTRICT,
     monitored INTEGER NOT NULL DEFAULT 1 CHECK (monitored IN (0, 1)),
+    minimum_availability TEXT NOT NULL DEFAULT 'released' CHECK (minimum_availability IN ('announced', 'in_cinemas', 'released')),
+    in_cinemas_date TEXT,
+    digital_release_date TEXT,
+    physical_release_date TEXT,
+    last_searched_at TEXT,
     adopted_in_place INTEGER NOT NULL DEFAULT 0 CHECK (adopted_in_place IN (0, 1)),
     write_nfo INTEGER NOT NULL DEFAULT 1 CHECK (write_nfo IN (0, 1)),
     metadata_json TEXT NOT NULL DEFAULT '{}',
@@ -204,7 +209,7 @@ CREATE TABLE IF NOT EXISTS blocklist (
     reason TEXT NOT NULL CHECK (reason IN (
         'zero_seeders', 'metadata_stuck', 'no_progress_stall',
         'poison_file', 'password_protected', 'fake_extension',
-        'par2_unrepairable', 'manual'
+        'par2_unrepairable', 'nntp_missing_article', 'unpack_failed', 'manual'
     )),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     UNIQUE (protocol, release_id)
@@ -301,8 +306,17 @@ func Open(dbPath string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("apply schema DDL: %w", err)
 	}
-	// Non-destructive column migration for existing SQLite databases.
+	// Non-destructive online migrations for existing SQLite databases.
 	_, _ = db.Exec(`ALTER TABLE downloads ADD COLUMN download_url TEXT;`)
+	_, _ = db.Exec(`ALTER TABLE media_items ADD COLUMN minimum_availability TEXT NOT NULL DEFAULT 'released';`)
+	_, _ = db.Exec(`ALTER TABLE media_items ADD COLUMN in_cinemas_date TEXT;`)
+	_, _ = db.Exec(`ALTER TABLE media_items ADD COLUMN digital_release_date TEXT;`)
+	_, _ = db.Exec(`ALTER TABLE media_items ADD COLUMN physical_release_date TEXT;`)
+	_, _ = db.Exec(`ALTER TABLE media_items ADD COLUMN last_searched_at TEXT;`)
+	if err := migrateBlocklistReasons(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate blocklist reasons: %w", err)
+	}
 
 	s := &Store{
 		db:          db,
@@ -559,10 +573,11 @@ func (s *Store) CreateMediaItem(ctx context.Context, m domain.MediaItem) (domain
 	if m.ProfileID == "" {
 		m.ProfileID = "prof-hd-2gb-hr"
 	}
+	m.MinimumAvailability = domain.NormalizeAvailability(m.MinimumAvailability)
 	if m.MetadataJSON == "" {
 		m.MetadataJSON = "{}"
 	}
-	var yearVal, runtimeVal, tmdbVal, tvdbVal any
+	var yearVal, runtimeVal, tmdbVal, tvdbVal, lastSearch any
 	if m.Year > 0 {
 		yearVal = m.Year
 	}
@@ -575,28 +590,73 @@ func (s *Store) CreateMediaItem(ctx context.Context, m domain.MediaItem) (domain
 	if m.TVDBID > 0 {
 		tvdbVal = m.TVDBID
 	}
+	if m.LastSearchedAt != nil {
+		lastSearch = m.LastSearchedAt.UTC().Format(time.RFC3339Nano)
+	}
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO media_items(
 			id, media_type, title, sort_title, year, runtime_minutes,
 			tmdb_id, tvdb_id, imdb_id, collection_id, root_folder_id,
-			folder_path, profile_id, monitored, adopted_in_place, write_nfo, metadata_json
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?)`,
+			folder_path, profile_id, monitored, minimum_availability,
+			in_cinemas_date, digital_release_date, physical_release_date, last_searched_at,
+			adopted_in_place, write_nfo, metadata_json
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?)`,
 		m.ID, string(m.MediaType), m.Title, m.SortTitle, yearVal, runtimeVal,
 		tmdbVal, tvdbVal, m.IMDBID, m.CollectionID, m.RootFolderID,
-		m.FolderPath, m.ProfileID, boolToInt(m.Monitored), boolToInt(m.AdoptedInPlace), boolToInt(m.WriteNFO), m.MetadataJSON,
+		m.FolderPath, m.ProfileID, boolToInt(m.Monitored), string(m.MinimumAvailability),
+		m.InCinemasDate, m.DigitalReleaseDate, m.PhysicalReleaseDate, lastSearch,
+		boolToInt(m.AdoptedInPlace), boolToInt(m.WriteNFO), m.MetadataJSON,
 	)
 	return m, err
+}
+
+func (s *Store) UpdateMediaItem(ctx context.Context, m domain.MediaItem) (domain.MediaItem, error) {
+	m.MinimumAvailability = domain.NormalizeAvailability(m.MinimumAvailability)
+	var runtimeVal, lastSearch any
+	if m.RuntimeMinutes > 0 {
+		runtimeVal = m.RuntimeMinutes
+	}
+	if m.LastSearchedAt != nil {
+		lastSearch = m.LastSearchedAt.UTC().Format(time.RFC3339Nano)
+	}
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE media_items SET
+			profile_id = ?, monitored = ?, minimum_availability = ?,
+			in_cinemas_date = NULLIF(?, ''), digital_release_date = NULLIF(?, ''),
+			physical_release_date = NULLIF(?, ''), last_searched_at = ?,
+			runtime_minutes = COALESCE(?, runtime_minutes), write_nfo = ?,
+			updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+		WHERE id = ?`,
+		m.ProfileID, boolToInt(m.Monitored), string(m.MinimumAvailability),
+		m.InCinemasDate, m.DigitalReleaseDate, m.PhysicalReleaseDate, lastSearch,
+		runtimeVal, boolToInt(m.WriteNFO), m.ID,
+	)
+	if err != nil {
+		return m, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return m, ErrNotFound
+	}
+	return s.GetMediaItem(ctx, m.ID)
+}
+
+func (s *Store) TouchMediaLastSearched(ctx context.Context, id string, ts time.Time) error {
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE media_items SET last_searched_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+		WHERE id = ?`, ts.UTC().Format(time.RFC3339Nano), id)
+	return err
 }
 
 func scanMediaItem(scan func(dest ...any) error) (domain.MediaItem, error) {
 	var m domain.MediaItem
 	var mt string
 	var year, runtime, tmdb, tvdb sql.NullInt64
-	var imdb, colID sql.NullString
+	var imdb, colID, minAvail, inCin, digRel, physRel, lastSearch sql.NullString
 	var mon, adopted, nfo int
 	err := scan(
 		&m.ID, &mt, &m.Title, &m.SortTitle, &year, &runtime, &tmdb, &tvdb, &imdb,
-		&colID, &m.RootFolderID, &m.FolderPath, &m.ProfileID, &mon, &adopted, &nfo, &m.MetadataJSON,
+		&colID, &m.RootFolderID, &m.FolderPath, &m.ProfileID, &mon, &minAvail,
+		&inCin, &digRel, &physRel, &lastSearch, &adopted, &nfo, &m.MetadataJSON,
 	)
 	if err != nil {
 		return m, err
@@ -617,16 +677,27 @@ func scanMediaItem(scan func(dest ...any) error) (domain.MediaItem, error) {
 	m.IMDBID = imdb.String
 	m.CollectionID = colID.String
 	m.Monitored = mon == 1
+	m.MinimumAvailability = domain.NormalizeAvailability(domain.AvailabilityStatus(minAvail.String))
+	m.InCinemasDate = inCin.String
+	m.DigitalReleaseDate = digRel.String
+	m.PhysicalReleaseDate = physRel.String
+	if lastSearch.Valid {
+		if t, err := time.Parse(time.RFC3339Nano, lastSearch.String); err == nil {
+			m.LastSearchedAt = &t
+		}
+	}
 	m.AdoptedInPlace = adopted == 1
 	m.WriteNFO = nfo == 1
 	return m, nil
 }
 
+const mediaItemSelectCols = `id, media_type, title, sort_title, year, runtime_minutes, tmdb_id, tvdb_id, imdb_id,
+		       collection_id, root_folder_id, folder_path, profile_id, monitored, minimum_availability,
+		       in_cinemas_date, digital_release_date, physical_release_date, last_searched_at,
+		       adopted_in_place, write_nfo, metadata_json`
+
 func (s *Store) GetMediaItem(ctx context.Context, id string) (domain.MediaItem, error) {
-	row := s.db.QueryRowContext(ctx, `
-		SELECT id, media_type, title, sort_title, year, runtime_minutes, tmdb_id, tvdb_id, imdb_id,
-		       collection_id, root_folder_id, folder_path, profile_id, monitored, adopted_in_place, write_nfo, metadata_json
-		FROM media_items WHERE id = ?`, id)
+	row := s.db.QueryRowContext(ctx, `SELECT `+mediaItemSelectCols+` FROM media_items WHERE id = ?`, id)
 	m, err := scanMediaItem(row.Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, ErrNotFound
@@ -637,15 +708,9 @@ func (s *Store) GetMediaItem(ctx context.Context, id string) (domain.MediaItem, 
 func (s *Store) FindMediaItemByExternalID(ctx context.Context, mediaType domain.MediaType, tmdbID, tvdbID int) (domain.MediaItem, error) {
 	var row *sql.Row
 	if tmdbID > 0 {
-		row = s.db.QueryRowContext(ctx, `
-			SELECT id, media_type, title, sort_title, year, runtime_minutes, tmdb_id, tvdb_id, imdb_id,
-			       collection_id, root_folder_id, folder_path, profile_id, monitored, adopted_in_place, write_nfo, metadata_json
-			FROM media_items WHERE media_type = ? AND tmdb_id = ?`, string(mediaType), tmdbID)
+		row = s.db.QueryRowContext(ctx, `SELECT `+mediaItemSelectCols+` FROM media_items WHERE media_type = ? AND tmdb_id = ?`, string(mediaType), tmdbID)
 	} else {
-		row = s.db.QueryRowContext(ctx, `
-			SELECT id, media_type, title, sort_title, year, runtime_minutes, tmdb_id, tvdb_id, imdb_id,
-			       collection_id, root_folder_id, folder_path, profile_id, monitored, adopted_in_place, write_nfo, metadata_json
-			FROM media_items WHERE media_type = ? AND tvdb_id = ?`, string(mediaType), tvdbID)
+		row = s.db.QueryRowContext(ctx, `SELECT `+mediaItemSelectCols+` FROM media_items WHERE media_type = ? AND tvdb_id = ?`, string(mediaType), tvdbID)
 	}
 	m, err := scanMediaItem(row.Scan)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -655,10 +720,7 @@ func (s *Store) FindMediaItemByExternalID(ctx context.Context, mediaType domain.
 }
 
 func (s *Store) ListMediaItems(ctx context.Context) ([]domain.MediaItem, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, media_type, title, sort_title, year, runtime_minutes, tmdb_id, tvdb_id, imdb_id,
-		       collection_id, root_folder_id, folder_path, profile_id, monitored, adopted_in_place, write_nfo, metadata_json
-		FROM media_items ORDER BY sort_title ASC`)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+mediaItemSelectCols+` FROM media_items ORDER BY sort_title ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -672,6 +734,72 @@ func (s *Store) ListMediaItems(ctx context.Context) ([]domain.MediaItem, error) 
 		out = append(out, m)
 	}
 	return out, rows.Err()
+}
+
+// EnrichMediaItems populates availability_status, library_status, and has_file in O(1) batch SQL queries.
+func (s *Store) EnrichMediaItems(ctx context.Context, items []domain.MediaItem) ([]domain.MediaItem, error) {
+	if len(items) == 0 {
+		return items, nil
+	}
+	fileCounts := map[string]int{}
+	if rows, err := s.db.QueryContext(ctx, `SELECT media_item_id, COUNT(*) FROM media_files GROUP BY media_item_id`); err == nil {
+		for rows.Next() {
+			var id string
+			var cnt int
+			if rows.Scan(&id, &cnt) == nil {
+				fileCounts[id] = cnt
+			}
+		}
+		_ = rows.Close()
+	}
+	activeDLs := map[string]bool{}
+	if rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT media_item_id FROM downloads WHERE media_item_id IS NOT NULL AND status IN ('queued','fetching_metadata','downloading','verifying','unpacking','importing')`); err == nil {
+		for rows.Next() {
+			var id string
+			if rows.Scan(&id) == nil {
+				activeDLs[id] = true
+			}
+		}
+		_ = rows.Close()
+	}
+	now := time.Now().UTC()
+	for i := range items {
+		m := &items[i]
+		m.MinimumAvailability = domain.NormalizeAvailability(m.MinimumAvailability)
+		m.HasFile = fileCounts[m.ID] > 0
+		if m.MediaType == domain.MediaTypeMovie {
+			m.AvailabilityStatus = domain.ComputeMovieAvailability(*m, now)
+			switch {
+			case m.HasFile:
+				m.LibraryStatus = domain.LibraryStatusAvailable
+			case activeDLs[m.ID]:
+				m.LibraryStatus = domain.LibraryStatusDownloading
+			case !domain.IsMovieAvailableForDownload(*m, now):
+				m.LibraryStatus = domain.LibraryStatusUnreleased
+			default:
+				m.LibraryStatus = domain.LibraryStatusMissing
+			}
+		} else {
+			m.AvailabilityStatus = domain.AvailabilityReleased
+			switch {
+			case m.HasFile:
+				m.LibraryStatus = domain.LibraryStatusAvailable
+			case activeDLs[m.ID]:
+				m.LibraryStatus = domain.LibraryStatusDownloading
+			default:
+				m.LibraryStatus = domain.LibraryStatusMissing
+			}
+		}
+	}
+	return items, nil
+}
+
+func (s *Store) EnrichMediaItem(ctx context.Context, m domain.MediaItem) domain.MediaItem {
+	list, _ := s.EnrichMediaItems(ctx, []domain.MediaItem{m})
+	if len(list) == 1 {
+		return list[0]
+	}
+	return m
 }
 
 func (s *Store) DeleteMediaItem(ctx context.Context, id string) error {
@@ -766,6 +894,7 @@ func (s *Store) UpsertMediaFile(ctx context.Context, mf domain.MediaFile) (domai
 			sha256, quality, resolution, source_protocol, adopted_in_place, nfo_path
 		) VALUES (?, ?, NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, NULLIF(?, ''))
 		ON CONFLICT(absolute_path) DO UPDATE SET
+			media_item_id=excluded.media_item_id, episode_id=excluded.episode_id,
 			size_bytes=excluded.size_bytes, sha256=excluded.sha256, quality=excluded.quality,
 			resolution=excluded.resolution, nfo_path=excluded.nfo_path,
 			updated_at=strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
@@ -1063,6 +1192,100 @@ func (s *Store) IsBlocklisted(ctx context.Context, protocol domain.Protocol, rel
 	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM blocklist WHERE protocol = ? AND release_id = ?)`,
 		string(protocol), releaseID).Scan(&exists)
 	return exists == 1, err
+}
+
+// ListBlocklistedKeys returns a lookup set of all blocklisted release_ids and info_hashes.
+func (s *Store) ListBlocklistedKeys(ctx context.Context, mediaItemID string) (map[string]bool, error) {
+	q := `SELECT release_id, info_hash FROM blocklist`
+	var args []any
+	if mediaItemID != "" {
+		q += ` WHERE media_item_id = ? OR media_item_id IS NULL`
+		args = append(args, mediaItemID)
+	}
+	rows, err := s.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]bool)
+	for rows.Next() {
+		var relID string
+		var ih sql.NullString
+		if err := rows.Scan(&relID, &ih); err != nil {
+			return nil, err
+		}
+		if relID != "" {
+			out[relID] = true
+		}
+		if ih.Valid && ih.String != "" {
+			out[ih.String] = true
+		}
+	}
+	return out, rows.Err()
+}
+
+// HasActiveDownload returns true if a media item (or episode) currently has an in-progress download.
+func (s *Store) HasActiveDownload(ctx context.Context, mediaItemID, episodeID string) (bool, error) {
+	var exists int
+	var err error
+	if episodeID != "" {
+		err = s.db.QueryRowContext(ctx, `
+			SELECT EXISTS(SELECT 1 FROM downloads
+			WHERE media_item_id = ? AND episode_id = ?
+			  AND status IN ('queued','fetching_metadata','downloading','verifying','unpacking','importing','paused_vpn_down'))`,
+			mediaItemID, episodeID).Scan(&exists)
+	} else {
+		err = s.db.QueryRowContext(ctx, `
+			SELECT EXISTS(SELECT 1 FROM downloads
+			WHERE media_item_id = ? AND (episode_id IS NULL OR episode_id = '')
+			  AND status IN ('queued','fetching_metadata','downloading','verifying','unpacking','importing','paused_vpn_down'))`,
+			mediaItemID).Scan(&exists)
+	}
+	return exists == 1, err
+}
+
+func migrateBlocklistReasons(db *sql.DB) error {
+	var tableSQL string
+	if err := db.QueryRow(`SELECT sql FROM sqlite_master WHERE type='table' AND name='blocklist'`).Scan(&tableSQL); err != nil {
+		return nil
+	}
+	if strings.Contains(tableSQL, "nntp_missing_article") {
+		return nil
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	stmts := []string{
+		`CREATE TABLE blocklist_new (
+			id TEXT PRIMARY KEY,
+			media_item_id TEXT REFERENCES media_items(id) ON DELETE CASCADE,
+			episode_id TEXT REFERENCES episodes(id) ON DELETE CASCADE,
+			protocol TEXT NOT NULL CHECK (protocol IN ('usenet', 'bittorrent')),
+			release_id TEXT NOT NULL,
+			info_hash TEXT,
+			release_title TEXT NOT NULL,
+			reason TEXT NOT NULL CHECK (reason IN (
+				'zero_seeders', 'metadata_stuck', 'no_progress_stall',
+				'poison_file', 'password_protected', 'fake_extension',
+				'par2_unrepairable', 'nntp_missing_article', 'unpack_failed', 'manual'
+			)),
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+			UNIQUE (protocol, release_id)
+		)`,
+		`INSERT INTO blocklist_new(id, media_item_id, episode_id, protocol, release_id, info_hash, release_title, reason, created_at)
+		 SELECT id, media_item_id, episode_id, protocol, release_id, info_hash, release_title, reason, created_at FROM blocklist`,
+		`DROP TABLE blocklist`,
+		`ALTER TABLE blocklist_new RENAME TO blocklist`,
+		`CREATE INDEX IF NOT EXISTS idx_blocklist_item ON blocklist(media_item_id, episode_id)`,
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.Exec(stmt); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // --- Recycle Bin ---

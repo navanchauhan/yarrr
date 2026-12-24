@@ -19,18 +19,21 @@ import (
 	"github.com/navanchauhan/yarrr/internal/store"
 	"github.com/navanchauhan/yarrr/internal/subtitles"
 	"github.com/navanchauhan/yarrr/internal/trakt"
+	"github.com/navanchauhan/yarrr/internal/worker"
 )
 
 type Deps struct {
-	Version   string
-	Store     *store.Store
-	Catalog   *catalog.Service
-	Indexers  *indexers.Aggregator
-	AirVPN    *airvpn.Manager
-	Organizer *organizer.Service
+	Version          string
+	Store            *store.Store
+	Catalog          *catalog.Service
+	Indexers         *indexers.Aggregator
+	AirVPN           *airvpn.Manager
+	Organizer        *organizer.Service
 	Subtitles        *subtitles.OpenSubtitlesClient
 	Jellyfin         *jellyfin.Client
 	Trakt            *trakt.Client
+	Worker           *worker.Worker
+	Watcher          *worker.Watcher
 	OnDownloadQueued func()
 }
 
@@ -82,6 +85,9 @@ func (s *Server) toolCatalog() []toolDef {
 		{Name: "yarrr_airvpn_select_best_server", Description: "Query AirVPN API for best server & forwarded port (fail-closed during switch).", RequiredScope: "yarrr:admin", InputSchema: map[string]any{"type": "object"}},
 		{Name: "yarrr_subtitles_fetch", Description: "Search and download OpenSubtitles subtitles for a media item.", RequiredScope: "yarrr:write", InputSchema: map[string]any{"type": "object", "required": []string{"media_item_id"}}},
 		{Name: "yarrr_sync_trigger", Description: "Trigger Jellyfin library refresh or Trakt list sync.", RequiredScope: "yarrr:write", InputSchema: map[string]any{"type": "object", "required": []string{"target"}}},
+		{Name: "yarrr_media_update", Description: "Update monitoring, profile, or minimum_availability (announced|in_cinemas|released) on a tracked movie or series.", RequiredScope: "yarrr:write", InputSchema: map[string]any{"type": "object", "required": []string{"media_item_id"}}},
+		{Name: "yarrr_wanted_list", Description: "List monitored missing movies/episodes (optionally including unreleased upcoming titles) or cutoff-unmet items.", RequiredScope: "yarrr:read", InputSchema: map[string]any{"type": "object"}},
+		{Name: "yarrr_watcher_trigger", Description: "Trigger a release-watcher pass across monitored missing items, or search-and-grab with failover for one media_item_id.", RequiredScope: "yarrr:write", InputSchema: map[string]any{"type": "object"}},
 	}
 }
 
@@ -141,6 +147,7 @@ func (s *Server) HandleRPC(ctx context.Context, req rpcRequest) rpcResponse {
 					{"uri": "yarrr://health", "name": "Health", "mimeType": "application/json"},
 					{"uri": "yarrr://library/summary", "name": "Library Summary", "mimeType": "application/json"},
 					{"uri": "yarrr://profiles", "name": "Media Profiles", "mimeType": "application/json"},
+					{"uri": "yarrr://wanted/missing", "name": "Wanted Missing", "mimeType": "application/json"},
 				},
 			},
 		}
@@ -176,6 +183,21 @@ func (s *Server) handleResourceRead(ctx context.Context, req rpcRequest) rpcResp
 	case "yarrr://profiles":
 		profs, _ := s.deps.Store.ListMediaProfiles(ctx)
 		data = profs
+	case "yarrr://wanted/missing":
+		items, _ := s.deps.Store.ListMediaItems(ctx)
+		items, _ = s.deps.Store.EnrichMediaItems(ctx, items)
+		var missing, unreleased []domain.MediaItem
+		for _, it := range items {
+			if !it.Monitored || it.HasFile {
+				continue
+			}
+			if it.LibraryStatus == domain.LibraryStatusUnreleased {
+				unreleased = append(unreleased, it)
+			} else {
+				missing = append(missing, it)
+			}
+		}
+		data = map[string]any{"missing": missing, "unreleased": unreleased}
 	default:
 		return rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32002, Message: "resource not found"}}
 	}
@@ -223,11 +245,13 @@ func (s *Server) handleToolCall(ctx context.Context, req rpcRequest) rpcResponse
 		out, err = s.deps.Catalog.Search(ctx, args.Query, args.Type)
 	case "yarrr_media_add":
 		var args struct {
-			Type         string `json:"type"`
-			ExternalID   int    `json:"external_id"`
-			RootFolderID string `json:"root_folder_id"`
-			ProfileID    string `json:"profile_id"`
-			Monitored    *bool  `json:"monitored"`
+			Type                string `json:"type"`
+			ExternalID          int    `json:"external_id"`
+			RootFolderID        string `json:"root_folder_id"`
+			ProfileID           string `json:"profile_id"`
+			Monitored           *bool  `json:"monitored"`
+			MinimumAvailability string `json:"minimum_availability"`
+			SearchNow           bool   `json:"search_now"`
 		}
 		_ = json.Unmarshal(p.Arguments, &args)
 		mon := true
@@ -237,14 +261,28 @@ func (s *Server) handleToolCall(ctx context.Context, req rpcRequest) rpcResponse
 		if args.ProfileID == "" {
 			args.ProfileID = "prof-hd-2gb-hr"
 		}
+		minAvail := domain.NormalizeAvailability(domain.AvailabilityStatus(args.MinimumAvailability))
 		switch args.Type {
 		case "movie":
-			out, err = s.deps.Catalog.AddMovie(ctx, args.ExternalID, args.RootFolderID, args.ProfileID, mon)
+			it, e := s.deps.Catalog.AddMovieWithAvailability(ctx, args.ExternalID, args.RootFolderID, args.ProfileID, mon, minAvail)
+			if e == nil {
+				if args.SearchNow && s.deps.Worker != nil {
+					_, _, _ = s.deps.Worker.SearchAndGrabBest(ctx, it.ID, "", false)
+				}
+				it = s.deps.Store.EnrichMediaItem(ctx, it)
+			}
+			out, err = it, e
 		case "collection":
 			col, items, e := s.deps.Catalog.AddCollection(ctx, args.ExternalID, args.RootFolderID, args.ProfileID, mon)
+			if e == nil {
+				items, _ = s.deps.Store.EnrichMediaItems(ctx, items)
+			}
 			out, err = map[string]any{"collection": col, "items": items}, e
 		case "series":
 			ser, eps, e := s.deps.Catalog.AddSeries(ctx, args.ExternalID, args.RootFolderID, args.ProfileID, mon)
+			if e == nil {
+				ser = s.deps.Store.EnrichMediaItem(ctx, ser)
+			}
 			out, err = map[string]any{"series": ser, "episodes": len(eps)}, e
 		default:
 			err = fmt.Errorf("unsupported type %q", args.Type)
@@ -403,6 +441,108 @@ func (s *Server) handleToolCall(ctx context.Context, req rpcRequest) rpcResponse
 			res["jellyfin"] = jf
 		}
 		out = res
+	case "yarrr_media_update":
+		var args struct {
+			MediaItemID         string `json:"media_item_id"`
+			Monitored           *bool  `json:"monitored"`
+			ProfileID           string `json:"profile_id"`
+			MinimumAvailability string `json:"minimum_availability"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		item, e := s.deps.Store.GetMediaItem(ctx, args.MediaItemID)
+		if e != nil {
+			err = e
+			break
+		}
+		if args.Monitored != nil {
+			item.Monitored = *args.Monitored
+		}
+		if args.ProfileID != "" {
+			item.ProfileID = args.ProfileID
+		}
+		if args.MinimumAvailability != "" {
+			item.MinimumAvailability = domain.NormalizeAvailability(domain.AvailabilityStatus(args.MinimumAvailability))
+		}
+		updated, e := s.deps.Store.UpdateMediaItem(ctx, item)
+		if e == nil {
+			updated = s.deps.Store.EnrichMediaItem(ctx, updated)
+		}
+		out, err = updated, e
+	case "yarrr_wanted_list":
+		var args struct {
+			Kind              string `json:"kind"`
+			IncludeUnreleased bool   `json:"include_unreleased"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		if args.Kind == "" {
+			args.Kind = "missing"
+		}
+		items, e := s.deps.Store.ListMediaItems(ctx)
+		if e != nil {
+			err = e
+			break
+		}
+		items, _ = s.deps.Store.EnrichMediaItems(ctx, items)
+		if args.Kind == "cutoff" {
+			var unmet []map[string]any
+			for _, it := range items {
+				if !it.Monitored || !it.HasFile {
+					continue
+				}
+				prof, perr := s.deps.Store.GetMediaProfile(ctx, it.ProfileID)
+				if perr != nil {
+					prof = domain.DefaultHD2GBHrProfile()
+				}
+				files, _ := s.deps.Store.ListMediaFiles(ctx, it.ID)
+				for _, f := range files {
+					if !profiles.MeetsCutoff(prof, f.Quality) {
+						unmet = append(unmet, map[string]any{
+							"media_item_id": it.ID, "title": it.Title,
+							"current_quality": f.Quality, "cutoff_quality": prof.CutoffQuality,
+							"auto_upgrade": prof.AutoUpgrade,
+						})
+					}
+				}
+			}
+			out = map[string]any{"kind": "cutoff", "items": unmet, "total": len(unmet)}
+		} else {
+			var missing []domain.MediaItem
+			for _, it := range items {
+				if !it.Monitored || it.HasFile {
+					continue
+				}
+				if !args.IncludeUnreleased && it.LibraryStatus == domain.LibraryStatusUnreleased {
+					continue
+				}
+				missing = append(missing, it)
+			}
+			out = map[string]any{"kind": "missing", "include_unreleased": args.IncludeUnreleased, "items": missing, "total": len(missing)}
+		}
+	case "yarrr_watcher_trigger":
+		var args struct {
+			MediaItemID    string `json:"media_item_id"`
+			EpisodeID      string `json:"episode_id"`
+			ApproveUpgrade bool   `json:"approve_upgrade"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		if args.MediaItemID != "" {
+			if s.deps.Worker == nil {
+				err = fmt.Errorf("background worker unavailable")
+				break
+			}
+			dl, ranked, e := s.deps.Worker.SearchAndGrabBest(ctx, args.MediaItemID, args.EpisodeID, args.ApproveUpgrade)
+			if e != nil {
+				err = e
+				break
+			}
+			out = map[string]any{"queued": true, "ranked_count": len(ranked), "download": dl}
+		} else {
+			if s.deps.Watcher == nil {
+				err = fmt.Errorf("release watcher unavailable")
+				break
+			}
+			out, err = s.deps.Watcher.RunOnce(ctx, true)
+		}
 	default:
 		return rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32601, Message: "unknown tool"}}
 	}

@@ -66,3 +66,68 @@ func TestSafeExtractZIPRejectsTraversalPoisonAndPassword(t *testing.T) {
 		t.Fatalf("expected ErrPasswordProtected, got %v", err)
 	}
 }
+
+func TestSafeExtractRAR5CleanEncryptedTraversalAndPoison(t *testing.T) {
+	// 1. Clean unencrypted RAR5 (even if header bytes happen to contain 0x04 — regression for old false positive!)
+	payload := []byte("real-juno-1080p-bluray-mkv-stream-bytes")
+	cleanRAR := filepath.Join(t.TempDir(), "Juno.2007.1080p.BluRay.rar")
+	if err := os.WriteFile(cleanRAR, unpack.BuildStoreRAR5(map[string][]byte{
+		"Juno.2007.1080p.BluRay.mkv": payload,
+	}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if enc, err := unpack.InspectRARHeader(cleanRAR); err != nil || enc {
+		t.Fatalf("clean RAR5 falsely flagged encrypted=%v err=%v", enc, err)
+	}
+	outDir := t.TempDir()
+	files, err := unpack.SafeExtractRAR(cleanRAR, outDir, 1024*1024)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("expected clean RAR5 extraction, got files=%v err=%v", files, err)
+	}
+	gotBytes, err := os.ReadFile(files[0])
+	if err != nil || string(gotBytes) != string(payload) {
+		t.Fatalf("extracted RAR5 payload mismatch: got=%q err=%v", string(gotBytes), err)
+	}
+
+	// 2. Genuinely encrypted RAR5 header -> rejected as ErrPasswordProtected
+	encRAR := filepath.Join(t.TempDir(), "encrypted.rar")
+	if err := os.WriteFile(encRAR, unpack.BuildEncryptedRAR5(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if enc, err := unpack.InspectRARHeader(encRAR); err != nil || !enc {
+		t.Fatalf("encrypted RAR5 not detected: enc=%v err=%v", enc, err)
+	}
+	if _, err := unpack.SafeExtractRAR(encRAR, t.TempDir(), 1024*1024); !errors.Is(err, unpack.ErrPasswordProtected) {
+		t.Fatalf("expected ErrPasswordProtected for encrypted RAR5, got %v", err)
+	}
+
+	// 3. Path traversal in RAR5 -> rejected as ErrPathTraversal
+	slipRAR := filepath.Join(t.TempDir(), "slip.rar")
+	if err := os.WriteFile(slipRAR, unpack.BuildStoreRAR5(map[string][]byte{
+		"../../etc/evil.mkv": []byte("evil"),
+	}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := unpack.SafeExtractRAR(slipRAR, t.TempDir(), 1024*1024); !errors.Is(err, unpack.ErrPathTraversal) {
+		t.Fatalf("expected ErrPathTraversal for RAR5 traversal, got %v", err)
+	}
+
+	// 4. Poison file in RAR5 -> rejected as ErrPoisonFile
+	poisonRAR := filepath.Join(t.TempDir(), "poison.rar")
+	if err := os.WriteFile(poisonRAR, unpack.BuildStoreRAR5(map[string][]byte{
+		"Juno.2007.mkv.exe": []byte("MZ"),
+	}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := unpack.SafeExtractRAR(poisonRAR, t.TempDir(), 1024*1024); !errors.Is(err, unpack.ErrPoisonFile) {
+		t.Fatalf("expected ErrPoisonFile for RAR5 poison, got %v", err)
+	}
+
+	// 5. Multi-volume helper detection
+	if !unpack.IsFirstRARVolume("movie.rar") || !unpack.IsFirstRARVolume("movie.part01.rar") || !unpack.IsFirstRARVolume("movie.part1.rar") {
+		t.Fatal("expected first RAR volume detection")
+	}
+	if unpack.IsFirstRARVolume("movie.part02.rar") || !unpack.IsSecondaryRARVolume("movie.part02.rar") || !unpack.IsSecondaryRARVolume("movie.r00") {
+		t.Fatal("expected secondary RAR volume detection")
+	}
+}

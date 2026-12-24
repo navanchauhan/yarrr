@@ -50,6 +50,105 @@ const (
 	AirVPNRotating     AirVPNState = "rotating"
 )
 
+type AvailabilityStatus string
+
+const (
+	AvailabilityAnnounced AvailabilityStatus = "announced"
+	AvailabilityInCinemas AvailabilityStatus = "in_cinemas"
+	AvailabilityReleased  AvailabilityStatus = "released"
+)
+
+type LibraryStatus string
+
+const (
+	LibraryStatusUnreleased  LibraryStatus = "unreleased"
+	LibraryStatusMissing     LibraryStatus = "missing"
+	LibraryStatusDownloading LibraryStatus = "downloading"
+	LibraryStatusAvailable   LibraryStatus = "available"
+)
+
+func NormalizeAvailability(a AvailabilityStatus) AvailabilityStatus {
+	switch a {
+	case AvailabilityAnnounced, AvailabilityInCinemas, AvailabilityReleased:
+		return a
+	default:
+		return AvailabilityReleased
+	}
+}
+
+func parseISODate(s string) (time.Time, bool) {
+	s = strings.TrimSpace(s)
+	if len(s) >= 10 {
+		s = s[:10]
+	}
+	if s == "" {
+		return time.Time{}, false
+	}
+	t, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return t.UTC(), true
+}
+
+// ComputeMovieAvailability derives a movie's current availability state from TMDB release dates.
+func ComputeMovieAvailability(m MediaItem, now time.Time) AvailabilityStatus {
+	today := time.Date(now.UTC().Year(), now.UTC().Month(), now.UTC().Day(), 0, 0, 0, 0, time.UTC)
+	hasAnyDate := false
+	if d, ok := parseISODate(m.DigitalReleaseDate); ok {
+		hasAnyDate = true
+		if !d.After(today) {
+			return AvailabilityReleased
+		}
+	}
+	if d, ok := parseISODate(m.PhysicalReleaseDate); ok {
+		hasAnyDate = true
+		if !d.After(today) {
+			return AvailabilityReleased
+		}
+	}
+	if d, ok := parseISODate(m.InCinemasDate); ok {
+		hasAnyDate = true
+		if !d.After(today) {
+			return AvailabilityInCinemas
+		}
+	}
+	if hasAnyDate {
+		return AvailabilityAnnounced
+	}
+	if m.Year > 0 && m.Year > today.Year() {
+		return AvailabilityAnnounced
+	}
+	return AvailabilityReleased
+}
+
+func availabilityRank(a AvailabilityStatus) int {
+	switch NormalizeAvailability(a) {
+	case AvailabilityAnnounced:
+		return 1
+	case AvailabilityInCinemas:
+		return 2
+	default:
+		return 3
+	}
+}
+
+// IsMovieAvailableForDownload returns true when the movie's current availability meets its minimum_availability threshold.
+func IsMovieAvailableForDownload(m MediaItem, now time.Time) bool {
+	cur := ComputeMovieAvailability(m, now)
+	req := NormalizeAvailability(m.MinimumAvailability)
+	return availabilityRank(cur) >= availabilityRank(req)
+}
+
+// IsEpisodeAired returns true when an episode has aired on or before today.
+func IsEpisodeAired(ep Episode, now time.Time) bool {
+	today := time.Date(now.UTC().Year(), now.UTC().Month(), now.UTC().Day(), 0, 0, 0, 0, time.UTC)
+	if d, ok := parseISODate(ep.AirDate); ok {
+		return !d.After(today)
+	}
+	return ep.SeasonNumber > 0
+}
+
 type RootFolder struct {
 	ID                   string    `json:"id"`
 	MediaType            MediaType `json:"media_type"`
@@ -144,23 +243,31 @@ type Collection struct {
 }
 
 type MediaItem struct {
-	ID             string    `json:"id"`
-	MediaType      MediaType `json:"media_type"`
-	Title          string    `json:"title"`
-	SortTitle      string    `json:"sort_title"`
-	Year           int       `json:"year,omitempty"`
-	RuntimeMinutes int       `json:"runtime_minutes,omitempty"`
-	TMDBID         int       `json:"tmdb_id,omitempty"`
-	TVDBID         int       `json:"tvdb_id,omitempty"`
-	IMDBID         string    `json:"imdb_id,omitempty"`
-	CollectionID   string    `json:"collection_id,omitempty"`
-	RootFolderID   string    `json:"root_folder_id"`
-	FolderPath     string    `json:"folder_path"`
-	ProfileID      string    `json:"profile_id"`
-	Monitored      bool      `json:"monitored"`
-	AdoptedInPlace bool      `json:"adopted_in_place"`
-	WriteNFO       bool      `json:"write_nfo"`
-	MetadataJSON   string    `json:"metadata_json,omitempty"`
+	ID                  string             `json:"id"`
+	MediaType           MediaType          `json:"media_type"`
+	Title               string             `json:"title"`
+	SortTitle           string             `json:"sort_title"`
+	Year                int                `json:"year,omitempty"`
+	RuntimeMinutes      int                `json:"runtime_minutes,omitempty"`
+	TMDBID              int                `json:"tmdb_id,omitempty"`
+	TVDBID              int                `json:"tvdb_id,omitempty"`
+	IMDBID              string             `json:"imdb_id,omitempty"`
+	CollectionID        string             `json:"collection_id,omitempty"`
+	RootFolderID        string             `json:"root_folder_id"`
+	FolderPath          string             `json:"folder_path"`
+	ProfileID           string             `json:"profile_id"`
+	Monitored           bool               `json:"monitored"`
+	MinimumAvailability AvailabilityStatus `json:"minimum_availability,omitempty"`
+	InCinemasDate       string             `json:"in_cinemas_date,omitempty"`
+	DigitalReleaseDate  string             `json:"digital_release_date,omitempty"`
+	PhysicalReleaseDate string             `json:"physical_release_date,omitempty"`
+	LastSearchedAt      *time.Time         `json:"last_searched_at,omitempty"`
+	AvailabilityStatus  AvailabilityStatus `json:"availability_status,omitempty"`
+	LibraryStatus       LibraryStatus      `json:"library_status,omitempty"`
+	HasFile             bool               `json:"has_file"`
+	AdoptedInPlace      bool               `json:"adopted_in_place"`
+	WriteNFO            bool               `json:"write_nfo"`
+	MetadataJSON        string             `json:"metadata_json,omitempty"`
 }
 
 type Episode struct {

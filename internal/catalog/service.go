@@ -112,6 +112,10 @@ func (s *Service) Search(ctx context.Context, query, kind string) ([]SearchResul
 }
 
 func (s *Service) AddMovie(ctx context.Context, tmdbID int, rootFolderID, profileID string, monitored bool) (domain.MediaItem, error) {
+	return s.AddMovieWithAvailability(ctx, tmdbID, rootFolderID, profileID, monitored, domain.AvailabilityReleased)
+}
+
+func (s *Service) AddMovieWithAvailability(ctx context.Context, tmdbID int, rootFolderID, profileID string, monitored bool, minAvail domain.AvailabilityStatus) (domain.MediaItem, error) {
 	if existing, err := s.Store.FindMediaItemByExternalID(ctx, domain.MediaTypeMovie, tmdbID, 0); err == nil {
 		return existing, nil
 	} else if !errors.Is(err, store.ErrNotFound) {
@@ -131,26 +135,64 @@ func (s *Service) AddMovie(ctx context.Context, tmdbID int, rootFolderID, profil
 	// Flat movie folder under rootFolder (never nested inside a collection folder).
 	folderPath := filepath.Join(rf.Path, MovieFolderName(meta.Title, meta.Year, meta.TMDBID))
 	item, err := s.Store.CreateMediaItem(ctx, domain.MediaItem{
-		MediaType:      domain.MediaTypeMovie,
-		Title:          meta.Title,
-		Year:           meta.Year,
-		RuntimeMinutes: meta.RuntimeMinutes,
-		TMDBID:         meta.TMDBID,
-		IMDBID:         meta.IMDBID,
-		RootFolderID:   rf.ID,
-		FolderPath:     folderPath,
-		ProfileID:      profileID,
-		Monitored:      monitored,
-		AdoptedInPlace: false,
-		WriteNFO:       true,
-		MetadataJSON:   string(metaRaw),
+		MediaType:           domain.MediaTypeMovie,
+		Title:               meta.Title,
+		Year:                meta.Year,
+		RuntimeMinutes:      meta.RuntimeMinutes,
+		TMDBID:              meta.TMDBID,
+		IMDBID:              meta.IMDBID,
+		RootFolderID:        rf.ID,
+		FolderPath:          folderPath,
+		ProfileID:           profileID,
+		Monitored:           monitored,
+		MinimumAvailability: domain.NormalizeAvailability(minAvail),
+		InCinemasDate:       meta.InCinemasDate,
+		DigitalReleaseDate:  meta.DigitalReleaseDate,
+		PhysicalReleaseDate: meta.PhysicalReleaseDate,
+		AdoptedInPlace:      false,
+		WriteNFO:            true,
+		MetadataJSON:        string(metaRaw),
 	})
 	if err != nil {
 		return domain.MediaItem{}, err
 	}
 	_, _ = s.Store.EmitEvent(ctx, "media.added", "media_item", item.ID, map[string]any{
 		"media_type": "movie", "tmdb_id": item.TMDBID, "title": item.Title,
+		"minimum_availability": item.MinimumAvailability,
+		"digital_release_date": item.DigitalReleaseDate,
 	})
+	return item, nil
+}
+
+// RefreshMovieReleaseDates queries TMDB for updated theatrical/digital/physical dates on a tracked movie.
+func (s *Service) RefreshMovieReleaseDates(ctx context.Context, item domain.MediaItem) (domain.MediaItem, error) {
+	if s.TMDB == nil || item.MediaType != domain.MediaTypeMovie || item.TMDBID <= 0 {
+		return item, nil
+	}
+	meta, err := s.TMDB.GetMovie(ctx, item.TMDBID)
+	if err != nil {
+		return item, err
+	}
+	changed := false
+	if meta.InCinemasDate != "" && meta.InCinemasDate != item.InCinemasDate {
+		item.InCinemasDate = meta.InCinemasDate
+		changed = true
+	}
+	if meta.DigitalReleaseDate != "" && meta.DigitalReleaseDate != item.DigitalReleaseDate {
+		item.DigitalReleaseDate = meta.DigitalReleaseDate
+		changed = true
+	}
+	if meta.PhysicalReleaseDate != "" && meta.PhysicalReleaseDate != item.PhysicalReleaseDate {
+		item.PhysicalReleaseDate = meta.PhysicalReleaseDate
+		changed = true
+	}
+	if meta.RuntimeMinutes > 0 && item.RuntimeMinutes == 0 {
+		item.RuntimeMinutes = meta.RuntimeMinutes
+		changed = true
+	}
+	if changed {
+		return s.Store.UpdateMediaItem(ctx, item)
+	}
 	return item, nil
 }
 
@@ -184,22 +226,29 @@ func (s *Service) AddCollection(ctx context.Context, tmdbCollectionID int, rootF
 			items = append(items, existing)
 			continue
 		}
+		if full, ferr := s.TMDB.GetMovie(ctx, part.TMDBID); ferr == nil {
+			part = full
+		}
 		metaRaw, _ := json.Marshal(part)
 		folderPath := filepath.Join(rf.Path, MovieFolderName(part.Title, part.Year, part.TMDBID))
 		it, err := s.Store.CreateMediaItem(ctx, domain.MediaItem{
-			MediaType:      domain.MediaTypeMovie,
-			Title:          part.Title,
-			Year:           part.Year,
-			RuntimeMinutes: part.RuntimeMinutes,
-			TMDBID:         part.TMDBID,
-			CollectionID:   col.ID,
-			RootFolderID:   rf.ID,
-			FolderPath:     folderPath,
-			ProfileID:      profileID,
-			Monitored:      monitored,
-			AdoptedInPlace: false,
-			WriteNFO:       true,
-			MetadataJSON:   string(metaRaw),
+			MediaType:           domain.MediaTypeMovie,
+			Title:               part.Title,
+			Year:                part.Year,
+			RuntimeMinutes:      part.RuntimeMinutes,
+			TMDBID:              part.TMDBID,
+			CollectionID:        col.ID,
+			RootFolderID:        rf.ID,
+			FolderPath:          folderPath,
+			ProfileID:           profileID,
+			Monitored:           monitored,
+			MinimumAvailability: domain.AvailabilityReleased,
+			InCinemasDate:       part.InCinemasDate,
+			DigitalReleaseDate:  part.DigitalReleaseDate,
+			PhysicalReleaseDate: part.PhysicalReleaseDate,
+			AdoptedInPlace:      false,
+			WriteNFO:            true,
+			MetadataJSON:        string(metaRaw),
 		})
 		if err != nil {
 			return col, items, err

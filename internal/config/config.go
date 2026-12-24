@@ -91,6 +91,14 @@ type ProvidersConfig struct {
 	Trakt         TraktConfig         `json:"trakt"`
 }
 
+type WatcherConfig struct {
+	Enabled                        bool `json:"enabled"`
+	MissingPollIntervalSeconds     int  `json:"missing_poll_interval_seconds"`
+	MetadataRefreshIntervalSeconds int  `json:"metadata_refresh_interval_seconds"`
+	AutoFailover                   bool `json:"auto_failover"`
+	MaxFailoverAttempts            int  `json:"max_failover_attempts"`
+}
+
 type Config struct {
 	Server     ServerConfig     `json:"server"`
 	Database   DatabaseConfig   `json:"database"`
@@ -99,6 +107,7 @@ type Config struct {
 	Usenet     UsenetConfig     `json:"usenet"`
 	BitTorrent BitTorrentConfig `json:"bittorrent"`
 	Providers  ProvidersConfig  `json:"providers"`
+	Watcher    WatcherConfig    `json:"watcher"`
 }
 
 func Default() Config {
@@ -141,6 +150,13 @@ func Default() Config {
 			OpenSubtitles: OpenSubtitlesConfig{BaseURL: "https://api.opensubtitles.com/api/v1", APIKeyEnv: "YARRR_OPENSUBTITLES_API_KEY", UsernameEnv: "YARRR_OPENSUBTITLES_USERNAME", PasswordEnv: "YARRR_OPENSUBTITLES_PASSWORD"},
 			Jellyfin:      ProviderEndpoint{APIKeyEnv: "YARRR_JELLYFIN_API_KEY"},
 			Trakt:         TraktConfig{BaseURL: "https://api.trakt.tv", ClientIDEnv: "YARRR_TRAKT_CLIENT_ID", ClientSecretEnv: "YARRR_TRAKT_CLIENT_SECRET", AccessTokenEnv: "YARRR_TRAKT_ACCESS_TOKEN"},
+		},
+		Watcher: WatcherConfig{
+			Enabled:                        true,
+			MissingPollIntervalSeconds:     900,
+			MetadataRefreshIntervalSeconds: 21600,
+			AutoFailover:                   true,
+			MaxFailoverAttempts:            5,
 		},
 	}
 }
@@ -194,6 +210,12 @@ func (c Config) Validate() error {
 		if c.Auth.OIDC.ProviderKind != "pocket_id" && c.Auth.OIDC.ProviderKind != "generic_oidc" {
 			return fmt.Errorf("unsupported auth.oidc.provider_kind: %q", c.Auth.OIDC.ProviderKind)
 		}
+	}
+	if c.Watcher.MissingPollIntervalSeconds > 0 && c.Watcher.MissingPollIntervalSeconds < 10 {
+		return fmt.Errorf("watcher.missing_poll_interval_seconds must be >= 10")
+	}
+	if c.Watcher.MaxFailoverAttempts < 0 || c.Watcher.MaxFailoverAttempts > 20 {
+		return fmt.Errorf("watcher.max_failover_attempts must be in [0,20]")
 	}
 	return nil
 }

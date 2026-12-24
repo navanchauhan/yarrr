@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/navanchauhan/yarrr/internal/airvpn"
 	"github.com/navanchauhan/yarrr/internal/auth"
@@ -25,21 +26,24 @@ import (
 	"github.com/navanchauhan/yarrr/internal/subtitles"
 	"github.com/navanchauhan/yarrr/internal/trakt"
 	"github.com/navanchauhan/yarrr/internal/usenet"
+	"github.com/navanchauhan/yarrr/internal/worker"
 )
 
 type Services struct {
-	Version       string
-	Store         *store.Store
-	Auth          *auth.Authenticator
-	Catalog       *catalog.Service
-	Indexers      *indexers.Aggregator
-	AirVPN        *airvpn.Manager
-	Usenet        *usenet.Client
-	Organizer     *organizer.Service
-	Recycle       *recycle.Manager
-	Subtitles     *subtitles.OpenSubtitlesClient
+	Version          string
+	Store            *store.Store
+	Auth             *auth.Authenticator
+	Catalog          *catalog.Service
+	Indexers         *indexers.Aggregator
+	AirVPN           *airvpn.Manager
+	Usenet           *usenet.Client
+	Organizer        *organizer.Service
+	Recycle          *recycle.Manager
+	Subtitles        *subtitles.OpenSubtitlesClient
 	Jellyfin         *jellyfin.Client
 	Trakt            *trakt.Client
+	Worker           *worker.Worker
+	Watcher          *worker.Watcher
 	MCPHandler       http.Handler
 	OnDownloadQueued func()
 }
@@ -83,7 +87,13 @@ func (s *Server) registerRoutes() {
 	s.mux.Handle("GET /api/v1/media", s.protect("yarrr:read", s.handleListMedia))
 	s.mux.Handle("POST /api/v1/media", s.protect("yarrr:write", s.handleAddMedia))
 	s.mux.Handle("GET /api/v1/media/{id}", s.protect("yarrr:read", s.handleGetMedia))
+	s.mux.Handle("PATCH /api/v1/media/{id}", s.protect("yarrr:write", s.handleUpdateMedia))
 	s.mux.Handle("DELETE /api/v1/media/{id}", s.protect("yarrr:write", s.handleDeleteMedia))
+	s.mux.Handle("POST /api/v1/media/{id}/search", s.protect("yarrr:write", s.handleSearchAndGrabMedia))
+
+	s.mux.Handle("GET /api/v1/wanted/missing", s.protect("yarrr:read", s.handleWantedMissing))
+	s.mux.Handle("GET /api/v1/wanted/cutoff", s.protect("yarrr:read", s.handleWantedCutoff))
+	s.mux.Handle("POST /api/v1/watcher/run", s.protect("yarrr:write", s.handleWatcherRun))
 
 	s.mux.Handle("POST /api/v1/collections", s.protect("yarrr:write", s.handleAddCollection))
 
@@ -329,17 +339,20 @@ func (s *Server) handleListMedia(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "store_error", err.Error(), true)
 		return
 	}
+	items, _ = s.svc.Store.EnrichMediaItems(r.Context(), items)
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
 func (s *Server) handleAddMedia(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		MediaType    string `json:"media_type"`
-		TMDBID       int    `json:"tmdb_id"`
-		TVDBID       int    `json:"tvdb_id"`
-		RootFolderID string `json:"root_folder_id"`
-		ProfileID    string `json:"profile_id"`
-		Monitored    *bool  `json:"monitored"`
+		MediaType           string `json:"media_type"`
+		TMDBID              int    `json:"tmdb_id"`
+		TVDBID              int    `json:"tvdb_id"`
+		RootFolderID        string `json:"root_folder_id"`
+		ProfileID           string `json:"profile_id"`
+		Monitored           *bool  `json:"monitored"`
+		MinimumAvailability string `json:"minimum_availability"`
+		SearchNow           bool   `json:"search_now"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "validation_error", "invalid json", false)
@@ -352,13 +365,18 @@ func (s *Server) handleAddMedia(w http.ResponseWriter, r *http.Request) {
 	if body.ProfileID == "" {
 		body.ProfileID = "prof-hd-2gb-hr"
 	}
+	minAvail := domain.NormalizeAvailability(domain.AvailabilityStatus(body.MinimumAvailability))
 	switch body.MediaType {
 	case "movie":
-		item, err := s.svc.Catalog.AddMovie(r.Context(), body.TMDBID, body.RootFolderID, body.ProfileID, monitored)
+		item, err := s.svc.Catalog.AddMovieWithAvailability(r.Context(), body.TMDBID, body.RootFolderID, body.ProfileID, monitored, minAvail)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "catalog_error", err.Error(), false)
 			return
 		}
+		if body.SearchNow && s.svc.Worker != nil {
+			_, _, _ = s.svc.Worker.SearchAndGrabBest(r.Context(), item.ID, "", false)
+		}
+		item = s.svc.Store.EnrichMediaItem(r.Context(), item)
 		writeJSON(w, http.StatusCreated, item)
 	case "series":
 		item, _, err := s.svc.Catalog.AddSeries(r.Context(), body.TVDBID, body.RootFolderID, body.ProfileID, monitored)
@@ -366,6 +384,7 @@ func (s *Server) handleAddMedia(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "catalog_error", err.Error(), false)
 			return
 		}
+		item = s.svc.Store.EnrichMediaItem(r.Context(), item)
 		writeJSON(w, http.StatusCreated, item)
 	default:
 		writeError(w, http.StatusBadRequest, "validation_error", "media_type must be movie or series", false)
@@ -383,9 +402,213 @@ func (s *Server) handleGetMedia(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "store_error", err.Error(), true)
 		return
 	}
+	item = s.svc.Store.EnrichMediaItem(r.Context(), item)
 	files, _ := s.svc.Store.ListMediaFiles(r.Context(), item.ID)
 	eps, _ := s.svc.Store.ListEpisodes(r.Context(), item.ID)
 	writeJSON(w, http.StatusOK, map[string]any{"item": item, "files": files, "episodes": eps})
+}
+
+func (s *Server) handleUpdateMedia(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	item, err := s.svc.Store.GetMediaItem(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "media item not found", false)
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store_error", err.Error(), true)
+		return
+	}
+	var body struct {
+		Monitored           *bool  `json:"monitored"`
+		ProfileID           string `json:"profile_id"`
+		MinimumAvailability string `json:"minimum_availability"`
+		WriteNFO            *bool  `json:"write_nfo"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "validation_error", "invalid json", false)
+		return
+	}
+	if body.Monitored != nil {
+		item.Monitored = *body.Monitored
+	}
+	if body.ProfileID != "" {
+		item.ProfileID = body.ProfileID
+	}
+	if body.MinimumAvailability != "" {
+		switch domain.AvailabilityStatus(body.MinimumAvailability) {
+		case domain.AvailabilityAnnounced, domain.AvailabilityInCinemas, domain.AvailabilityReleased:
+			item.MinimumAvailability = domain.AvailabilityStatus(body.MinimumAvailability)
+		default:
+			writeError(w, http.StatusBadRequest, "validation_error", "minimum_availability must be announced, in_cinemas, or released", false)
+			return
+		}
+	}
+	if body.WriteNFO != nil {
+		item.WriteNFO = *body.WriteNFO
+	}
+	updated, err := s.svc.Store.UpdateMediaItem(r.Context(), item)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "update_error", err.Error(), false)
+		return
+	}
+	updated = s.svc.Store.EnrichMediaItem(r.Context(), updated)
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func (s *Server) handleSearchAndGrabMedia(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if s.svc.Worker == nil {
+		writeError(w, http.StatusServiceUnavailable, "worker_unavailable", "background worker not configured", true)
+		return
+	}
+	var body struct {
+		EpisodeID      string `json:"episode_id"`
+		ApproveUpgrade bool   `json:"approve_upgrade"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	dl, ranked, err := s.svc.Worker.SearchAndGrabBest(r.Context(), id, body.EpisodeID, body.ApproveUpgrade)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "media item not found", false)
+		return
+	}
+	if errors.Is(err, worker.ErrUpgradeNotApproved) {
+		writeError(w, http.StatusConflict, "upgrade_not_approved", err.Error(), false)
+		return
+	}
+	if errors.Is(err, worker.ErrNoEligibleReleases) {
+		writeJSON(w, http.StatusOK, map[string]any{"queued": false, "ranked_count": 0, "message": "no eligible releases found"})
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "search_grab_error", domain.RedactSecrets(err.Error()), false)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{"queued": true, "ranked_count": len(ranked), "download": dl})
+}
+
+func (s *Server) handleWantedMissing(w http.ResponseWriter, r *http.Request) {
+	includeUnreleased := strings.EqualFold(r.URL.Query().Get("include_unreleased"), "true") || r.URL.Query().Get("include_unreleased") == "1"
+	items, err := s.svc.Store.ListMediaItems(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store_error", err.Error(), true)
+		return
+	}
+	items, _ = s.svc.Store.EnrichMediaItems(r.Context(), items)
+	now := time.Now().UTC()
+	var missingMovies []domain.MediaItem
+	var missingEpisodes []map[string]any
+	for _, it := range items {
+		if !it.Monitored {
+			continue
+		}
+		if it.MediaType == domain.MediaTypeMovie {
+			if it.HasFile {
+				continue
+			}
+			if !includeUnreleased && it.LibraryStatus == domain.LibraryStatusUnreleased {
+				continue
+			}
+			missingMovies = append(missingMovies, it)
+			continue
+		}
+		if it.MediaType == domain.MediaTypeSeries {
+			eps, _ := s.svc.Store.ListEpisodes(r.Context(), it.ID)
+			files, _ := s.svc.Store.ListMediaFiles(r.Context(), it.ID)
+			hasEpFile := map[string]bool{}
+			for _, f := range files {
+				if f.EpisodeID != "" {
+					hasEpFile[f.EpisodeID] = true
+				}
+			}
+			for _, ep := range eps {
+				if !ep.Monitored || hasEpFile[ep.ID] {
+					continue
+				}
+				aired := domain.IsEpisodeAired(ep, now)
+				if !includeUnreleased && !aired {
+					continue
+				}
+				missingEpisodes = append(missingEpisodes, map[string]any{
+					"series_id":      it.ID,
+					"series_title":   it.Title,
+					"episode_id":     ep.ID,
+					"season_number":  ep.SeasonNumber,
+					"episode_number": ep.EpisodeNumber,
+					"title":          ep.Title,
+					"air_date":       ep.AirDate,
+					"aired":          aired,
+				})
+			}
+		}
+	}
+	if missingMovies == nil {
+		missingMovies = []domain.MediaItem{}
+	}
+	if missingEpisodes == nil {
+		missingEpisodes = []map[string]any{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"include_unreleased": includeUnreleased,
+		"movies":             missingMovies,
+		"episodes":           missingEpisodes,
+		"total":              len(missingMovies) + len(missingEpisodes),
+	})
+}
+
+func (s *Server) handleWantedCutoff(w http.ResponseWriter, r *http.Request) {
+	items, err := s.svc.Store.ListMediaItems(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store_error", err.Error(), true)
+		return
+	}
+	items, _ = s.svc.Store.EnrichMediaItems(r.Context(), items)
+	var unmet []map[string]any
+	for _, it := range items {
+		if !it.Monitored || !it.HasFile {
+			continue
+		}
+		prof, perr := s.svc.Store.GetMediaProfile(r.Context(), it.ProfileID)
+		if perr != nil {
+			prof = domain.DefaultHD2GBHrProfile()
+		}
+		files, _ := s.svc.Store.ListMediaFiles(r.Context(), it.ID)
+		for _, f := range files {
+			if !profiles.MeetsCutoff(prof, f.Quality) {
+				unmet = append(unmet, map[string]any{
+					"media_item_id":   it.ID,
+					"episode_id":      f.EpisodeID,
+					"title":           it.Title,
+					"media_type":      it.MediaType,
+					"current_quality": f.Quality,
+					"cutoff_quality":  prof.CutoffQuality,
+					"auto_upgrade":    prof.AutoUpgrade,
+					"media_file_id":   f.ID,
+				})
+			}
+		}
+	}
+	if unmet == nil {
+		unmet = []map[string]any{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": unmet, "total": len(unmet)})
+}
+
+func (s *Server) handleWatcherRun(w http.ResponseWriter, r *http.Request) {
+	if s.svc.Watcher == nil {
+		writeError(w, http.StatusServiceUnavailable, "watcher_unavailable", "release watcher not configured", true)
+		return
+	}
+	var body struct {
+		RefreshMetadata bool `json:"refresh_metadata"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	sum, err := s.svc.Watcher.RunOnce(r.Context(), body.RefreshMetadata)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "watcher_error", domain.RedactSecrets(err.Error()), true)
+		return
+	}
+	writeJSON(w, http.StatusOK, sum)
 }
 
 func (s *Server) handleDeleteMedia(w http.ResponseWriter, r *http.Request) {
@@ -419,6 +642,7 @@ func (s *Server) handleAddCollection(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "collection_error", err.Error(), false)
 		return
 	}
+	items, _ = s.svc.Store.EnrichMediaItems(r.Context(), items)
 	writeJSON(w, http.StatusCreated, map[string]any{"collection": col, "items": items})
 }
 

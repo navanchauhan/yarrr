@@ -35,7 +35,7 @@ func RunClientCommand(args []string, opts Options) int {
 		opts.HTTPClient = http.DefaultClient
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(opts.Err, "usage: yarrr <serve|mcp stdio|health|discover|media|profiles|indexers|airvpn|sync|version>")
+		fmt.Fprintln(opts.Err, "usage: yarrr <serve|mcp stdio|health|discover|media|wanted|watcher|profiles|indexers|airvpn|sync|version>")
 		return 2
 	}
 
@@ -85,6 +85,22 @@ func RunClientCommand(args []string, opts Options) int {
 		return do(http.MethodGet, fmt.Sprintf("/api/v1/discover/search?q=%s&type=%s", url.QueryEscape(*q), url.QueryEscape(*typ)), nil)
 	case "media":
 		return do(http.MethodGet, "/api/v1/media", nil)
+	case "wanted":
+		if len(args) > 1 && args[1] == "cutoff" {
+			return do(http.MethodGet, "/api/v1/wanted/cutoff", nil)
+		}
+		inc := false
+		for _, a := range args[1:] {
+			if a == "--include-unreleased" {
+				inc = true
+			}
+		}
+		if inc {
+			return do(http.MethodGet, "/api/v1/wanted/missing?include_unreleased=true", nil)
+		}
+		return do(http.MethodGet, "/api/v1/wanted/missing", nil)
+	case "watcher":
+		return do(http.MethodPost, "/api/v1/watcher/run", map[string]any{"refresh_metadata": true})
 	case "profiles":
 		return do(http.MethodGet, "/api/v1/profiles", nil)
 	case "indexers":

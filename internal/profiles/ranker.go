@@ -23,6 +23,25 @@ var qualityRank = map[string]int{
 	"Bluray-2160p": 10,
 }
 
+// QualityRank returns the ordered rank for a quality label (0 if unknown).
+func QualityRank(q string) int {
+	for k, v := range qualityRank {
+		if strings.EqualFold(k, q) {
+			return v
+		}
+	}
+	return 0
+}
+
+// MeetsCutoff returns true when the given quality meets or exceeds the profile's CutoffQuality.
+func MeetsCutoff(profile domain.MediaProfile, quality string) bool {
+	cutoff := QualityRank(profile.CutoffQuality)
+	if cutoff == 0 {
+		return true
+	}
+	return QualityRank(quality) >= cutoff
+}
+
 type Candidate struct {
 	ReleaseID         string          `json:"release_id"`
 	IndexerID         string          `json:"indexer_id"`

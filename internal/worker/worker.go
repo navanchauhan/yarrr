@@ -15,10 +15,13 @@ import (
 
 	"github.com/navanchauhan/yarrr/internal/airvpn"
 	"github.com/navanchauhan/yarrr/internal/bittorrent"
+	"github.com/navanchauhan/yarrr/internal/catalog"
 	"github.com/navanchauhan/yarrr/internal/domain"
+	"github.com/navanchauhan/yarrr/internal/indexers"
 	"github.com/navanchauhan/yarrr/internal/jellyfin"
 	"github.com/navanchauhan/yarrr/internal/nfo"
 	"github.com/navanchauhan/yarrr/internal/organizer"
+	"github.com/navanchauhan/yarrr/internal/profiles"
 	"github.com/navanchauhan/yarrr/internal/recycle"
 	"github.com/navanchauhan/yarrr/internal/release"
 	"github.com/navanchauhan/yarrr/internal/store"
@@ -27,34 +30,48 @@ import (
 	"github.com/navanchauhan/yarrr/internal/usenet"
 )
 
-var videoExts = map[string]bool{".mkv": true, ".mp4": true, ".avi": true, ".m4v": true, ".mov": true, ".ts": true}
+var (
+	videoExts = map[string]bool{".mkv": true, ".mp4": true, ".avi": true, ".m4v": true, ".mov": true, ".ts": true}
+	skipExts  = map[string]bool{".par2": true, ".sfv": true, ".nzb": true, ".nfo": true, ".txt": true, ".jpg": true, ".jpeg": true, ".png": true, ".srr": true, ".srs": true, ".md5": true, ".sha1": true}
+)
+
+var (
+	ErrUpgradeNotApproved = errors.New("existing media file present and auto_upgrade is disabled")
+	ErrNoEligibleReleases = errors.New("no eligible releases found")
+)
 
 type Deps struct {
-	Store       *store.Store
-	AirVPN      *airvpn.Manager
-	Usenet      *usenet.Client
-	Swarm       *bittorrent.SwarmClient
-	Organizer   *organizer.Service
-	Recycle     *recycle.Manager
-	Subtitles   *subtitles.OpenSubtitlesClient
-	Jellyfin    *jellyfin.Client
-	HTTPClient    *http.Client
-	ResolveSecret func(ref string) string
-	StagingDir    string
-	PartfileDir   string
-	DisableDHT    bool
+	Store               *store.Store
+	Catalog             *catalog.Service
+	Indexers            *indexers.Aggregator
+	AirVPN              *airvpn.Manager
+	Usenet              *usenet.Client
+	Swarm               *bittorrent.SwarmClient
+	Organizer           *organizer.Service
+	Recycle             *recycle.Manager
+	Subtitles           *subtitles.OpenSubtitlesClient
+	Jellyfin            *jellyfin.Client
+	HTTPClient          *http.Client
+	ResolveSecret       func(ref string) string
+	StagingDir          string
+	PartfileDir         string
+	DisableDHT          bool
+	AutoFailover        bool
+	MaxFailoverAttempts int
 }
 
 // Worker drives queued Usenet and BitTorrent downloads asynchronously all the way through
-// verification, safe unpack / zero-duplication move-and-seed, NFO, OpenSubtitles, and Jellyfin notification.
+// verification, safe unpack / zero-duplication move-and-seed, automatic candidate failover,
+// NFO, OpenSubtitles, and Jellyfin notification.
 type Worker struct {
 	deps   Deps
 	wakeCh chan struct{}
 
-	mu         sync.Mutex
-	inFlight   map[string]bool
-	swarmMu    sync.Mutex
-	swarm      *bittorrent.SwarmClient
+	mu               sync.Mutex
+	inFlight         map[string]bool
+	failoverAttempts map[string]int
+	swarmMu          sync.Mutex
+	swarm            *bittorrent.SwarmClient
 }
 
 func New(deps Deps) *Worker {
@@ -67,11 +84,15 @@ func New(deps Deps) *Worker {
 	if deps.PartfileDir == "" {
 		deps.PartfileDir = "./data/partfiles"
 	}
+	if deps.MaxFailoverAttempts <= 0 {
+		deps.MaxFailoverAttempts = 5
+	}
 	return &Worker{
-		deps:     deps,
-		wakeCh:   make(chan struct{}, 1),
-		inFlight: make(map[string]bool),
-		swarm:    deps.Swarm,
+		deps:             deps,
+		wakeCh:           make(chan struct{}, 1),
+		inFlight:         make(map[string]bool),
+		failoverAttempts: make(map[string]int),
+		swarm:            deps.Swarm,
 	}
 }
 
@@ -179,6 +200,19 @@ func (w *Worker) pollOnce(ctx context.Context) {
 	}
 }
 
+func failoverKey(mediaItemID, episodeID string) string {
+	return mediaItemID + "|" + episodeID
+}
+
+func (w *Worker) resetFailover(mediaItemID, episodeID string) {
+	if mediaItemID == "" {
+		return
+	}
+	w.mu.Lock()
+	delete(w.failoverAttempts, failoverKey(mediaItemID, episodeID))
+	w.mu.Unlock()
+}
+
 func (w *Worker) blocklistJob(ctx context.Context, dl domain.Download, reason, msg string) {
 	dl.Status = domain.DownloadBlocklisted
 	dl.ErrorCode = reason
@@ -196,6 +230,139 @@ func (w *Worker) blocklistJob(ctx context.Context, dl domain.Download, reason, m
 	_, _ = w.deps.Store.EmitEvent(ctx, "download.blocklisted_fallthrough", "download", dl.ID, map[string]any{
 		"protocol": dl.Protocol, "release_id": dl.ReleaseID, "reason": reason,
 	})
+	w.tryFailover(ctx, dl, reason)
+}
+
+func (w *Worker) tryFailover(ctx context.Context, failed domain.Download, reason string) {
+	if !w.deps.AutoFailover || w.deps.Indexers == nil || failed.MediaItemID == "" {
+		return
+	}
+	key := failoverKey(failed.MediaItemID, failed.EpisodeID)
+	w.mu.Lock()
+	attempts := w.failoverAttempts[key]
+	if attempts >= w.deps.MaxFailoverAttempts {
+		w.mu.Unlock()
+		return
+	}
+	w.failoverAttempts[key] = attempts + 1
+	w.mu.Unlock()
+
+	nextDL, _, err := w.SearchAndGrabBest(ctx, failed.MediaItemID, failed.EpisodeID, false)
+	if err != nil {
+		return
+	}
+	_, _ = w.deps.Store.EmitEvent(ctx, "download.failover_enqueued", "download", nextDL.ID, map[string]any{
+		"previous_download_id": failed.ID,
+		"previous_release_id":  failed.ReleaseID,
+		"previous_reason":      reason,
+		"next_release_id":      nextDL.ReleaseID,
+		"attempt":              attempts + 1,
+	})
+}
+
+// SearchAndGrabBest searches enabled indexers for a media item (or episode), filters out blocklisted
+// releases, enforces upgrade gates, and enqueues the highest-ranked eligible candidate.
+func (w *Worker) SearchAndGrabBest(ctx context.Context, mediaItemID, episodeID string, approveUpgrade bool) (domain.Download, []profiles.RankedRelease, error) {
+	if w.deps.Indexers == nil {
+		return domain.Download{}, nil, errors.New("indexer aggregator not configured")
+	}
+	item, err := w.deps.Store.GetMediaItem(ctx, mediaItemID)
+	if err != nil {
+		return domain.Download{}, nil, err
+	}
+	prof, err := w.deps.Store.GetMediaProfile(ctx, item.ProfileID)
+	if err != nil {
+		prof = domain.DefaultHD2GBHrProfile()
+	}
+	if active, _ := w.deps.Store.HasActiveDownload(ctx, mediaItemID, episodeID); active {
+		return domain.Download{}, nil, errors.New("download already active for this item")
+	}
+
+	existingRes := ""
+	existingFiles, _ := w.deps.Store.ListMediaFiles(ctx, item.ID)
+	for _, mf := range existingFiles {
+		if episodeID == "" || mf.EpisodeID == episodeID {
+			existingRes = mf.Resolution
+			if existingRes == "" {
+				existingRes = "unknown"
+			}
+			break
+		}
+	}
+	if existingRes != "" && !prof.AutoUpgrade && !approveUpgrade {
+		return domain.Download{}, nil, ErrUpgradeNotApproved
+	}
+
+	var season, episode int
+	if episodeID != "" {
+		if eps, eerr := w.deps.Store.ListEpisodes(ctx, item.ID); eerr == nil {
+			for _, ep := range eps {
+				if ep.ID == episodeID {
+					season, episode = ep.SeasonNumber, ep.EpisodeNumber
+					break
+				}
+			}
+		}
+	}
+
+	idxs, err := w.deps.Store.ListIndexers(ctx)
+	if err != nil {
+		return domain.Download{}, nil, err
+	}
+	qStr := item.Title
+	if item.MediaType == domain.MediaTypeMovie && item.Year > 0 && item.TMDBID == 0 {
+		qStr = fmt.Sprintf("%s %d", item.Title, item.Year)
+	}
+	raw, _ := w.deps.Indexers.SearchAll(ctx, idxs, indexers.SearchQuery{
+		Query:     qStr,
+		MediaType: item.MediaType,
+		TMDBID:    item.TMDBID,
+		TVDBID:    item.TVDBID,
+		Season:    season,
+		Episode:   episode,
+	})
+	for i := range raw {
+		raw[i].DownloadURL = domain.SanitizeDownloadURL(raw[i].DownloadURL)
+	}
+	_ = w.deps.Store.TouchMediaLastSearched(ctx, item.ID, time.Now().UTC())
+
+	blKeys, _ := w.deps.Store.ListBlocklistedKeys(ctx, item.ID)
+	ranked, _ := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType:          item.MediaType,
+		Title:              item.Title,
+		Year:               item.Year,
+		Season:             season,
+		Episode:            episode,
+		RuntimeMinutes:     item.RuntimeMinutes,
+		ExistingResolution: existingRes,
+		ManualApproval:     approveUpgrade,
+		BlocklistedIDs:     blKeys,
+	}, raw)
+	if len(ranked) == 0 {
+		return domain.Download{}, ranked, ErrNoEligibleReleases
+	}
+
+	best := ranked[0]
+	status := domain.DownloadQueued
+	if best.Protocol == domain.ProtocolBitTorrent && w.deps.AirVPN != nil && !w.deps.AirVPN.IsAllowed() {
+		status = domain.DownloadPausedVPNDown
+	}
+	dl, err := w.deps.Store.UpsertDownload(ctx, domain.Download{
+		MediaItemID:  item.ID,
+		EpisodeID:    episodeID,
+		IndexerID:    best.IndexerID,
+		Protocol:     best.Protocol,
+		ReleaseID:    best.ReleaseID,
+		ReleaseTitle: best.Title,
+		DownloadURL:  best.DownloadURL,
+		InfoHash:     best.InfoHash,
+		Status:       status,
+	})
+	if err != nil {
+		return domain.Download{}, ranked, err
+	}
+	w.Notify()
+	return dl, ranked, nil
 }
 
 func (w *Worker) failJob(ctx context.Context, dl domain.Download, code, msg string) {
@@ -242,7 +409,11 @@ func (w *Worker) processUsenet(ctx context.Context, dl domain.Download) {
 
 	files, err := w.deps.Usenet.DownloadNZB(ctx, nzb, jobStaging)
 	if err != nil {
-		w.failJob(ctx, dl, "nntp_download_error", err.Error())
+		if isNNTPMissingArticle(err) {
+			w.blocklistJob(ctx, dl, "nntp_missing_article", domain.RedactSecrets(err.Error()))
+			return
+		}
+		w.failJob(ctx, dl, "nntp_download_error", domain.RedactSecrets(err.Error()))
 		return
 	}
 
@@ -253,25 +424,39 @@ func (w *Worker) processUsenet(ctx context.Context, dl domain.Download) {
 	var candidateMedia []string
 	for _, f := range files {
 		low := strings.ToLower(f)
+		ext := strings.ToLower(filepath.Ext(low))
 		switch {
 		case strings.HasSuffix(low, ".zip"):
 			extracted, err := unpack.SafeExtractZIP(f, filepath.Join(jobStaging, "extracted"), 0)
 			if err != nil {
-				reason := "poison_file"
+				reason := "unpack_failed"
 				if errors.Is(err, unpack.ErrPasswordProtected) {
 					reason = "password_protected"
-				} else if errors.Is(err, unpack.ErrPathTraversal) {
+				} else if errors.Is(err, unpack.ErrPathTraversal) || errors.Is(err, unpack.ErrPoisonFile) {
 					reason = "poison_file"
 				}
 				w.blocklistJob(ctx, dl, reason, err.Error())
 				return
 			}
 			candidateMedia = append(candidateMedia, extracted...)
-		case strings.HasSuffix(low, ".rar"):
-			if enc, _ := unpack.InspectRARHeader(f); enc {
-				w.blocklistJob(ctx, dl, "password_protected", "encrypted RAR rejected")
+		case unpack.IsFirstRARVolume(f):
+			extracted, err := unpack.SafeExtractRAR(f, filepath.Join(jobStaging, "extracted"), 0)
+			if err != nil {
+				reason := "unpack_failed"
+				if errors.Is(err, unpack.ErrPasswordProtected) {
+					reason = "password_protected"
+				} else if errors.Is(err, unpack.ErrPathTraversal) || errors.Is(err, unpack.ErrPoisonFile) {
+					reason = "poison_file"
+				}
+				w.blocklistJob(ctx, dl, reason, err.Error())
 				return
 			}
+			candidateMedia = append(candidateMedia, extracted...)
+		case unpack.IsSecondaryRARVolume(f):
+			// Handled automatically by rardecode when opening the first volume.
+			continue
+		case skipExts[ext]:
+			continue
 		default:
 			if poisoned, reason := release.CheckPoison([]string{f}, false, nil); poisoned {
 				w.blocklistJob(ctx, dl, reason, "poison file in usenet payload")
@@ -283,7 +468,7 @@ func (w *Worker) processUsenet(ctx context.Context, dl domain.Download) {
 
 	bestVideo := pickLargestVideo(candidateMedia)
 	if bestVideo == "" {
-		w.failJob(ctx, dl, "no_video_file", "no valid video file found in usenet download")
+		w.blocklistJob(ctx, dl, "unpack_failed", "no valid video file found in usenet download")
 		return
 	}
 
@@ -307,6 +492,7 @@ func (w *Worker) processUsenet(ctx context.Context, dl domain.Download) {
 	}
 
 	w.postImportHooks(ctx, dl.MediaItemID, dl.EpisodeID, imp.MediaFile)
+	w.resetFailover(dl.MediaItemID, dl.EpisodeID)
 
 	dl.Status = domain.DownloadCompleted
 	dl.ProgressPct = 100
@@ -442,7 +628,7 @@ func (w *Worker) processBitTorrent(ctx context.Context, dl domain.Download) {
 	}
 	if videoIdx < 0 {
 		sc.Drop(ihHex)
-		w.failJob(ctx, dl, "no_video_file", "torrent contains no video file")
+		w.blocklistJob(ctx, dl, "unpack_failed", "torrent contains no video file")
 		return
 	}
 
@@ -537,6 +723,7 @@ func (w *Worker) processBitTorrent(ctx context.Context, dl domain.Download) {
 	}
 
 	w.postImportHooks(ctx, dl.MediaItemID, dl.EpisodeID, mf)
+	w.resetFailover(dl.MediaItemID, dl.EpisodeID)
 
 	dl.Status = domain.DownloadSeeding
 	dl.ProgressPct = 100
@@ -603,6 +790,14 @@ func (w *Worker) injectIndexerAuth(ctx context.Context, indexerID, rawURL string
 		}
 	}
 	return rawURL
+}
+
+func isNNTPMissingArticle(err error) bool {
+	if err == nil {
+		return false
+	}
+	s := strings.ToLower(err.Error())
+	return strings.Contains(s, "430") || strings.Contains(s, "no such article")
 }
 
 func pickLargestVideo(paths []string) string {

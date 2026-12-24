@@ -32,7 +32,7 @@ import (
 	"github.com/navanchauhan/yarrr/internal/worker"
 )
 
-const Version = "0.2.1"
+const Version = "0.3.0"
 
 type runtimeOpts struct {
 	TwinMode bool // Localhost-only offline twin mode (loopback VPN backend + insecure localhost NNTP TLS + no external DHT)
@@ -43,6 +43,7 @@ type runtimeApp struct {
 	AirVPN    *airvpn.Manager
 	BT        *bittorrent.Engine
 	Worker    *worker.Worker
+	Watcher   *worker.Watcher
 	APIServer *api.Server
 	MCPServer *mcp.Server
 }
@@ -122,17 +123,27 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory, opts ..
 	)
 
 	dlWorker := worker.New(worker.Deps{
-		Store:         st,
-		AirVPN:        vpnMgr,
-		Usenet:        usenetCli,
-		Organizer:     orgSvc,
-		Recycle:       recMgr,
-		Subtitles:     subCli,
-		Jellyfin:      jfCli,
-		ResolveSecret: config.ResolveSecret,
-		StagingDir:    cfg.BitTorrent.StagingDir,
-		PartfileDir:   cfg.BitTorrent.PartfileDir,
-		DisableDHT:    opt.TwinMode,
+		Store:               st,
+		Catalog:             catSvc,
+		Indexers:            idxAgg,
+		AirVPN:              vpnMgr,
+		Usenet:              usenetCli,
+		Organizer:           orgSvc,
+		Recycle:             recMgr,
+		Subtitles:           subCli,
+		Jellyfin:            jfCli,
+		ResolveSecret:       config.ResolveSecret,
+		StagingDir:          cfg.BitTorrent.StagingDir,
+		PartfileDir:         cfg.BitTorrent.PartfileDir,
+		DisableDHT:          opt.TwinMode,
+		AutoFailover:        cfg.Watcher.AutoFailover,
+		MaxFailoverAttempts: cfg.Watcher.MaxFailoverAttempts,
+	})
+	relWatcher := worker.NewWatcher(st, catSvc, dlWorker, worker.WatcherConfig{
+		Enabled:                 cfg.Watcher.Enabled && !opt.TwinMode,
+		MissingPollInterval:     time.Duration(cfg.Watcher.MissingPollIntervalSeconds) * time.Second,
+		MetadataRefreshInterval: time.Duration(cfg.Watcher.MetadataRefreshIntervalSeconds) * time.Second,
+		StartupDelay:            15 * time.Second,
 	})
 	vpnMgr.SetOnTunnelDown(func() {
 		btEngine.PauseForVPNDown()
@@ -143,6 +154,7 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory, opts ..
 	mcpSrv := mcp.NewServer(mcp.Deps{
 		Version: Version, Store: st, Catalog: catSvc, Indexers: idxAgg,
 		AirVPN: vpnMgr, Organizer: orgSvc, Subtitles: subCli, Jellyfin: jfCli, Trakt: trkCli,
+		Worker: dlWorker, Watcher: relWatcher,
 		OnDownloadQueued: dlWorker.Notify,
 	})
 	authenticator := auth.NewAuthenticator(config.ResolveSecret(cfg.Auth.APIKeyEnv), cfg.Auth.OIDC, nil)
@@ -154,6 +166,7 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory, opts ..
 		Version: Version, Store: st, Auth: authenticator, Catalog: catSvc,
 		Indexers: idxAgg, AirVPN: vpnMgr, Usenet: usenetCli, Organizer: orgSvc,
 		Recycle: recMgr, Subtitles: subCli, Jellyfin: jfCli, Trakt: trkCli,
+		Worker: dlWorker, Watcher: relWatcher,
 		MCPHandler:       mcpHTTP,
 		OnDownloadQueued: dlWorker.Notify,
 	})
@@ -163,6 +176,7 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory, opts ..
 		AirVPN:    vpnMgr,
 		BT:        btEngine,
 		Worker:    dlWorker,
+		Watcher:   relWatcher,
 		APIServer: apiSrv,
 		MCPServer: mcpSrv,
 	}, nil
@@ -213,8 +227,9 @@ func main() {
 			}
 		}
 
-		// Launch asynchronous background download & post-processing worker
+		// Launch asynchronous background download & release-watcher workers
 		go app.Worker.Start(ctx)
+		go app.Watcher.Start(ctx)
 
 		srv := &http.Server{
 			Addr:              cfg.Server.ListenAddr,

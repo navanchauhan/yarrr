@@ -2,13 +2,16 @@ package unpack
 
 import (
 	"archive/zip"
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
+
+	"github.com/nwaples/rardecode/v2"
 
 	"github.com/navanchauhan/yarrr/internal/release"
 )
@@ -21,6 +24,49 @@ var (
 )
 
 const DefaultMaxExtractBytes = 64 * 1024 * 1024 * 1024 // 64 GiB
+
+var rePartRAR = regexp.MustCompile(`(?i)\.part(\d+)\.rar$`)
+
+// IsFirstRARVolume returns true for standalone .rar files and .part01.rar / .part1.rar first volumes,
+// and false for secondary volumes (.part02.rar, .r00, etc.) that rardecode opens automatically.
+func IsFirstRARVolume(path string) bool {
+	low := strings.ToLower(filepath.Base(path))
+	if !strings.HasSuffix(low, ".rar") {
+		return false
+	}
+	if m := rePartRAR.FindStringSubmatch(low); len(m) == 2 {
+		n, err := strconv.Atoi(m[1])
+		return err == nil && n == 1
+	}
+	return true
+}
+
+// IsSecondaryRARVolume returns true for .part02.rar+ or legacy .r00/.r01/... volume segments.
+func IsSecondaryRARVolume(path string) bool {
+	low := strings.ToLower(filepath.Base(path))
+	if m := rePartRAR.FindStringSubmatch(low); len(m) == 2 {
+		n, err := strconv.Atoi(m[1])
+		return err == nil && n > 1
+	}
+	if len(low) >= 4 && low[len(low)-4] == '.' && (low[len(low)-3] == 'r' || low[len(low)-3] == 's') {
+		d1, d2 := low[len(low)-2], low[len(low)-1]
+		if d1 >= '0' && d1 <= '9' && d2 >= '0' && d2 <= '9' {
+			return true
+		}
+	}
+	return false
+}
+
+func isRAREncryptedErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, rardecode.ErrBadPassword) {
+		return true
+	}
+	low := strings.ToLower(err.Error())
+	return strings.Contains(low, "password") || strings.Contains(low, "encrypt")
+}
 
 // SafeExtractZIP extracts a ZIP archive strictly within destDir, rejecting:
 //   - Zip-slip / path traversal (../ or absolute paths)
@@ -115,32 +161,156 @@ func SafeExtractZIP(zipPath, destDir string, maxBytes int64) ([]string, error) {
 	return extracted, nil
 }
 
-// InspectRARHeader detects RAR4/RAR5 encrypted (password-protected) archives without external binaries.
-func InspectRARHeader(path string) (bool, error) {
-	f, err := os.Open(path)
+// SafeExtractRAR extracts single- or multi-volume RAR4/RAR5 archives strictly within destDir using pure Go.
+// Rejects encrypted headers/files, symlinks, path traversal, poison files, and size limit abuse.
+func SafeExtractRAR(rarPath, destDir string, maxBytes int64) ([]string, error) {
+	if maxBytes <= 0 {
+		maxBytes = DefaultMaxExtractBytes
+	}
+	absDest, err := filepath.Abs(destDir)
 	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(absDest, 0o755); err != nil {
+		return nil, err
+	}
+
+	// Pass 1: pre-flight header inspection before writing any file to disk.
+	pre, err := rardecode.OpenReader(rarPath)
+	if err != nil {
+		if isRAREncryptedErr(err) {
+			return nil, fmt.Errorf("%w: %v", ErrPasswordProtected, err)
+		}
+		return nil, fmt.Errorf("open rar: %w", err)
+	}
+	var names []string
+	for {
+		hdr, err := pre.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			_ = pre.Close()
+			if isRAREncryptedErr(err) {
+				return nil, fmt.Errorf("%w: %v", ErrPasswordProtected, err)
+			}
+			return nil, fmt.Errorf("inspect rar: %w", err)
+		}
+		if hdr.Encrypted || hdr.HeaderEncrypted {
+			_ = pre.Close()
+			return nil, fmt.Errorf("%w: %s", ErrPasswordProtected, hdr.Name)
+		}
+		if hdr.LinkType != 0 || hdr.Mode()&os.ModeSymlink != 0 {
+			_ = pre.Close()
+			return nil, fmt.Errorf("%w: symlink %s", ErrPathTraversal, hdr.Name)
+		}
+		if _, err := SafeJoin(absDest, hdr.Name); err != nil {
+			_ = pre.Close()
+			return nil, err
+		}
+		names = append(names, hdr.Name)
+	}
+	_ = pre.Close()
+	if poisoned, reason := release.CheckPoison(names, false, nil); poisoned {
+		return nil, fmt.Errorf("%w (%s)", ErrPoisonFile, reason)
+	}
+
+	// Pass 2: safe extraction into absDest.
+	rc, err := rardecode.OpenReader(rarPath)
+	if err != nil {
+		if isRAREncryptedErr(err) {
+			return nil, fmt.Errorf("%w: %v", ErrPasswordProtected, err)
+		}
+		return nil, fmt.Errorf("open rar extract: %w", err)
+	}
+	defer rc.Close()
+
+	var extracted []string
+	var totalWritten int64
+	for {
+		hdr, err := rc.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			if isRAREncryptedErr(err) {
+				return nil, fmt.Errorf("%w: %v", ErrPasswordProtected, err)
+			}
+			return nil, fmt.Errorf("read rar entry: %w", err)
+		}
+		if hdr.Encrypted || hdr.HeaderEncrypted {
+			return nil, fmt.Errorf("%w: %s", ErrPasswordProtected, hdr.Name)
+		}
+		target, err := SafeJoin(absDest, hdr.Name)
+		if err != nil {
+			return nil, err
+		}
+		if hdr.IsDir {
+			if err := os.MkdirAll(target, 0o755); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return nil, err
+		}
+		tmp := target + ".tmp"
+		out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+		if err != nil {
+			return nil, err
+		}
+		n, copyErr := io.Copy(out, io.LimitReader(rc, maxBytes-totalWritten+1))
+		closeErr := out.Close()
+		if copyErr != nil {
+			_ = os.Remove(tmp)
+			if isRAREncryptedErr(copyErr) {
+				return nil, fmt.Errorf("%w: %v", ErrPasswordProtected, copyErr)
+			}
+			return nil, copyErr
+		}
+		if closeErr != nil {
+			_ = os.Remove(tmp)
+			return nil, closeErr
+		}
+		totalWritten += n
+		if totalWritten > maxBytes {
+			_ = os.Remove(tmp)
+			return nil, ErrSizeLimitExceeded
+		}
+		if err := os.Rename(tmp, target); err != nil {
+			_ = os.Remove(tmp)
+			return nil, err
+		}
+		extracted = append(extracted, target)
+	}
+	return extracted, nil
+}
+
+// InspectRARHeader accurately detects encrypted (password-protected) RAR4/RAR5 archives using rardecode.
+func InspectRARHeader(path string) (bool, error) {
+	rc, err := rardecode.OpenReader(path)
+	if err != nil {
+		if isRAREncryptedErr(err) {
+			return true, nil
+		}
 		return false, err
 	}
-	defer f.Close()
-	buf := make([]byte, 64)
-	n, _ := f.Read(buf)
-	buf = buf[:n]
-	// RAR5 magic: Rar!\x1a\x07\x01\x00 ; RAR4 magic: Rar!\x1a\x07\x00
-	if bytes.HasPrefix(buf, []byte("Rar!\x1a\x07\x01\x00")) {
-		// In RAR5, header type 4 after magic denotes encryption header.
-		if len(buf) > 14 && bytes.Contains(buf[8:], []byte{0x04}) {
+	defer rc.Close()
+	for {
+		hdr, err := rc.Next()
+		if errors.Is(err, io.EOF) {
+			return false, nil
+		}
+		if err != nil {
+			if isRAREncryptedErr(err) {
+				return true, nil
+			}
+			return false, err
+		}
+		if hdr.Encrypted || hdr.HeaderEncrypted {
 			return true, nil
 		}
-		return false, nil
 	}
-	if bytes.HasPrefix(buf, []byte("Rar!\x1a\x07\x00")) {
-		// RAR4 main header flags at offset 10..11, bit 0x0080 = encrypted headers.
-		if len(buf) >= 12 && (buf[10]&0x80) != 0 {
-			return true, nil
-		}
-		return false, nil
-	}
-	return false, nil
 }
 
 // SafeJoin resolves rel inside absRoot and fails if the result escapes absRoot.

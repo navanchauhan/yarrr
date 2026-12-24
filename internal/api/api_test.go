@@ -96,7 +96,28 @@ func TestAPIAndMCPContracts(t *testing.T) {
 		} `json:"result"`
 	}
 	_ = json.Unmarshal(wm.Body.Bytes(), &rpcResp)
-	if len(rpcResp.Result.Tools) != 9 {
-		t.Fatalf("expected 9 MCP tools, got %d", len(rpcResp.Result.Tools))
+	if len(rpcResp.Result.Tools) != 12 {
+		t.Fatalf("expected 12 MCP tools, got %d", len(rpcResp.Result.Tools))
+	}
+
+	// PATCH /api/v1/media/{id} & GET /api/v1/wanted/missing
+	var created struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(w1.Body.Bytes(), &created)
+	patchReq := httptest.NewRequest(http.MethodPatch, "/api/v1/media/"+created.ID, bytes.NewBufferString(`{"minimum_availability":"in_cinemas","monitored":true}`))
+	patchReq.Header.Set("X-Api-Key", "test-api-key")
+	wp := httptest.NewRecorder()
+	h.ServeHTTP(wp, patchReq)
+	if wp.Code != http.StatusOK {
+		t.Fatalf("PATCH /api/v1/media/{id} failed: %d %s", wp.Code, wp.Body.String())
+	}
+
+	wantReq := httptest.NewRequest(http.MethodGet, "/api/v1/wanted/missing", nil)
+	wantReq.Header.Set("X-Api-Key", "test-api-key")
+	ww := httptest.NewRecorder()
+	h.ServeHTTP(ww, wantReq)
+	if ww.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/wanted/missing failed: %d %s", ww.Code, ww.Body.String())
 	}
 }
