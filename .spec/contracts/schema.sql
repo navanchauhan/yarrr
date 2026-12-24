@@ -143,6 +143,7 @@ CREATE TABLE IF NOT EXISTS downloads (
     protocol TEXT NOT NULL CHECK (protocol IN ('usenet', 'bittorrent')),
     release_id TEXT NOT NULL,
     release_title TEXT NOT NULL,
+    download_url TEXT,
     info_hash TEXT,
     status TEXT NOT NULL CHECK (status IN (
         'queued', 'fetching_metadata', 'downloading', 'verifying', 'unpacking',

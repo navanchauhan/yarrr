@@ -184,6 +184,15 @@
         }
       }
     },
+    "/api/v1/root-folders": {
+      "get": { "operationId": "listRootFolders", "summary": "List configured media root folders and per-root recycle paths", "responses": { "200": { "description": "Root folders" } } },
+      "post": {
+        "operationId": "createRootFolder",
+        "summary": "Register a media root folder (movies or series) with per-root 30d recycle bin",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "201": { "description": "Root folder registered" } }
+      }
+    },
     "/api/v1/library/adopt": {
       "post": {
         "operationId": "adoptLibrary",
@@ -263,10 +272,10 @@
       "get": { "operationId": "listDownloads", "summary": "List Usenet & BitTorrent downloads and active seeds", "responses": { "200": { "description": "Download queue" } } },
       "post": {
         "operationId": "grabRelease",
-        "summary": "Grab a release (auto-upgrade requires explicit approval if existing file present and profile auto_upgrade=false)",
+        "summary": "Grab a release (with download_url/magnet) and enqueue for asynchronous background execution to completed/seeding (returns 409 if existing file present and auto_upgrade=false without approval)",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "responses": {
-          "202": { "description": "Queued", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DownloadJob" } } } },
+          "202": { "description": "Queued for background worker", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DownloadJob" } } } },
           "409": { "description": "Existing file present and upgrade not approved" }
         }
       }

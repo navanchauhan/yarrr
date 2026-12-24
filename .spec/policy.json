@@ -164,6 +164,40 @@
         ".spec/twins/seeds/trakt.seed.json",
         ".spec/conformance/vectors/ecosystem_sync.json"
       ]
+    },
+    "worker": {
+      "write_scope": [
+        "internal/worker/",
+        "internal/bittorrent/",
+        "internal/airvpn/",
+        "internal/indexers/",
+        "internal/subtitles/",
+        "internal/store/",
+        "internal/domain/",
+        "internal/config/",
+        "internal/api/",
+        "cmd/yarrr/",
+        "go.mod",
+        "go.sum"
+      ],
+      "spec_refs": [
+        ".spec/conformance/vectors/e2e_pipeline.json",
+        ".spec/models/airvpn_killswitch.py",
+        ".spec/models/move_and_seed_recycle.py",
+        ".spec/models/profile_and_fallthrough.py"
+      ]
+    },
+    "twins": {
+      "write_scope": [
+        "cmd/yarrr-twins/",
+        "scripts/wo/",
+        ".github/workflows/"
+      ],
+      "spec_refs": [
+        ".spec/twins/manifest.json",
+        ".spec/conformance/manifest.json",
+        ".spec/conformance/vectors/e2e_pipeline.json"
+      ]
     }
   },
   "twins_manifest": ".spec/twins/manifest.json",
@@ -183,6 +217,10 @@
     "go_vet": {
       "command": "go vet ./...",
       "timeout_seconds": 120
+    },
+    "conformance_blackbox": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 scripts/wo/run_conformance.py",
+      "timeout_seconds": 180
     }
   }
 }

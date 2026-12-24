@@ -1,6 +1,9 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "network_mode": "localhost_only_zero_egress",
+  "launcher": "cmd/yarrr-twins",
+  "emulate_note": "Supported SaaS integrations (GitHub/Slack/AWS/Okta/etc.) plug in via vercel-labs/emulate; media-domain protocols run in cmd/yarrr-twins loaded strictly from .spec/twins/seeds/.",
+  "control_bind": "127.0.0.1:19100",
   "description": "Declarative catalog of stateful local Digital Twins for offline deterministic testing of Yarrr.",
   "twins": [
     {

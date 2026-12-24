@@ -1,0 +1,66 @@
+{
+  "suite": "e2e_pipeline",
+  "description": "Outcome-complete vertical conformance journeys executed black-box against the compiled yarrr binary and stateful yarrr-twins.",
+  "vectors": [
+    {
+      "id": "PIPE-USENET-01",
+      "description": "POST /api/v1/downloads (Usenet NZB) runs asynchronously through NewsDemon TLS NNTP twin -> yEnc -> unpack -> Jellyfin import + NFO -> OpenSubtitles .en.srt -> Jellyfin /Library/Media/Updated notification",
+      "input": {
+        "protocol": "usenet",
+        "tmdb_id": 693134,
+        "release_id": "nzbgeek-dune2-1080p"
+      },
+      "expected": {
+        "terminal_download_status": "completed",
+        "library_file_exists": true,
+        "nfo_file_exists": true,
+        "subtitle_sidecar_exists": true,
+        "jellyfin_notified_exact_path": true,
+        "limetorrents_hits": 0
+      }
+    },
+    {
+      "id": "PIPE-BT-01",
+      "description": "POST /api/v1/downloads (BitTorrent from YTS twin) runs asynchronously through AirVPN transport -> swarm twin -> zero-duplication move-and-seed into Jellyfin folder -> NFO -> OpenSubtitles .en.srt -> Jellyfin notify",
+      "input": {
+        "protocol": "bittorrent",
+        "tmdb_id": 438631,
+        "release_id": "yts-dune1-1080p"
+      },
+      "expected": {
+        "terminal_download_status": "seeding",
+        "zero_duplication_relocated": true,
+        "staging_video_exists": false,
+        "library_file_exists": true,
+        "nfo_file_exists": true,
+        "subtitle_sidecar_exists": true,
+        "jellyfin_notified_exact_path": true
+      }
+    },
+    {
+      "id": "PIPE-FALLTHROUGH-01",
+      "description": "Zip-slip poison Usenet release is rejected on sight, transitions to blocklisted, emits download.blocklisted_fallthrough, and writes zero files to library",
+      "input": {
+        "protocol": "usenet",
+        "release_id": "nzb-zipslip-poison"
+      },
+      "expected": {
+        "terminal_download_status": "blocklisted",
+        "library_polluted": false
+      }
+    },
+    {
+      "id": "PIPE-VPN-PAUSE-01",
+      "description": "BitTorrent grab while AirVPN is down stays paused_vpn_down with zero host leaks",
+      "input": {
+        "airvpn_enabled": true,
+        "airvpn_tunnel_down": true,
+        "protocol": "bittorrent"
+      },
+      "expected": {
+        "download_status": "paused_vpn_down",
+        "bittorrent_allowed": false
+      }
+    }
+  ]
+}

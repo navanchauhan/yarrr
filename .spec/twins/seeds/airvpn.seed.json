@@ -9,6 +9,7 @@
       "currentload": 14,
       "bw_max": 20000,
       "latency_ms": 18,
+      "ip_v4_in1": "127.0.0.1",
       "wg_endpoint": "127.0.0.1:51820"
     },
     {
