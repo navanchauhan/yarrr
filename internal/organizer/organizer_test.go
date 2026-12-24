@@ -71,6 +71,13 @@ func TestNamingAdoptionDryRunRenameAndVerifiedRecycleUpgrade(t *testing.T) {
 	_ = os.WriteFile(existingVid, []byte("old-movie-video"), 0o644)
 	_ = os.WriteFile(existingSub, []byte("1\n00:00:01,000 --> 00:00:02,000\nHi\n"), 0o644)
 
+	// ADV-06: Trailer-only movie folder + trailers/ subdir + sample must NEVER be adopted as movie media_files!
+	junoDir := filepath.Join(moviesRoot, "Juno (2007)")
+	_ = os.MkdirAll(filepath.Join(junoDir, "trailers"), 0o755)
+	_ = os.WriteFile(filepath.Join(junoDir, "Juno (2007)-trailer.mp4"), []byte("15mb-trailer"), 0o644)
+	_ = os.WriteFile(filepath.Join(junoDir, "trailers", "official.mkv"), []byte("trailer2"), 0o644)
+	_ = os.WriteFile(filepath.Join(junoDir, "Sample.mkv"), []byte("sample"), 0o644)
+
 	recMgr := recycle.NewManager(st)
 	org := organizer.NewService(st, recMgr)
 

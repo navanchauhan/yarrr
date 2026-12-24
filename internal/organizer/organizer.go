@@ -35,7 +35,42 @@ var (
 	videoExts    = map[string]bool{".mkv": true, ".mp4": true, ".avi": true, ".m4v": true, ".mov": true, ".ts": true}
 	subtitleExts = map[string]bool{".srt": true, ".ass": true, ".vtt": true, ".sub": true}
 	reYearParen  = regexp.MustCompile(`\((\d{4})\)`)
+	reTMDBTag    = regexp.MustCompile(`(?i)\[tmdbid-(\d+)\]`)
+	reTVDBTag    = regexp.MustCompile(`(?i)\[tvdbid-(\d+)\]`)
+	extraDirNames = map[string]bool{
+		"trailers": true, "trailer": true, "extras": true, "featurettes": true,
+		"behind the scenes": true, "deleted scenes": true, "interviews": true,
+		"scenes": true, "shorts": true, "other": true, "backdrops": true,
+		"extrafanart": true, "extrathumbs": true, "sample": true, "samples": true,
+	}
+	extraSuffixes = []string{
+		"-trailer", ".trailer", " trailer", "(trailer)", "[trailer]",
+		"-sample", ".sample", " sample", "(sample)", "[sample]",
+		"-behindthescenes", "-deleted", "-featurette", "-interview",
+		"-scene", "-short", "-other", "-extra",
+	}
 )
+
+// IsExtraOrSample returns true for Jellyfin trailers, Trailarr trailers, extras, and samples
+// that must NEVER be adopted as a main movie or episode media file (ADV-06).
+func IsExtraOrSample(path string) bool {
+	base := filepath.Base(path)
+	stem := strings.ToLower(strings.TrimSuffix(base, filepath.Ext(base)))
+	if stem == "trailer" || stem == "sample" {
+		return true
+	}
+	for _, suf := range extraSuffixes {
+		if strings.HasSuffix(stem, suf) || strings.Contains(stem, suf+".") || strings.Contains(stem, suf+" ") {
+			return true
+		}
+	}
+	for _, seg := range strings.Split(filepath.ToSlash(filepath.Dir(path)), "/") {
+		if extraDirNames[strings.ToLower(strings.TrimSpace(seg))] {
+			return true
+		}
+	}
+	return false
+}
 
 // TargetMoviePaths returns Jellyfin-compliant flat movie directory, video path, and NFO path.
 // Example: Movie Title (Year) [tmdbid-123]/Movie Title (Year).ext
@@ -120,18 +155,33 @@ func (s *Service) AdoptInPlace(ctx context.Context, rootFolderID string) (Adopti
 	}
 	absRecycle, _ := filepath.Abs(rf.RecyclePath)
 
+	// Build lookup of existing media_items by folder_path so re-running AdoptInPlace is idempotent
+	// and never creates duplicate movie/show items or adopts trailers as movies.
+	existingByFolder := map[string]domain.MediaItem{}
+	if existingItems, err := s.Store.ListMediaItems(ctx); err == nil {
+		for _, it := range existingItems {
+			if it.RootFolderID == rf.ID {
+				existingByFolder[filepath.Clean(it.FolderPath)] = it
+			}
+		}
+	}
+
 	err = filepath.WalkDir(absRoot, func(p string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
 		if d.IsDir() {
-			if p == absRecycle || strings.HasPrefix(d.Name(), ".") {
+			lowDir := strings.ToLower(d.Name())
+			if p == absRecycle || strings.HasPrefix(d.Name(), ".") || extraDirNames[lowDir] {
 				return filepath.SkipDir
 			}
 			return nil
 		}
 		ext := strings.ToLower(filepath.Ext(d.Name()))
 		if !videoExts[ext] {
+			return nil
+		}
+		if IsExtraOrSample(p) {
 			return nil
 		}
 		info, err := d.Info()
@@ -142,29 +192,52 @@ func (s *Service) AdoptInPlace(ctx context.Context, rootFolderID string) (Adopti
 		if err != nil {
 			return err
 		}
-		folderDir := filepath.Dir(p)
-		title := strings.TrimSuffix(filepath.Base(folderDir), "")
-		year := 0
-		if m := reYearParen.FindStringSubmatch(title); len(m) == 2 {
-			year, _ = strconv.Atoi(m[1])
-			title = strings.TrimSpace(reYearParen.ReplaceAllString(title, ""))
+		// Group by top-level movie/series folder directly under root.
+		relParts := strings.Split(filepath.ToSlash(rel), "/")
+		topFolder := filepath.Join(absRoot, relParts[0])
+		if len(relParts) == 1 {
+			topFolder = absRoot
 		}
+
+		item, ok := existingByFolder[filepath.Clean(topFolder)]
+		if !ok {
+			rawFolderName := filepath.Base(topFolder)
+			title := rawFolderName
+			year := 0
+			tmdbID, tvdbID := 0, 0
+			if m := reTMDBTag.FindStringSubmatch(title); len(m) == 2 {
+				tmdbID, _ = strconv.Atoi(m[1])
+				title = strings.TrimSpace(reTMDBTag.ReplaceAllString(title, ""))
+			}
+			if m := reTVDBTag.FindStringSubmatch(title); len(m) == 2 {
+				tvdbID, _ = strconv.Atoi(m[1])
+				title = strings.TrimSpace(reTVDBTag.ReplaceAllString(title, ""))
+			}
+			if m := reYearParen.FindStringSubmatch(title); len(m) == 2 {
+				year, _ = strconv.Atoi(m[1])
+				title = strings.TrimSpace(reYearParen.ReplaceAllString(title, ""))
+			}
+			item, err = s.Store.CreateMediaItem(ctx, domain.MediaItem{
+				MediaType:      rf.MediaType,
+				Title:          title,
+				Year:           year,
+				TMDBID:         tmdbID,
+				TVDBID:         tvdbID,
+				RootFolderID:   rf.ID,
+				FolderPath:     topFolder,
+				ProfileID:      "prof-hd-2gb-hr",
+				Monitored:      true,
+				AdoptedInPlace: true,
+				WriteNFO:       false, // Never clobber adopted library NFOs automatically
+			})
+			if err != nil {
+				return err
+			}
+			existingByFolder[filepath.Clean(topFolder)] = item
+			sum.AdoptedItems++
+		}
+
 		parsed := release.ParseTitle(d.Name())
-		item, err := s.Store.CreateMediaItem(ctx, domain.MediaItem{
-			MediaType:      rf.MediaType,
-			Title:          title,
-			Year:           year,
-			RootFolderID:   rf.ID,
-			FolderPath:     folderDir,
-			ProfileID:      "prof-hd-2gb-hr",
-			Monitored:      true,
-			AdoptedInPlace: true,
-			WriteNFO:       false, // Never clobber adopted library NFOs automatically
-		})
-		if err != nil {
-			return err
-		}
-		sum.AdoptedItems++
 		mf, err := s.Store.UpsertMediaFile(ctx, domain.MediaFile{
 			MediaItemID:    item.ID,
 			RelativePath:   filepath.ToSlash(rel),
