@@ -44,10 +44,14 @@ func TestSafeExtractZIPRejectsTraversalPoisonAndPassword(t *testing.T) {
 		t.Fatalf("expected valid extraction, got files=%v err=%v", files, err)
 	}
 
-	// Zip-slip traversal
+	// Zip-slip traversal (POSIX & Windows backslash)
 	slipZip := writeTestZIP(t, map[string][]byte{"../../../etc/evil.mkv": []byte("evil")}, false)
 	if _, err := unpack.SafeExtractZIP(slipZip, t.TempDir(), 1024*1024); !errors.Is(err, unpack.ErrPathTraversal) {
 		t.Fatalf("expected ErrPathTraversal, got %v", err)
+	}
+	winSlipZip := writeTestZIP(t, map[string][]byte{`..\..\outside_win.mkv`: []byte("evil")}, false)
+	if _, err := unpack.SafeExtractZIP(winSlipZip, t.TempDir(), 1024*1024); !errors.Is(err, unpack.ErrPathTraversal) {
+		t.Fatalf("ADV-01 expected ErrPathTraversal for backslash entry, got %v", err)
 	}
 
 	// Poison fake double-extension executable

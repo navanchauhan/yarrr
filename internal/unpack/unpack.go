@@ -144,8 +144,12 @@ func InspectRARHeader(path string) (bool, error) {
 }
 
 // SafeJoin resolves rel inside absRoot and fails if the result escapes absRoot.
+// Rejects absolute paths, POSIX ../ traversal, and Windows backslash traversal on all OSes.
 func SafeJoin(absRoot, rel string) (string, error) {
-	if filepath.IsAbs(rel) || strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, "\\") {
+	if strings.Contains(rel, "\\") {
+		return "", fmt.Errorf("%w: backslash path %q", ErrPathTraversal, rel)
+	}
+	if filepath.IsAbs(rel) || strings.HasPrefix(rel, "/") {
 		return "", fmt.Errorf("%w: absolute path %q", ErrPathTraversal, rel)
 	}
 	cleaned := filepath.Clean(filepath.Join(absRoot, rel))
