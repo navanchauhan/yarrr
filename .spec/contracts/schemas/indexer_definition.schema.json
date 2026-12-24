@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IndexerDefinition",
+  "type": "object",
+  "required": ["id", "name", "kind", "protocol", "enabled", "base_url", "priority", "timeout_ms"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "kind": {
+      "type": "string",
+      "enum": ["newznab", "torznab", "rss", "native_tpb", "native_yts", "native_limetorrents"]
+    },
+    "protocol": { "type": "string", "enum": ["usenet", "bittorrent"] },
+    "enabled": { "type": "boolean" },
+    "shipped_disabled_by_default": { "type": "boolean" },
+    "base_url": { "type": "string", "minLength": 1 },
+    "priority": { "type": "integer", "minimum": 1, "maximum": 100 },
+    "timeout_ms": { "type": "integer", "minimum": 1000, "maximum": 120000 },
+    "categories": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["movie", "series"] }
+    }
+  }
+}

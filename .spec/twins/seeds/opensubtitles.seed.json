@@ -1,0 +1,26 @@
+{
+  "seed_version": "1.0.0",
+  "provider": "opensubtitles",
+  "subtitles": [
+    {
+      "file_id": 90001,
+      "tmdb_id": 693134,
+      "language": "en",
+      "forced": false,
+      "hearing_impaired": false,
+      "release": "Dune.Part.Two.2024.1080p.BluRay",
+      "srt_content": "1\n00:00:01,000 --> 00:00:03,500\nPower over spice is power over all.\n"
+    },
+    {
+      "file_id": 90002,
+      "tvdb_id": 371980,
+      "season": 1,
+      "episode": 1,
+      "language": "en",
+      "forced": false,
+      "hearing_impaired": false,
+      "release": "Severance.S01E01.1080p.WEB-DL",
+      "srt_content": "1\n00:00:02,000 --> 00:00:04,500\nWho are you?\n"
+    }
+  ]
+}

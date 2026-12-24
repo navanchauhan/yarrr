@@ -1,0 +1,28 @@
+{
+  "seed_version": "1.0.0",
+  "server_name": "Jellyfin-Twin",
+  "libraries": [
+    {
+      "id": "jf-lib-movies",
+      "name": "Movies",
+      "collection_type": "movies",
+      "paths": ["/media/movies"]
+    },
+    {
+      "id": "jf-lib-tv",
+      "name": "TV Shows",
+      "collection_type": "tvshows",
+      "paths": ["/media/tv"]
+    }
+  ],
+  "existing_items": [
+    {
+      "id": "jf-item-inception",
+      "name": "Inception",
+      "type": "Movie",
+      "provider_ids": { "Tmdb": "27205" },
+      "path": "/media/movies/Inception (2010)/Inception.2010.1080p.mkv"
+    }
+  ],
+  "refresh_notifications": []
+}

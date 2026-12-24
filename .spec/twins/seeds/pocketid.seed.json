@@ -1,0 +1,21 @@
+{
+  "seed_version": "1.0.0",
+  "issuer": "http://127.0.0.1:19108",
+  "provider_kind": "pocket_id",
+  "authorization_endpoint": "http://127.0.0.1:19108/authorize",
+  "token_endpoint": "http://127.0.0.1:19108/api/oidc/token",
+  "jwks_uri": "http://127.0.0.1:19108/.well-known/jwks.json",
+  "supported_scopes": ["openid", "profile", "yarrr:read", "yarrr:write", "yarrr:admin"],
+  "test_principals": [
+    {
+      "sub": "user-owner-001",
+      "email": "owner@example.local",
+      "scopes": ["yarrr:read", "yarrr:write", "yarrr:admin"]
+    },
+    {
+      "sub": "agent-readonly-002",
+      "email": "agent-ro@example.local",
+      "scopes": ["yarrr:read"]
+    }
+  ]
+}

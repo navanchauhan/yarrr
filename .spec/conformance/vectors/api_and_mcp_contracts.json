@@ -1,0 +1,29 @@
+{
+  "suite": "api_and_mcp_contracts",
+  "vectors": [
+    {
+      "id": "AUTH-01",
+      "description": "Unauthenticated requests to /api/v1/* and /mcp fail with 401 and structured ErrorEnvelope",
+      "input": { "endpoint": "/api/v1/media", "headers": {} },
+      "expected": { "http_status": 401, "error_code": "unauthorized" }
+    },
+    {
+      "id": "AUTH-02",
+      "description": "Pocket ID OIDC bearer token with yarrr:read allows GET /api/v1/media and rejects POST /api/v1/media with 403",
+      "input": { "principal": "agent-readonly-002", "get_path": "/api/v1/media", "post_path": "/api/v1/media" },
+      "expected": { "get_status": 200, "post_status": 403 }
+    },
+    {
+      "id": "IDEMP-01",
+      "description": "Repeating POST /api/v1/media with same Idempotency-Key returns identical response without duplicate row",
+      "input": { "idempotency_key": "req-dune2-add-001", "tmdb_id": 693134 },
+      "expected": { "duplicate_rows": 0, "second_response_matches_first": true }
+    },
+    {
+      "id": "SEC-01",
+      "description": "Error logs and /healthz never expose raw API keys, WireGuard private keys, Usenet passwords, or OAuth tokens",
+      "input": { "endpoints": ["/healthz", "/api/v1/airvpn/status", "/api/v1/indexers"] },
+      "expected": { "secret_leak_count": 0 }
+    }
+  ]
+}

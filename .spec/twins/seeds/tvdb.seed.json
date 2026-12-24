@@ -1,0 +1,49 @@
+{
+  "seed_version": "1.0.0",
+  "series": [
+    {
+      "tvdb_id": 371980,
+      "imdb_id": "tt11280740",
+      "title": "Severance",
+      "year": 2022,
+      "runtime_minutes": 50,
+      "overview": "Mark leads a team of office workers whose memories have been surgically divided.",
+      "episodes": [
+        {
+          "tvdb_episode_id": 8901001,
+          "season_number": 1,
+          "episode_number": 1,
+          "title": "Good News About Hell",
+          "air_date": "2022-02-18",
+          "runtime_minutes": 57
+        },
+        {
+          "tvdb_episode_id": 8901002,
+          "season_number": 1,
+          "episode_number": 2,
+          "title": "Half Loop",
+          "air_date": "2022-02-18",
+          "runtime_minutes": 55
+        }
+      ]
+    },
+    {
+      "tvdb_id": 81189,
+      "imdb_id": "tt0903747",
+      "title": "Breaking Bad",
+      "year": 2008,
+      "runtime_minutes": 47,
+      "overview": "A chemistry teacher diagnosed with inoperable lung cancer turns to manufacturing methamphetamine.",
+      "episodes": [
+        {
+          "tvdb_episode_id": 349232,
+          "season_number": 1,
+          "episode_number": 1,
+          "title": "Pilot",
+          "air_date": "2008-01-20",
+          "runtime_minutes": 58
+        }
+      ]
+    }
+  ]
+}

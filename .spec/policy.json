@@ -1,0 +1,188 @@
+{
+  "schema_version": "1.0.0",
+  "project": "yarrr",
+  "language": "go",
+  "go_version_min": "1.24",
+  "humans_max_bytes": 20480,
+  "forbidden_paths_for_workers": [
+    ".humans/",
+    ".spec/"
+  ],
+  "escalation_budget": {
+    "max_decision_cards_per_week": 2
+  },
+  "standing_envelopes": {
+    "bugs": {
+      "max_changed_lines": 600,
+      "max_changed_files": 12,
+      "require_regression_vector": true,
+      "allow_public_api_break": false,
+      "allow_destructive_migration": false
+    },
+    "security": {
+      "cve_patch_sla_hours": 24,
+      "allow_major_dep_bump": false,
+      "allow_auth_model_change": false,
+      "allow_vpn_killswitch_change": false,
+      "require_secret_redaction_check": true
+    },
+    "reliability": {
+      "min_idempotent_import_success_rate": 0.999,
+      "max_unrecoverable_partial_imports": 0,
+      "allow_offline_migration": false
+    },
+    "performance": {
+      "max_p95_read_api_ms": 50,
+      "max_idle_rss_mb": 150,
+      "soft_cap_active_rss_mb": 1024,
+      "max_p95_latency_regression_pct": 5.0,
+      "max_peak_memory_regression_pct": 10.0,
+      "max_goroutine_leak": 0,
+      "max_fd_leak": 0,
+      "allow_cgo": false
+    }
+  },
+  "defaults": {
+    "storage_engine": "sqlite_wal",
+    "route_usenet_via_vpn": false,
+    "usenet_default_port": 563,
+    "usenet_default_tls": true,
+    "usenet_default_connections": 50,
+    "airvpn_fail_closed": true,
+    "prefer_usenet_over_bittorrent": true,
+    "auto_rename_existing_files": false,
+    "default_recycle_retention_days": 30,
+    "default_profile_name": "HD 2GB/hr",
+    "default_auto_upgrade": false,
+    "default_movie_max_mb_per_min": 33.3,
+    "default_tv_max_mb_per_min": 25.0,
+    "default_metadata_stuck_timeout_seconds": 3600,
+    "default_no_progress_stall_timeout_seconds": 86400,
+    "disabled_by_default_indexers": [
+      "limetorrents"
+    ]
+  },
+  "modules": {
+    "core": {
+      "write_scope": [
+        "cmd/yarrr/",
+        "internal/config/",
+        "internal/store/",
+        "internal/domain/",
+        "go.mod",
+        "go.sum"
+      ],
+      "spec_refs": [
+        ".spec/contracts/schema.sql",
+        ".spec/contracts/schemas/config.schema.json",
+        ".spec/contracts/schemas/event.schema.json"
+      ]
+    },
+    "api_mcp": {
+      "write_scope": [
+        "internal/api/",
+        "internal/mcp/",
+        "internal/auth/",
+        "internal/cli/"
+      ],
+      "spec_refs": [
+        ".spec/contracts/openapi.json",
+        ".spec/contracts/mcp.schema.json",
+        ".spec/conformance/vectors/api_and_mcp_contracts.json"
+      ]
+    },
+    "catalog_metadata": {
+      "write_scope": [
+        "internal/catalog/",
+        "internal/metadata/",
+        "internal/nfo/"
+      ],
+      "spec_refs": [
+        ".spec/contracts/schemas/nfo.schema.json",
+        ".spec/twins/seeds/tmdb.seed.json",
+        ".spec/twins/seeds/tvdb.seed.json",
+        ".spec/conformance/vectors/ecosystem_sync.json"
+      ]
+    },
+    "indexers_profiles": {
+      "write_scope": [
+        "internal/indexers/",
+        "internal/profiles/",
+        "internal/release/"
+      ],
+      "spec_refs": [
+        ".spec/contracts/schemas/media_profile.schema.json",
+        ".spec/contracts/schemas/indexer_definition.schema.json",
+        ".spec/models/profile_and_fallthrough.py",
+        ".spec/twins/seeds/indexers.seed.json",
+        ".spec/conformance/vectors/profile_hd_2gb_hr.json"
+      ]
+    },
+    "usenet": {
+      "write_scope": [
+        "internal/usenet/",
+        "internal/unpack/"
+      ],
+      "spec_refs": [
+        ".spec/models/airvpn_killswitch.py",
+        ".spec/twins/seeds/usenet_nntp.seed.json"
+      ]
+    },
+    "bittorrent_airvpn": {
+      "write_scope": [
+        "internal/airvpn/",
+        "internal/bittorrent/"
+      ],
+      "spec_refs": [
+        ".spec/models/airvpn_killswitch.py",
+        ".spec/models/move_and_seed_recycle.py",
+        ".spec/twins/seeds/airvpn.seed.json",
+        ".spec/conformance/vectors/airvpn_killswitch.json",
+        ".spec/conformance/vectors/move_and_seed_recycle.json"
+      ]
+    },
+    "organizer_subtitles": {
+      "write_scope": [
+        "internal/organizer/",
+        "internal/recycle/",
+        "internal/subtitles/"
+      ],
+      "spec_refs": [
+        ".spec/models/move_and_seed_recycle.py",
+        ".spec/twins/seeds/opensubtitles.seed.json",
+        ".spec/conformance/vectors/naming_and_adoption.json",
+        ".spec/conformance/vectors/move_and_seed_recycle.json"
+      ]
+    },
+    "sync_integrations": {
+      "write_scope": [
+        "internal/jellyfin/",
+        "internal/trakt/"
+      ],
+      "spec_refs": [
+        ".spec/twins/seeds/jellyfin.seed.json",
+        ".spec/twins/seeds/trakt.seed.json",
+        ".spec/conformance/vectors/ecosystem_sync.json"
+      ]
+    }
+  },
+  "twins_manifest": ".spec/twins/manifest.json",
+  "done_gates": {
+    "spec_verify": {
+      "command": "python3 scripts/wo/verify_spec.py",
+      "timeout_seconds": 120
+    },
+    "go_build": {
+      "command": "CGO_ENABLED=0 go build ./...",
+      "timeout_seconds": 180
+    },
+    "go_test_race": {
+      "command": "go test -race -count=1 ./...",
+      "timeout_seconds": 300
+    },
+    "go_vet": {
+      "command": "go vet ./...",
+      "timeout_seconds": 120
+    }
+  }
+}

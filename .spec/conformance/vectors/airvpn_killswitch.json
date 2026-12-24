@@ -1,0 +1,44 @@
+{
+  "suite": "airvpn_killswitch",
+  "vectors": [
+    {
+      "id": "VPN-01",
+      "description": "When AirVPN is enabled and tunnel is down, all BitTorrent traffic fails closed (zero host fallback)",
+      "input": {
+        "airvpn_enabled": true,
+        "tunnel_state": "disconnected",
+        "traffic_classes": ["peer", "tracker", "dht", "pex", "lsd", "torrent_dns"]
+      },
+      "expected": {
+        "host_interface_packets": 0,
+        "bittorrent_allowed": false
+      }
+    },
+    {
+      "id": "VPN-02",
+      "description": "Usenet direct TLS (:563, 50 conns) continues working over host TLS when route_usenet_via_vpn=false",
+      "input": {
+        "airvpn_enabled": true,
+        "tunnel_state": "disconnected",
+        "route_usenet_via_vpn": false
+      },
+      "expected": {
+        "usenet_tls_allowed": true,
+        "usenet_route": "host_tls_direct"
+      }
+    },
+    {
+      "id": "VPN-03",
+      "description": "AirVPN API server discovery selects lowest-load healthy server (Kitalpha) and binds forwarded port 41234",
+      "input": {
+        "twin": "airvpn",
+        "action": "select_best_server"
+      },
+      "expected": {
+        "selected_server": "Kitalpha",
+        "forwarded_port": 41234,
+        "host_packets_during_rotation": 0
+      }
+    }
+  ]
+}

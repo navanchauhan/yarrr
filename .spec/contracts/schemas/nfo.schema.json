@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JellyfinNFOContract",
+  "type": "object",
+  "required": ["nfo_type", "title", "unique_ids"],
+  "properties": {
+    "nfo_type": { "type": "string", "enum": ["movie", "tvshow", "episodedetails"] },
+    "title": { "type": "string", "minLength": 1 },
+    "year": { "type": "integer", "minimum": 1888, "maximum": 2200 },
+    "plot": { "type": "string" },
+    "season": { "type": "integer", "minimum": 0 },
+    "episode": { "type": "integer", "minimum": 0 },
+    "collection_name": { "type": "string" },
+    "unique_ids": {
+      "type": "object",
+      "properties": {
+        "tmdb": { "type": "string" },
+        "tvdb": { "type": "string" },
+        "imdb": { "type": "string" }
+      }
+    }
+  }
+}

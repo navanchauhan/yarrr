@@ -1,0 +1,97 @@
+{
+  "suite": "profile_hd_2gb_hr",
+  "default_profile": {
+    "id": "prof-hd-2gb-hr",
+    "name": "HD 2GB/hr",
+    "is_default": true,
+    "auto_upgrade": false,
+    "primary_resolution": "1080p",
+    "cutoff_quality": "Bluray-1080p",
+    "fallback_resolutions": ["2160p"],
+    "allow_auto_upgrade_to_fallback": false,
+    "size_caps_mb_per_min": {
+      "movie": 33.3,
+      "series": 25.0
+    },
+    "source_priority": {
+      "prefer_usenet_over_bittorrent": true
+    },
+    "torrent_hygiene": {
+      "min_seeders": 1,
+      "metadata_stuck_timeout_seconds": 3600,
+      "no_progress_stall_timeout_seconds": 86400,
+      "reject_poison_files": true,
+      "poison_extensions": [".exe", ".bat", ".cmd", ".scr", ".msi", ".lnk", ".vbs", ".ps1", ".sh"]
+    },
+    "subtitle_languages": ["en"],
+    "extensions": {
+      "codec_scores": {},
+      "hdr_scores": {},
+      "audio_scores": {}
+    }
+  },
+  "vectors": [
+    {
+      "id": "PROF-01",
+      "description": "Prefer Usenet over BitTorrent whenever both satisfy HD 2GB/hr",
+      "input": {
+        "media_type": "movie",
+        "runtime_minutes": 166,
+        "candidates": ["nzbgeek-dune2-1080p", "yts-dune2-1080p"]
+      },
+      "expected": {
+        "top_release_id": "nzbgeek-dune2-1080p"
+      }
+    },
+    {
+      "id": "PROF-02",
+      "description": "Enforce 33.3 MB/min movie cap and 25 MB/min TV cap",
+      "input": {
+        "movie_runtime_min": 120,
+        "movie_over_mb": 4200,
+        "tv_runtime_min": 50,
+        "tv_over_mb": 1400
+      },
+      "expected": {
+        "movie_cap_mb": 3996.0,
+        "tv_cap_mb": 1250.0,
+        "both_rejected": true
+      }
+    },
+    {
+      "id": "PROF-03",
+      "description": "4K is fallback ONLY when zero valid 1080p exists; never auto-upgrade 1080p to 4K",
+      "input": {
+        "existing_1080p_auto_upgrade": true,
+        "only_4k_candidates": true
+      },
+      "expected": {
+        "grab_for_missing_item": true,
+        "auto_upgrade_from_1080p": false
+      }
+    },
+    {
+      "id": "PROF-04",
+      "description": "Reject 0/unknown seeders, executables, fake double extensions, and password-protected archives",
+      "input": {
+        "candidates": ["tpb-dune2-dead", "tpb-dune2-poison", "nzb-password-poison"]
+      },
+      "expected": {
+        "accepted_count": 0
+      }
+    },
+    {
+      "id": "PROF-05",
+      "description": "LimeTorrents ships disabled by default while NZBgeek, TPB, and YTS are enabled",
+      "input": {
+        "check": "default_indexer_seed"
+      },
+      "expected": {
+        "idx-nzbgeek": true,
+        "idx-tpb": true,
+        "idx-yts": true,
+        "idx-limetorrents": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0.0",
+  "source_mandate": ".humans/standing/performance.md",
+  "gates": {
+    "read_api_p95_ms_max": 50,
+    "idle_rss_mb_max": 150,
+    "active_load_rss_mb_soft_cap": 1024,
+    "p95_latency_regression_pct_max": 5.0,
+    "peak_memory_regression_pct_max": 10.0,
+    "goroutine_leak_max": 0,
+    "fd_leak_max": 0,
+    "cgo_enabled": false
+  },
+  "scenarios": [
+    {
+      "id": "bench_api_read_p95",
+      "description": "Concurrent GET /api/v1/media & /api/v1/downloads over 500 tracked items in SQLite WAL"
+    },
+    {
+      "id": "bench_usenet_50conn_pipeline",
+      "description": "50-connection TLS NNTP yEnc decode & verify against local usenet_nntp twin"
+    },
+    {
+      "id": "bench_bt_relocated_seeding_memory",
+      "description": "Piece-read verification across 25 relocated seeding torrents checking RSS <= soft cap and 0 goroutine/FD leaks"
+    }
+  ]
+}

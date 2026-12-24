@@ -1,0 +1,30 @@
+{
+  "seed_version": "1.0.0",
+  "oauth": {
+    "device_code": "fixture-device-code-001",
+    "user_code": "YARR-1234",
+    "verification_url": "http://127.0.0.1:19107/activate"
+  },
+  "watchlist": {
+    "movies": [
+      { "title": "Dune: Part Two", "year": 2024, "ids": { "tmdb": 693134, "imdb": "tt15239678" } }
+    ],
+    "shows": [
+      { "title": "Severance", "year": 2022, "ids": { "tvdb": 371980, "imdb": "tt11280740" } }
+    ]
+  },
+  "custom_lists": [
+    {
+      "slug": "sci-fi-must-watch",
+      "name": "Sci-Fi Must Watch",
+      "items": [
+        { "type": "movie", "ids": { "tmdb": 438631 } },
+        { "type": "movie", "ids": { "tmdb": 693134 } }
+      ]
+    }
+  ],
+  "watched": {
+    "movies": [{ "ids": { "tmdb": 27205 }, "plays": 1 }],
+    "shows": []
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "seed_version": "1.0.0",
+  "servers": [
+    {
+      "public_name": "Kitalpha",
+      "country_code": "CA",
+      "location": "Vancouver",
+      "health": "ok",
+      "currentload": 14,
+      "bw_max": 20000,
+      "latency_ms": 18,
+      "wg_endpoint": "127.0.0.1:51820"
+    },
+    {
+      "public_name": "Alpheratz",
+      "country_code": "US",
+      "location": "Seattle",
+      "health": "ok",
+      "currentload": 62,
+      "bw_max": 10000,
+      "latency_ms": 22,
+      "wg_endpoint": "127.0.0.1:51821"
+    },
+    {
+      "public_name": "Mizar",
+      "country_code": "NL",
+      "location": "Amsterdam",
+      "health": "maintenance",
+      "currentload": 99,
+      "bw_max": 10000,
+      "latency_ms": 135,
+      "wg_endpoint": "127.0.0.1:51822"
+    }
+  ],
+  "forwarded_ports": [
+    {
+      "port": 41234,
+      "protocol": "tcp_udp",
+      "active": true
+    }
+  ],
+  "fault_controls": {
+    "simulate_tunnel_drop": false,
+    "simulate_api_503": false
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Yarrr MCP Server Contract",
+  "protocol_version": "2025-03-26",
+  "transport": {
+    "streamable_http_endpoint": "/mcp",
+    "stdio_subcommand": "yarrr mcp stdio"
+  },
+  "auth": {
+    "modes": ["api_key", "oauth2_oidc_pocketid"],
+    "oauth_protected_resource_metadata": "/.well-known/oauth-protected-resource",
+    "pkce_required": true,
+    "scopes": ["yarrr:read", "yarrr:write", "yarrr:admin"]
+  },
+  "tools": [
+    {
+      "name": "yarrr_discover_search",
+      "description": "Search TMDB (movies/collections) and TVDB (TV shows) for media to add.",
+      "read_only": true,
+      "required_scope": "yarrr:read",
+      "input_schema": {
+        "type": "object",
+        "required": ["query", "type"],
+        "properties": {
+          "query": { "type": "string", "minLength": 1 },
+          "type": { "type": "string", "enum": ["movie", "collection", "series"] }
+        }
+      }
+    },
+    {
+      "name": "yarrr_media_add",
+      "description": "Add a movie (TMDB), movie collection (TMDB, flat folders), or TV show (TVDB) to the library.",
+      "read_only": false,
+      "required_scope": "yarrr:write",
+      "input_schema": {
+        "type": "object",
+        "required": ["type", "external_id", "root_folder_id"],
+        "properties": {
+          "type": { "type": "string", "enum": ["movie", "collection", "series"] },
+          "external_id": { "type": "integer", "minimum": 1 },
+          "root_folder_id": { "type": "string" },
+          "profile_id": { "type": "string" },
+          "monitored": { "type": "boolean" },
+          "search_now": { "type": "boolean" }
+        }
+      }
+    },
+    {
+      "name": "yarrr_library_adopt",
+      "description": "Adopt an existing Jellyfin root folder in place without renaming any existing files.",
+      "read_only": false,
+      "required_scope": "yarrr:write",
+      "input_schema": {
+        "type": "object",
+        "required": ["root_folder_id"],
+        "properties": {
+          "root_folder_id": { "type": "string" }
+        }
+      }
+    },
+    {
+      "name": "yarrr_library_rename",
+      "description": "Preview (dry_run=true) or apply explicit opt-in Jellyfin naming for selected media items.",
+      "read_only": false,
+      "required_scope": "yarrr:write",
+      "input_schema": {
+        "type": "object",
+        "required": ["media_item_ids", "dry_run"],
+        "properties": {
+          "media_item_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "dry_run": { "type": "boolean" },
+          "preview_token": { "type": "string" }
+        }
+      }
+    },
+    {
+      "name": "yarrr_releases_search_and_grab",
+      "description": "Search enabled indexers, rank under active Media Profile (Usenet>BitTorrent, dead/poison filtered), and optionally grab.",
+      "read_only": false,
+      "required_scope": "yarrr:write",
+      "input_schema": {
+        "type": "object",
+        "required": ["media_item_id"],
+        "properties": {
+          "media_item_id": { "type": "string" },
+          "episode_id": { "type": "string" },
+          "grab_best": { "type": "boolean" },
+          "approve_upgrade": { "type": "boolean" }
+        }
+      }
+    },
+    {
+      "name": "yarrr_queue_status",
+      "description": "Inspect active Usenet/BitTorrent downloads, good-citizen seeding status, and AirVPN kill-switch state.",
+      "read_only": true,
+      "required_scope": "yarrr:read",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "protocol": { "type": "string", "enum": ["usenet", "bittorrent"] }
+        }
+      }
+    },
+    {
+      "name": "yarrr_airvpn_select_best_server",
+      "description": "Query AirVPN API to select optimal server & forwarded port while keeping BitTorrent fail-closed during switch.",
+      "read_only": false,
+      "required_scope": "yarrr:admin",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "preferred_countries": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    {
+      "name": "yarrr_subtitles_fetch",
+      "description": "Search and download OpenSubtitles subtitles for a media item or file.",
+      "read_only": false,
+      "required_scope": "yarrr:write",
+      "input_schema": {
+        "type": "object",
+        "required": ["media_item_id"],
+        "properties": {
+          "media_item_id": { "type": "string" },
+          "languages": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    {
+      "name": "yarrr_sync_trigger",
+      "description": "Trigger Jellyfin library sync/refresh or Trakt list/watch-state sync.",
+      "read_only": false,
+      "required_scope": "yarrr:write",
+      "input_schema": {
+        "type": "object",
+        "required": ["target"],
+        "properties": {
+          "target": { "type": "string", "enum": ["jellyfin", "trakt", "all"] }
+        }
+      }
+    }
+  ],
+  "resources": [
+    { "uri": "yarrr://health", "description": "Live health, SQLite WAL, AirVPN tunnel/kill-switch, and Usenet connection telemetry." },
+    { "uri": "yarrr://library/summary", "description": "Summary counts of tracked movies, TV shows, collections, and recycle entries." },
+    { "uri": "yarrr://profiles", "description": "Configured Media Profiles including seeded HD 2GB/hr." }
+  ]
+}

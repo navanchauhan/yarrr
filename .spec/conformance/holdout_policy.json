@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Holdout satisfaction scenarios live outside the implementation worker sandbox and are executed strictly by the Adversarial Verifier / CI gate.",
+  "worker_visibility": "FORBIDDEN",
+  "required_holdout_categories": [
+    "airvpn_packet_leak_and_dns_escape_probes",
+    "archive_zipslip_and_symlink_escape_probes",
+    "cross_device_relocation_crash_recovery",
+    "piece_boundary_seeding_hash_verification",
+    "hd_2gb_hr_edge_size_and_4k_fallback_boundaries",
+    "adopted_library_immutability_and_rename_dry_run_guard",
+    "pocketid_jwt_scope_and_secret_redaction_probes"
+  ],
+  "min_holdout_pass_rate": 1.0
+}

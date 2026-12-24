@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MediaProfile",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "is_default",
+    "auto_upgrade",
+    "primary_resolution",
+    "cutoff_quality",
+    "fallback_resolutions",
+    "allow_auto_upgrade_to_fallback",
+    "size_caps_mb_per_min",
+    "source_priority",
+    "torrent_hygiene",
+    "extensions"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "is_default": { "type": "boolean" },
+    "auto_upgrade": { "type": "boolean", "default": false },
+    "primary_resolution": { "type": "string", "enum": ["720p", "1080p", "2160p"] },
+    "cutoff_quality": {
+      "type": "string",
+      "enum": ["HDTV-720p", "WEBDL-720p", "Bluray-720p", "HDTV-1080p", "WEBRip-1080p", "WEBDL-1080p", "Bluray-1080p", "Remux-1080p", "WEBDL-2160p", "Bluray-2160p"]
+    },
+    "fallback_resolutions": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["720p", "1080p", "2160p"] }
+    },
+    "allow_auto_upgrade_to_fallback": { "type": "boolean", "default": false },
+    "size_caps_mb_per_min": {
+      "type": "object",
+      "required": ["movie", "series"],
+      "properties": {
+        "movie": { "type": "number", "exclusiveMinimum": 0 },
+        "series": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "source_priority": {
+      "type": "object",
+      "required": ["prefer_usenet_over_bittorrent"],
+      "properties": {
+        "prefer_usenet_over_bittorrent": { "type": "boolean", "default": true }
+      }
+    },
+    "torrent_hygiene": {
+      "type": "object",
+      "required": ["min_seeders", "metadata_stuck_timeout_seconds", "no_progress_stall_timeout_seconds", "reject_poison_files", "poison_extensions"],
+      "properties": {
+        "min_seeders": { "type": "integer", "minimum": 1 },
+        "metadata_stuck_timeout_seconds": { "type": "integer", "minimum": 60 },
+        "no_progress_stall_timeout_seconds": { "type": "integer", "minimum": 300 },
+        "reject_poison_files": { "type": "boolean", "default": true },
+        "poison_extensions": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "subtitle_languages": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 2 }
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Unpopulated v1 extension hooks for future codec, HDR, and audio scoring rules.",
+      "properties": {
+        "codec_scores": { "type": "object" },
+        "hdr_scores": { "type": "object" },
+        "audio_scores": { "type": "object" }
+      }
+    }
+  }
+}

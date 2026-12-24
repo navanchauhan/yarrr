@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkOrderArtifact",
+  "type": "object",
+  "required": [
+    "order_id",
+    "module",
+    "title",
+    "humans_sha",
+    "spec_sha",
+    "write_scope",
+    "forbidden_paths",
+    "bound_spec_refs",
+    "done_gate",
+    "timeout_seconds",
+    "created_at"
+  ],
+  "properties": {
+    "order_id": { "type": "string", "pattern": "^WO-[0-9]{4}-[a-z0-9-]+$" },
+    "module": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 3 },
+    "humans_sha": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "spec_sha": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "write_scope": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    },
+    "forbidden_paths": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 2
+    },
+    "bound_spec_refs": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    },
+    "done_gate": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    },
+    "timeout_seconds": { "type": "integer", "minimum": 10, "maximum": 1800 },
+    "created_at": { "type": "string" }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "suite": "move_and_seed_recycle",
+  "vectors": [
+    {
+      "id": "SEED-01",
+      "description": "Completed BitTorrent video file moves to Jellyfin library path with zero duplication and continues seeding validly",
+      "input": {
+        "torrent_files": ["README.txt", "Dune.Part.Two.2024.1080p.BluRay.YTS.mp4", "Sample.mp4"],
+        "target_library_path": "Dune - Part Two (2024) [tmdbid-693134]/Dune - Part Two (2024).mp4"
+      },
+      "expected": {
+        "staging_video_exists": false,
+        "library_video_exists": true,
+        "status": "seeding",
+        "piece_verification_pass_pct": 100.0,
+        "duplicate_video_bytes": 0
+      }
+    },
+    {
+      "id": "UPG-01",
+      "description": "Verified manual/opt-in upgrade moves old video and companion .srt subtitles together into per-root recycle bin with 30-day expiry",
+      "input": {
+        "existing_video": "Dune - Part Two (2024) [tmdbid-693134]/Dune - Part Two (2024).mp4",
+        "existing_subtitles": ["Dune - Part Two (2024) [tmdbid-693134]/Dune - Part Two (2024).en.srt"],
+        "manual_approval": true,
+        "new_file_verified": true
+      },
+      "expected": {
+        "old_video_in_per_root_recycle": true,
+        "old_subtitles_in_per_root_recycle": true,
+        "recycle_retention_days": 30,
+        "fresh_subtitles_requested": true
+      }
+    },
+    {
+      "id": "UPG-02",
+      "description": "Default profile has auto_upgrade=false: existing file is NOT replaced without manual approval",
+      "input": {
+        "profile": "HD 2GB/hr",
+        "existing_file_present": true,
+        "manual_approval": false
+      },
+      "expected": {
+        "http_status": 409,
+        "existing_file_untouched": true
+      }
+    }
+  ]
+}

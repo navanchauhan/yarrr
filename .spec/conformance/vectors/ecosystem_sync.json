@@ -1,0 +1,29 @@
+{
+  "suite": "ecosystem_sync",
+  "vectors": [
+    {
+      "id": "META-01",
+      "description": "Movie collection discovery uses TMDB; TV show discovery uses TVDB for Sonarr parity",
+      "input": { "movie_collection_tmdb_id": 726871, "series_tvdb_id": 371980 },
+      "expected": { "collection_parts_count": 2, "series_episodes_count": 2 }
+    },
+    {
+      "id": "SUB-01",
+      "description": "Automatic subtitle download uses OpenSubtitles only and writes Jellyfin-compatible .en.srt sidecar",
+      "input": { "media_tmdb_id": 693134, "language": "en" },
+      "expected": { "provider": "opensubtitles", "sidecar_suffix": ".en.srt" }
+    },
+    {
+      "id": "JF-01",
+      "description": "Importing a movie or subtitle triggers targeted Jellyfin library refresh notification",
+      "input": { "imported_tmdb_id": 693134 },
+      "expected": { "jellyfin_refresh_notified": true }
+    },
+    {
+      "id": "TRK-01",
+      "description": "Trakt sync imports watchlist and custom list items idempotently without duplicating existing library items",
+      "input": { "trakt_list_slug": "sci-fi-must-watch" },
+      "expected": { "imported_unique_items": 2, "idempotent_on_second_sync": true }
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "YarrrConfig",
+  "type": "object",
+  "required": ["server", "database", "auth", "airvpn", "usenet", "bittorrent", "providers"],
+  "properties": {
+    "server": {
+      "type": "object",
+      "required": ["listen_addr"],
+      "properties": {
+        "listen_addr": { "type": "string" },
+        "enable_mcp_http": { "type": "boolean" }
+      }
+    },
+    "database": {
+      "type": "object",
+      "required": ["path", "wal_mode"],
+      "properties": {
+        "path": { "type": "string" },
+        "wal_mode": { "type": "boolean", "const": true }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "required": ["api_key_env"],
+      "properties": {
+        "api_key_env": { "type": "string" },
+        "oidc": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "provider_kind": { "type": "string", "enum": ["pocket_id", "generic_oidc"] },
+            "issuer_url": { "type": "string" },
+            "audience": { "type": "string" },
+            "client_id": { "type": "string" }
+          }
+        }
+      }
+    },
+    "airvpn": {
+      "type": "object",
+      "required": ["enabled", "fail_closed"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "fail_closed": { "type": "boolean", "const": true },
+        "wireguard_config_path": { "type": "string" },
+        "forwarded_port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+        "api_key_env": { "type": "string" },
+        "auto_select_best_server": { "type": "boolean" },
+        "preferred_countries": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "usenet": {
+      "type": "object",
+      "required": ["route_usenet_via_vpn", "servers"],
+      "properties": {
+        "route_usenet_via_vpn": { "type": "boolean", "default": false },
+        "servers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "host", "port", "tls", "max_connections"],
+            "properties": {
+              "name": { "type": "string" },
+              "host": { "type": "string" },
+              "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+              "tls": { "type": "boolean" },
+              "max_connections": { "type": "integer", "minimum": 1, "maximum": 200 },
+              "username_env": { "type": "string" },
+              "password_env": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "bittorrent": {
+      "type": "object",
+      "required": ["staging_dir", "partfile_dir", "zero_duplication_relocate"],
+      "properties": {
+        "staging_dir": { "type": "string" },
+        "partfile_dir": { "type": "string" },
+        "zero_duplication_relocate": { "type": "boolean", "const": true },
+        "good_citizen_min_seed_ratio": { "type": "number", "minimum": 0 },
+        "good_citizen_min_seed_hours": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "providers": {
+      "type": "object",
+      "required": ["tmdb", "tvdb", "opensubtitles"],
+      "properties": {
+        "tmdb": { "type": "object", "required": ["base_url", "api_key_env"] },
+        "tvdb": { "type": "object", "required": ["base_url", "api_key_env"] },
+        "opensubtitles": { "type": "object", "required": ["base_url", "api_key_env"] },
+        "jellyfin": { "type": "object" },
+        "trakt": { "type": "object" }
+      }
+    }
+  }
+}

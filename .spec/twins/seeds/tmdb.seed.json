@@ -1,0 +1,40 @@
+{
+  "seed_version": "1.0.0",
+  "movies": [
+    {
+      "tmdb_id": 438631,
+      "imdb_id": "tt1160419",
+      "title": "Dune",
+      "year": 2021,
+      "runtime_minutes": 155,
+      "collection_id": 726871,
+      "overview": "Paul Atreides leads nomadic tribes in a battle to control the desert planet Arrakis."
+    },
+    {
+      "tmdb_id": 693134,
+      "imdb_id": "tt15239678",
+      "title": "Dune: Part Two",
+      "year": 2024,
+      "runtime_minutes": 166,
+      "collection_id": 726871,
+      "overview": "Paul Atreides unites with the Fremen while on a warpath of revenge."
+    },
+    {
+      "tmdb_id": 27205,
+      "imdb_id": "tt1375666",
+      "title": "Inception",
+      "year": 2010,
+      "runtime_minutes": 148,
+      "collection_id": null,
+      "overview": "A thief who steals corporate secrets through dream-sharing technology."
+    }
+  ],
+  "collections": [
+    {
+      "tmdb_id": 726871,
+      "title": "Dune Collection",
+      "overview": "Epic science-fiction saga set on Arrakis.",
+      "parts": [438631, 693134]
+    }
+  ]
+}

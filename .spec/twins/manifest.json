@@ -1,0 +1,70 @@
+{
+  "schema_version": "1.0.0",
+  "network_mode": "localhost_only_zero_egress",
+  "description": "Declarative catalog of stateful local Digital Twins for offline deterministic testing of Yarrr.",
+  "twins": [
+    {
+      "id": "tmdb",
+      "protocol": "http",
+      "default_bind": "127.0.0.1:19101",
+      "seed_file": ".spec/twins/seeds/tmdb.seed.json",
+      "replaces": "The Movie Database API v3 (movies, collections, TV metadata)"
+    },
+    {
+      "id": "tvdb",
+      "protocol": "http",
+      "default_bind": "127.0.0.1:19102",
+      "seed_file": ".spec/twins/seeds/tvdb.seed.json",
+      "replaces": "TheTVDB API v4 (Sonarr-parity TV series, seasons, episodes)"
+    },
+    {
+      "id": "indexers",
+      "protocol": "http",
+      "default_bind": "127.0.0.1:19103",
+      "seed_file": ".spec/twins/seeds/indexers.seed.json",
+      "replaces": "NZBgeek (Newznab), Torznab, RSS, native The Pirate Bay, native YTS, disabled LimeTorrents"
+    },
+    {
+      "id": "usenet_nntp",
+      "protocol": "nntp_tls",
+      "default_bind": "127.0.0.1:19563",
+      "seed_file": ".spec/twins/seeds/usenet_nntp.seed.json",
+      "replaces": "NewsDemon-style TLS :563 multi-connection NNTP server (yEnc/PAR2/archives)"
+    },
+    {
+      "id": "airvpn",
+      "protocol": "http_and_wg_sim",
+      "default_bind": "127.0.0.1:19104",
+      "seed_file": ".spec/twins/seeds/airvpn.seed.json",
+      "replaces": "AirVPN API (best-server & forwarded-port discovery) + WireGuard peer + BitTorrent tracker/peer swarm"
+    },
+    {
+      "id": "opensubtitles",
+      "protocol": "http",
+      "default_bind": "127.0.0.1:19105",
+      "seed_file": ".spec/twins/seeds/opensubtitles.seed.json",
+      "replaces": "OpenSubtitles REST API v1 (sole v1 subtitle provider)"
+    },
+    {
+      "id": "jellyfin",
+      "protocol": "http",
+      "default_bind": "127.0.0.1:19106",
+      "seed_file": ".spec/twins/seeds/jellyfin.seed.json",
+      "replaces": "Jellyfin Server API (library state & targeted refresh notifications)"
+    },
+    {
+      "id": "trakt",
+      "protocol": "http",
+      "default_bind": "127.0.0.1:19107",
+      "seed_file": ".spec/twins/seeds/trakt.seed.json",
+      "replaces": "Trakt OAuth & API v2 (watchlists, custom lists, watched history)"
+    },
+    {
+      "id": "pocketid",
+      "protocol": "http",
+      "default_bind": "127.0.0.1:19108",
+      "seed_file": ".spec/twins/seeds/pocketid.seed.json",
+      "replaces": "Pocket ID OIDC/OAuth2 provider (discovery, JWKS, PKCE tokens for API + MCP)"
+    }
+  ]
+}

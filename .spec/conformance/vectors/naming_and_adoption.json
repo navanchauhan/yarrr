@@ -1,0 +1,82 @@
+{
+  "suite": "naming_and_adoption",
+  "vectors": [
+    {
+      "id": "NAME-01",
+      "description": "New movie import uses Jellyfin naming with TMDB ID and filesystem-safe sanitization",
+      "input": {
+        "media_type": "movie",
+        "title": "Dune: Part Two",
+        "year": 2024,
+        "tmdb_id": 693134,
+        "collection_name": "Dune Collection",
+        "ext": ".mkv"
+      },
+      "expected": {
+        "relative_dir": "Dune - Part Two (2024) [tmdbid-693134]",
+        "relative_file": "Dune - Part Two (2024) [tmdbid-693134]/Dune - Part Two (2024).mkv",
+        "nfo_file": "Dune - Part Two (2024) [tmdbid-693134]/Dune - Part Two (2024).nfo",
+        "nested_in_collection_folder": false
+      }
+    },
+    {
+      "id": "NAME-02",
+      "description": "New TV episode import uses Jellyfin naming with TVDB ID and zero-padded Season/Episode",
+      "input": {
+        "media_type": "series",
+        "show_title": "Severance",
+        "show_year": 2022,
+        "tvdb_id": 371980,
+        "season": 1,
+        "episode": 1,
+        "episode_title": "Good News About Hell",
+        "ext": ".mkv"
+      },
+      "expected": {
+        "relative_dir": "Severance (2022) [tvdbid-371980]/Season 01",
+        "relative_file": "Severance (2022) [tvdbid-371980]/Season 01/Severance - S01E01 - Good News About Hell.mkv",
+        "nfo_file": "Severance (2022) [tvdbid-371980]/Season 01/Severance - S01E01 - Good News About Hell.nfo"
+      }
+    },
+    {
+      "id": "NAME-03",
+      "description": "Path traversal characters in upstream title are sanitized and never escape root",
+      "input": {
+        "media_type": "movie",
+        "title": "../../Evil: Movie / Name?*",
+        "year": 2025,
+        "tmdb_id": 999999,
+        "ext": ".mkv"
+      },
+      "expected": {
+        "must_stay_within_root": true,
+        "forbidden_substrings": ["..", "/", "\\", ":", "?", "*"]
+      }
+    },
+    {
+      "id": "ADOPT-01",
+      "description": "In-place library adoption records existing files with zero filesystem renames or moves",
+      "input": {
+        "existing_path": "/media/movies/Inception (2010)/Inception.2010.1080p.mkv"
+      },
+      "expected": {
+        "file_renamed": false,
+        "adopted_in_place": true,
+        "path_after_adopt": "/media/movies/Inception (2010)/Inception.2010.1080p.mkv"
+      }
+    },
+    {
+      "id": "RENAME-01",
+      "description": "Opt-in rename defaults to dry-run preview and refuses apply without preview confirmation",
+      "input": {
+        "media_item_id": "adopted-inception",
+        "dry_run": true
+      },
+      "expected": {
+        "applied": false,
+        "returns_preview_token": true,
+        "disk_modified": false
+      }
+    }
+  ]
+}

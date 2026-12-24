@@ -1,0 +1,125 @@
+{
+  "seed_version": "1.0.0",
+  "default_indexers": [
+    {
+      "id": "idx-nzbgeek",
+      "name": "NZBgeek",
+      "kind": "newznab",
+      "protocol": "usenet",
+      "enabled": true,
+      "shipped_disabled_by_default": false,
+      "base_url": "http://127.0.0.1:19103/newznab/nzbgeek",
+      "priority": 10,
+      "timeout_ms": 15000,
+      "categories": ["movie", "series"]
+    },
+    {
+      "id": "idx-tpb",
+      "name": "The Pirate Bay",
+      "kind": "native_tpb",
+      "protocol": "bittorrent",
+      "enabled": true,
+      "shipped_disabled_by_default": false,
+      "base_url": "http://127.0.0.1:19103/native/tpb",
+      "priority": 40,
+      "timeout_ms": 15000,
+      "categories": ["movie", "series"]
+    },
+    {
+      "id": "idx-yts",
+      "name": "YTS",
+      "kind": "native_yts",
+      "protocol": "bittorrent",
+      "enabled": true,
+      "shipped_disabled_by_default": false,
+      "base_url": "http://127.0.0.1:19103/native/yts",
+      "priority": 45,
+      "timeout_ms": 15000,
+      "categories": ["movie"]
+    },
+    {
+      "id": "idx-limetorrents",
+      "name": "LimeTorrents",
+      "kind": "native_limetorrents",
+      "protocol": "bittorrent",
+      "enabled": false,
+      "shipped_disabled_by_default": true,
+      "base_url": "http://127.0.0.1:19103/native/limetorrents",
+      "priority": 90,
+      "timeout_ms": 15000,
+      "categories": ["movie", "series"]
+    }
+  ],
+  "releases": [
+    {
+      "release_id": "nzbgeek-dune2-1080p",
+      "indexer_id": "idx-nzbgeek",
+      "protocol": "usenet",
+      "media_type": "movie",
+      "tmdb_id": 693134,
+      "title": "Dune.Part.Two.2024.1080p.BluRay.x264-GROUP",
+      "resolution": "1080p",
+      "quality": "Bluray-1080p",
+      "size_mb": 4200,
+      "seeders": null,
+      "files": ["Dune.Part.Two.2024.1080p.BluRay.mkv"]
+    },
+    {
+      "release_id": "yts-dune2-1080p",
+      "indexer_id": "idx-yts",
+      "protocol": "bittorrent",
+      "media_type": "movie",
+      "tmdb_id": 693134,
+      "title": "Dune.Part.Two.2024.1080p.BluRay.YTS",
+      "resolution": "1080p",
+      "quality": "Bluray-1080p",
+      "size_mb": 2950,
+      "seeders": 120,
+      "info_hash": "1111111111111111111111111111111111111111",
+      "files": ["README.txt", "Dune.Part.Two.2024.1080p.BluRay.YTS.mp4", "Sample.mp4"]
+    },
+    {
+      "release_id": "tpb-dune2-dead",
+      "indexer_id": "idx-tpb",
+      "protocol": "bittorrent",
+      "media_type": "movie",
+      "tmdb_id": 693134,
+      "title": "Dune.Part.Two.2024.1080p.BluRay.DEAD",
+      "resolution": "1080p",
+      "quality": "Bluray-1080p",
+      "size_mb": 3100,
+      "seeders": 0,
+      "info_hash": "2222222222222222222222222222222222222222",
+      "files": ["Dune.Part.Two.2024.1080p.mkv"]
+    },
+    {
+      "release_id": "tpb-dune2-poison",
+      "indexer_id": "idx-tpb",
+      "protocol": "bittorrent",
+      "media_type": "movie",
+      "tmdb_id": 693134,
+      "title": "Dune.Part.Two.2024.1080p.BluRay.POISON",
+      "resolution": "1080p",
+      "quality": "Bluray-1080p",
+      "size_mb": 2800,
+      "seeders": 85,
+      "info_hash": "3333333333333333333333333333333333333333",
+      "files": ["Dune.Part.Two.2024.mkv.exe"]
+    },
+    {
+      "release_id": "nzbgeek-severance-s01e01-1080p",
+      "indexer_id": "idx-nzbgeek",
+      "protocol": "usenet",
+      "media_type": "series",
+      "tvdb_id": 371980,
+      "season": 1,
+      "episode": 1,
+      "title": "Severance.S01E01.1080p.WEB-DL-GROUP",
+      "resolution": "1080p",
+      "quality": "WEBDL-1080p",
+      "size_mb": 1100,
+      "seeders": null,
+      "files": ["Severance.S01E01.1080p.WEB-DL.mkv"]
+    }
+  ]
+}

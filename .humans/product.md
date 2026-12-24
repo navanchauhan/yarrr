@@ -1,0 +1,31 @@
+# Yarrr Product Intent
+
+## Vision & Users
+Yarrr is a single, self-hosted **Go** service built **agent- and API-first** that replaces **Sonarr, Radarr, qBittorrent, Usenet client (SABnzbd/NZBGet), Bazarr, and Prowlarr** in one cohesive binary. Primary operators are AI agents (via MCP & HTTP API), automation scripts, and a single self-hosting owner managing a personal Jellyfin library.
+
+## Delivery Surface & Runtime
+- **Binary & Storage:** Single Go binary (`yarrr`) with embedded **SQLite (WAL mode)**.
+- **Interfaces (v1):** Versioned HTTP/JSON API, native **MCP server**, and thin CLI wrapper. No web UI in v1.
+- **Auth:** API-key auth plus **OAuth/OIDC (Pocket ID compatible)** for HTTP/JSON API and MCP access.
+- **Media Scope (v1):** TV Shows (series, seasons, episodes) and Movies (including Movie Collections as metadata). Keep domain seams extensible for Books and Music in future initiatives.
+
+## Core Outcomes (v1)
+1. **Metadata & Discovery (`TMDB` + `TVDB`):** Search and add TV shows (TVDB primary for Sonarr parity), movies, and movie collections (TMDB primary); fetch metadata/artwork and write Jellyfin-compatible `.nfo` files on new imports.
+2. **Built-In Indexers & Media Profiles:** Support Torznab, Newznab (e.g., NZBgeek), RSS, plus **native definitions for The Pirate Bay and YTS**. **LimeTorrents ships disabled by default.**
+   - Default seeded profile **`HD 2GB/hr`**: `1080p` primary, `Bluray-1080p` cutoff, size caps `33.3 MB/min` (movies) / `25 MB/min` (TV), `4K` fallback only when no `1080p` exists, no auto-upgrade to 4K, **automatic upgrades off by default** (first file stays unless profile opts in or user approves).
+   - **Usenet preferred over BitTorrent** whenever both satisfy the profile.
+   - **First-class dead/poison torrent rules:** reject 0/unknown seeders; metadata-stuck (~1h) and no-progress stall (~24h) → blocklist release and fall through to next candidate; reject poison files (executables, password-protected archives, fake/double extensions) on sight.
+   - Leave codec/HDR/audio scoring as unpopulated extension points in v1.
+3. **Native Dual Download Engines:**
+   - **Usenet:** Direct TLS (`:563`, high concurrency e.g. 50 connections for NewsDemon), NZB parsing, yEnc decoding, PAR2 check/repair, safe archive unpack. Optional `route_usenet_via_vpn` setting (off by default).
+   - **BitTorrent + Native AirVPN:** In-process fail-closed WireGuard tunnel, forwarded-port support, and **AirVPN API key** integration for automatic best-server & forwarded-port discovery.
+4. **In-Place Adoption, Zero-Duplication Seeding, & Organization:**
+   - Adopt existing Jellyfin libraries in place without ever auto-renaming existing files (renaming is opt-in API/CLI with mandatory dry-run preview).
+   - Move completed media files directly to final Jellyfin paths (`Movie Title (Year) [tmdbid-123]/Movie Title (Year).ext`, flat movie folders; `Show Title (Year) [tvdbid-456]/Season 01/Show - S01E01 - Episode Title.ext`) and keep seeding BitTorrent as a good citizen directly from the moved files with **zero video duplication**.
+   - Upgrades (opt-in/manual only) verify the replacement first, then move the old media file + companion subtitles together to a per-root recycle folder (default 30-day auto-prune), and fetch fresh subtitles.
+5. **Subtitles (`OpenSubtitles`) & Sync (`Jellyfin` + `Trakt`):**
+   - Automatically fetch subtitles via OpenSubtitles only in v1.
+   - Sync state with Jellyfin and trigger targeted library scans on add/upgrade/subtitle updates; authenticate and sync Trakt watchlists, custom lists, and watch state.
+
+## Explicit Non-Goals (v1)
+- Books/music implementation, graphical web UI, media transcoding/playback, codec/HDR/audio scoring defaults, Subdl or non-OpenSubtitles subtitle providers, enabling LimeTorrents by default, multi-user RBAC.

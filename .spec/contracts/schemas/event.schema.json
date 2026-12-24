@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DomainEvent",
+  "type": "object",
+  "required": ["event_id", "event_type", "entity_type", "entity_id", "timestamp", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 8 },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "media.added",
+        "library.adopted",
+        "library.renamed",
+        "download.queued",
+        "download.completed",
+        "download.relocated_seeding",
+        "download.blocklisted_fallthrough",
+        "download.paused_vpn_down",
+        "airvpn.tunnel_up",
+        "airvpn.tunnel_down",
+        "airvpn.server_selected",
+        "upgrade.recycled",
+        "subtitle.downloaded",
+        "jellyfin.notified",
+        "trakt.synced"
+      ]
+    },
+    "entity_type": { "type": "string" },
+    "entity_id": { "type": "string" },
+    "timestamp": { "type": "string" },
+    "payload": { "type": "object" }
+  }
+}

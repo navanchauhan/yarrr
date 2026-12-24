@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "suite_name": "yarrr-blackbox-conformance",
+  "visibility": "visible_to_workers_readonly",
+  "vectors": [
+    ".spec/conformance/vectors/naming_and_adoption.json",
+    ".spec/conformance/vectors/profile_hd_2gb_hr.json",
+    ".spec/conformance/vectors/airvpn_killswitch.json",
+    ".spec/conformance/vectors/move_and_seed_recycle.json",
+    ".spec/conformance/vectors/api_and_mcp_contracts.json",
+    ".spec/conformance/vectors/ecosystem_sync.json"
+  ]
+}

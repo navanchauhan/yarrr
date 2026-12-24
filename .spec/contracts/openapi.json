@@ -1,0 +1,311 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Yarrr Unified Media Stack API",
+    "version": "1.0.0",
+    "description": "Agent- and API-first unified Go service replacing Sonarr, Radarr, qBittorrent, Usenet client, Bazarr, and Prowlarr."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8787",
+      "description": "Local self-hosted daemon"
+    }
+  ],
+  "security": [
+    { "ApiKeyAuth": [] },
+    { "OAuth2PocketID": ["yarrr:read", "yarrr:write"] }
+  ],
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Api-Key"
+      },
+      "OAuth2PocketID": {
+        "type": "openIdConnect",
+        "openIdConnectUrl": "https://id.example.local/.well-known/openid-configuration",
+        "description": "Pocket ID compatible OIDC/OAuth2 bearer authentication (JWT verified via JWKS, discovery URL configured at runtime)."
+      }
+    },
+    "parameters": {
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "schema": { "type": "string", "minLength": 8, "maxLength": 128 }
+      }
+    },
+    "schemas": {
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "retryable"],
+            "properties": {
+              "code": { "type": "string" },
+              "message": { "type": "string" },
+              "retryable": { "type": "boolean" },
+              "details": { "type": "object" }
+            }
+          }
+        }
+      },
+      "HealthStatus": {
+        "type": "object",
+        "required": ["status", "version", "airvpn", "usenet", "sqlite_wal"],
+        "properties": {
+          "status": { "type": "string", "enum": ["ok", "degraded"] },
+          "version": { "type": "string" },
+          "sqlite_wal": { "type": "boolean" },
+          "airvpn": {
+            "type": "object",
+            "required": ["enabled", "state", "bittorrent_allowed"],
+            "properties": {
+              "enabled": { "type": "boolean" },
+              "state": { "type": "string", "enum": ["disabled", "disconnected", "connecting", "up", "rotating"] },
+              "bittorrent_allowed": { "type": "boolean" },
+              "server": { "type": "string" },
+              "forwarded_port": { "type": "integer" }
+            }
+          },
+          "usenet": {
+            "type": "object",
+            "required": ["configured", "tls", "route_via_vpn", "active_connections"],
+            "properties": {
+              "configured": { "type": "boolean" },
+              "tls": { "type": "boolean" },
+              "route_via_vpn": { "type": "boolean" },
+              "active_connections": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "MediaItem": {
+        "type": "object",
+        "required": ["id", "media_type", "title", "root_folder_id", "folder_path", "profile_id", "monitored", "adopted_in_place"],
+        "properties": {
+          "id": { "type": "string" },
+          "media_type": { "type": "string", "enum": ["movie", "series"] },
+          "title": { "type": "string" },
+          "year": { "type": "integer" },
+          "runtime_minutes": { "type": "integer" },
+          "tmdb_id": { "type": "integer" },
+          "tvdb_id": { "type": "integer" },
+          "collection_id": { "type": "string" },
+          "root_folder_id": { "type": "string" },
+          "folder_path": { "type": "string" },
+          "profile_id": { "type": "string" },
+          "monitored": { "type": "boolean" },
+          "adopted_in_place": { "type": "boolean" },
+          "write_nfo": { "type": "boolean" }
+        }
+      },
+      "RenamePlan": {
+        "type": "object",
+        "required": ["dry_run", "applied", "operations"],
+        "properties": {
+          "dry_run": { "type": "boolean" },
+          "applied": { "type": "boolean" },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["media_file_id", "from_path", "to_path", "companion_subtitles"],
+              "properties": {
+                "media_file_id": { "type": "string" },
+                "from_path": { "type": "string" },
+                "to_path": { "type": "string" },
+                "companion_subtitles": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          }
+        }
+      },
+      "DownloadJob": {
+        "type": "object",
+        "required": ["id", "protocol", "release_id", "release_title", "status", "progress_pct"],
+        "properties": {
+          "id": { "type": "string" },
+          "media_item_id": { "type": "string" },
+          "episode_id": { "type": "string" },
+          "protocol": { "type": "string", "enum": ["usenet", "bittorrent"] },
+          "release_id": { "type": "string" },
+          "release_title": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["queued", "fetching_metadata", "downloading", "verifying", "unpacking", "importing", "seeding", "completed", "paused_vpn_down", "blocklisted", "failed"]
+          },
+          "progress_pct": { "type": "number" },
+          "seed_ratio": { "type": "number" },
+          "zero_duplication_relocated": { "type": "boolean" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Liveness, SQLite WAL, AirVPN kill-switch, and Usenet status",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Daemon health",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HealthStatus" } } }
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-protected-resource": {
+      "get": {
+        "operationId": "getOAuthProtectedResource",
+        "summary": "RFC 9728 OAuth protected resource metadata pointing MCP & HTTP clients to Pocket ID",
+        "security": [],
+        "responses": {
+          "200": { "description": "Protected resource metadata" }
+        }
+      }
+    },
+    "/api/v1/discover/search": {
+      "get": {
+        "operationId": "discoverSearch",
+        "summary": "Search TMDB (movies/collections) and TVDB (TV shows)",
+        "parameters": [
+          { "name": "q", "in": "query", "required": true, "schema": { "type": "string", "minLength": 1 } },
+          { "name": "type", "in": "query", "required": true, "schema": { "type": "string", "enum": ["movie", "collection", "series"] } }
+        ],
+        "responses": {
+          "200": { "description": "Discovery results" },
+          "400": { "description": "Validation error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } }
+        }
+      }
+    },
+    "/api/v1/library/adopt": {
+      "post": {
+        "operationId": "adoptLibrary",
+        "summary": "Scan and adopt an existing Jellyfin root folder in place without renaming any files",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "200": { "description": "Adoption summary" }
+        }
+      }
+    },
+    "/api/v1/library/rename": {
+      "post": {
+        "operationId": "renameLibrary",
+        "summary": "Explicit opt-in rename of library items; dry_run defaults to true and preview is mandatory before apply",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "200": {
+            "description": "Rename plan (dry-run preview or applied result)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RenamePlan" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/media": {
+      "get": {
+        "operationId": "listMedia",
+        "summary": "List tracked movies and TV shows",
+        "responses": { "200": { "description": "Media list" } }
+      },
+      "post": {
+        "operationId": "addMedia",
+        "summary": "Add and monitor a movie (TMDB) or TV show (TVDB)",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "201": { "description": "Created media item", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MediaItem" } } } }
+        }
+      }
+    },
+    "/api/v1/media/{id}": {
+      "get": {
+        "operationId": "getMedia",
+        "summary": "Get details, episodes, files, subtitles, and NFO state for a media item",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Media details" }, "404": { "description": "Not found" } }
+      },
+      "delete": {
+        "operationId": "deleteMedia",
+        "summary": "Remove tracking and optionally move files to recycle folder",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "204": { "description": "Removed" } }
+      }
+    },
+    "/api/v1/collections": {
+      "post": {
+        "operationId": "addCollection",
+        "summary": "Add a TMDB movie collection (stores movies in flat folders, collection grouping in metadata)",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "201": { "description": "Collection tracked" } }
+      }
+    },
+    "/api/v1/profiles": {
+      "get": { "operationId": "listProfiles", "summary": "List media profiles (seeded with HD 2GB/hr)", "responses": { "200": { "description": "Profiles" } } },
+      "post": { "operationId": "createProfile", "summary": "Create or update a media profile", "responses": { "201": { "description": "Profile created" } } }
+    },
+    "/api/v1/indexers": {
+      "get": { "operationId": "listIndexers", "summary": "List configured indexers (Torznab, Newznab, RSS, native TPB/YTS; LimeTorrents disabled by default)", "responses": { "200": { "description": "Indexers" } } },
+      "post": { "operationId": "upsertIndexer", "summary": "Add or update an indexer definition", "responses": { "201": { "description": "Indexer saved" } } }
+    },
+    "/api/v1/releases/search": {
+      "post": {
+        "operationId": "searchReleases",
+        "summary": "Search indexers and rank candidates under a media profile (Usenet preferred over BitTorrent, dead/poison filtered)",
+        "responses": { "200": { "description": "Ranked releases" } }
+      }
+    },
+    "/api/v1/downloads": {
+      "get": { "operationId": "listDownloads", "summary": "List Usenet & BitTorrent downloads and active seeds", "responses": { "200": { "description": "Download queue" } } },
+      "post": {
+        "operationId": "grabRelease",
+        "summary": "Grab a release (auto-upgrade requires explicit approval if existing file present and profile auto_upgrade=false)",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "202": { "description": "Queued", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DownloadJob" } } } },
+          "409": { "description": "Existing file present and upgrade not approved" }
+        }
+      }
+    },
+    "/api/v1/downloads/{id}": {
+      "delete": {
+        "operationId": "removeDownload",
+        "summary": "Stop and remove a download job (optionally blocklisting the release)",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "204": { "description": "Removed" } }
+      }
+    },
+    "/api/v1/airvpn/status": {
+      "get": { "operationId": "getAirVPNStatus", "summary": "Inspect AirVPN WireGuard tunnel state, active server, forwarded port, and kill-switch status", "responses": { "200": { "description": "AirVPN status" } } }
+    },
+    "/api/v1/airvpn/select-best-server": {
+      "post": { "operationId": "selectBestAirVPNServer", "summary": "Query AirVPN API to select the best server and refresh forwarded port (fail-closed during switch)", "responses": { "200": { "description": "Selected server" } } }
+    },
+    "/api/v1/subtitles/search": {
+      "post": { "operationId": "searchAndFetchSubtitles", "summary": "Search and fetch subtitles via OpenSubtitles for a media item or file", "responses": { "200": { "description": "Subtitles fetched" } } }
+    },
+    "/api/v1/recycle": {
+      "get": { "operationId": "listRecycleEntries", "summary": "List per-root recycle bin entries and expiry dates", "responses": { "200": { "description": "Recycle entries" } } }
+    },
+    "/api/v1/recycle/{id}/restore": {
+      "post": {
+        "operationId": "restoreRecycleEntry",
+        "summary": "Restore a recycled media file and its companion subtitles back to their original paths",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Restored" } }
+      }
+    },
+    "/api/v1/sync/jellyfin": {
+      "post": { "operationId": "syncJellyfin", "summary": "Sync library state with Jellyfin and trigger targeted refresh notifications", "responses": { "200": { "description": "Jellyfin sync result" } } }
+    },
+    "/api/v1/sync/trakt": {
+      "post": { "operationId": "syncTrakt", "summary": "Sync Trakt watchlists, custom lists, and watch state", "responses": { "200": { "description": "Trakt sync result" } } }
+    },
+    "/api/v1/events": {
+      "get": { "operationId": "streamEvents", "summary": "Server-Sent Events (SSE) stream of Yarrr domain events for agents and webhooks", "responses": { "200": { "description": "text/event-stream" } } }
+    }
+  }
+}
