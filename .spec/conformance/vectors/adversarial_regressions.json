@@ -95,6 +95,12 @@
       "description": "Multi-part yEnc articles with both pcrc32 (segment) and crc32 (whole-file) on the final =yend line MUST validate pcrc32 against the segment and crc32 against the assembled whole file; concurrent NNTP NZB downloads MUST share a global connection semaphore bounded by Server.MaxConnections",
       "input": { "multipart_yenc_final_footer_has_pcrc32_and_crc32": true, "concurrent_nzbs_exceeding_max_connections": true },
       "expected": { "multipart_yenc_decoded_and_verified": true, "peak_nntp_connections_lte_max": true }
+    },
+    {
+      "id": "ADV-15",
+      "description": "Re-running in-place library adoption on a TV root folder MUST preserve existing non-empty episode_id links on UpsertMediaFile and auto-link adopted TV files by parsed SxxExx to matching episodes",
+      "input": { "re_run_adopt_on_tv_root_with_linked_episodes": true },
+      "expected": { "existing_episode_links_preserved": true, "new_sxxexx_files_linked_to_episode_id": true }
     }
   ]
 }
