@@ -113,6 +113,17 @@
       "description": "Corrupted Usenet posts (yEnc pcrc32/crc32 mismatch, missing =ybegin, corrupt NZB XML, HTTP 404/410 NZB) MUST be blocklisted as par2_unrepairable and trigger automatic candidate failover instead of looping as failed; transient NNTP/network errors (502, timeout) remain failed without blocklisting",
       "input": { "corrupt_yenc_error": "yenc whole-file crc32 mismatch", "transient_nntp_error": "nntp auth failed (code 502)" },
       "expected": { "corrupt_blocklisted_reason": "par2_unrepairable", "corrupt_triggers_failover": true, "transient_blocklisted": false }
+    },
+    {
+      "id": "ADV-18",
+      "description": "Series title matching MUST normalize apostrophes (Philosopher's == Philosophers) and match official TVDB English aliases stored in metadata_json.aliases while still rejecting unrelated spin-offs (e.g. Wizards of Baking)",
+      "input": {
+        "series_title": "Harry Potter",
+        "aliases": ["Harry Potter and the Philosopher's Stone"],
+        "good_alias_release": "Harry.Potter.and.the.Philosophers.Stone.S01E02.1080p.HEVC.x265-MeGusta",
+        "bad_spinoff_release": "Harry.Potter.Wizards.of.Baking.S01E02.1080p.HEVC.x265-MeGusta"
+      },
+      "expected": { "good_alias_accepted": true, "bad_spinoff_reason": "title_mismatch" }
     }
   ]
 }
