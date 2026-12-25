@@ -39,6 +39,40 @@ func encodeYEnc(name string, payload []byte) []byte {
 	return buf.Bytes()
 }
 
+func encodeYEncPart(name string, fullPayload []byte, partNum, totalParts int, begin1, end1 int64) []byte {
+	var buf bytes.Buffer
+	seg := fullPayload[begin1-1 : end1]
+	pcrc := crc32.ChecksumIEEE(seg)
+	fmt.Fprintf(&buf, "=ybegin part=%d total=%d line=128 size=%d name=%s\r\n", partNum, totalParts, len(fullPayload), name)
+	fmt.Fprintf(&buf, "=ypart begin=%d end=%d\r\n", begin1, end1)
+	col := 0
+	for _, b := range seg {
+		c := byte((int(b) + 42) % 256)
+		if c == 0x00 || c == '\r' || c == '\n' || c == '=' || (col == 0 && c == '.') {
+			buf.WriteByte('=')
+			buf.WriteByte(byte((int(c) + 64) % 256))
+			col += 2
+		} else {
+			buf.WriteByte(c)
+			col++
+		}
+		if col >= 128 {
+			buf.WriteString("\r\n")
+			col = 0
+		}
+	}
+	if col > 0 {
+		buf.WriteString("\r\n")
+	}
+	if partNum == totalParts {
+		fcrc := crc32.ChecksumIEEE(fullPayload)
+		fmt.Fprintf(&buf, "=yend size=%d part=%d pcrc32=%08x crc32=%08x\r\n", len(seg), partNum, pcrc, fcrc)
+	} else {
+		fmt.Fprintf(&buf, "=yend size=%d part=%d pcrc32=%08x\r\n", len(seg), partNum, pcrc)
+	}
+	return buf.Bytes()
+}
+
 func serveMockNNTP(ln net.Listener, expectedUser, expectedPass string, articles map[string][]byte) error {
 	for {
 		conn, err := ln.Accept()

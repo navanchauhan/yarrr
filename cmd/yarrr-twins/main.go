@@ -237,12 +237,15 @@ func main() {
 		panic(err)
 	}
 	encRAR := buildEncryptedRAR5()
+	sevMid := int64(len(sevZIP) / 2)
 	articles := map[string][]byte{
 		"dune2-seg1@newsdemon.twin":          encodeYEnc("Dune.Part.Two.2024.zip", cleanZIP),
 		"zipslip-seg1@newsdemon.twin":        encodeYEnc("Evil.zip", slipZIP),
 		"inception-enc-rar@newsdemon.twin":   encodeYEnc("Inception.2010.Encrypted.rar", encRAR),
 		"inception-clean-rar@newsdemon.twin": encodeYEnc("Inception.2010.Clean.rar", cleanRAR),
-		"severance-s01e01@newsdemon.twin":    encodeYEnc("Severance.S01E01.zip", sevZIP),
+		// ADV-14: Real multi-part yEnc with =ypart, pcrc32, and whole-file crc32 on final part
+		"severance-s01e01-p1@newsdemon.twin": encodeYEncPart("Severance.S01E01.zip", sevZIP, 1, 2, 1, sevMid),
+		"severance-s01e01-p2@newsdemon.twin": encodeYEncPart("Severance.S01E01.zip", sevZIP, 2, 2, sevMid+1, int64(len(sevZIP))),
 	}
 	srvTLS, err := selfSignedServerTLS()
 	if err != nil {
@@ -588,7 +591,7 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("/indexers/nzb/nzbgeek-severance-s01e01.nzb", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/x-nzb")
-		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Severance S01E01"><groups><group>alt.binaries.tv</group></groups><segments><segment bytes="4096" number="1">severance-s01e01@newsdemon.twin</segment></segments></file></nzb>`))
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Severance S01E01"><groups><group>alt.binaries.tv</group></groups><segments><segment bytes="2048" number="1">severance-s01e01-p1@newsdemon.twin</segment><segment bytes="2048" number="2">severance-s01e01-p2@newsdemon.twin</segment></segments></file></nzb>`))
 	})
 	mux.HandleFunc("/indexers/native/tpb/q.php", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
