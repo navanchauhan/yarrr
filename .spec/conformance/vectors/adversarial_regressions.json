@@ -101,6 +101,12 @@
       "description": "Re-running in-place library adoption on a TV root folder MUST preserve existing non-empty episode_id links on UpsertMediaFile and auto-link adopted TV files by parsed SxxExx to matching episodes",
       "input": { "re_run_adopt_on_tv_root_with_linked_episodes": true },
       "expected": { "existing_episode_links_preserved": true, "new_sxxexx_files_linked_to_episode_id": true }
+    },
+    {
+      "id": "ADV-16",
+      "description": "Obfuscated multi-file NZBs where multiple <file> blocks share an identical yEnc name= MUST write each <file> to an isolated temp path and derive final filenames from quoted NZB <file subject> names (deduplicating any remaining collisions) so RAR volumes never truncate each other",
+      "input": { "obfuscated_same_yenc_name_across_files": true, "quoted_subject_rar_volumes": true },
+      "expected": { "all_volumes_intact_and_crc_valid": true, "distinct_rar_volume_filenames_preserved": true }
     }
   ]
 }
