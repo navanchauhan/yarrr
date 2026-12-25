@@ -165,6 +165,24 @@ func (s *Service) AdoptInPlace(ctx context.Context, rootFolderID string) (Adopti
 			}
 		}
 	}
+	type seKey struct{ season, episode int }
+	episodeCache := map[string]map[seKey]string{}
+	lookupEpisodeID := func(seriesID string, season, episode int) string {
+		if rf.MediaType != domain.MediaTypeSeries || season <= 0 || episode <= 0 {
+			return ""
+		}
+		bySE, loaded := episodeCache[seriesID]
+		if !loaded {
+			bySE = map[seKey]string{}
+			if eps, eerr := s.Store.ListEpisodes(ctx, seriesID); eerr == nil {
+				for _, ep := range eps {
+					bySE[seKey{ep.SeasonNumber, ep.EpisodeNumber}] = ep.ID
+				}
+			}
+			episodeCache[seriesID] = bySE
+		}
+		return bySE[seKey{season, episode}]
+	}
 
 	err = filepath.WalkDir(absRoot, func(p string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -238,8 +256,10 @@ func (s *Service) AdoptInPlace(ctx context.Context, rootFolderID string) (Adopti
 		}
 
 		parsed := release.ParseTitle(d.Name())
+		epID := lookupEpisodeID(item.ID, parsed.Season, parsed.Episode)
 		mf, err := s.Store.UpsertMediaFile(ctx, domain.MediaFile{
 			MediaItemID:    item.ID,
+			EpisodeID:      epID,
 			RelativePath:   filepath.ToSlash(rel),
 			AbsolutePath:   p,
 			SizeBytes:      info.Size(),

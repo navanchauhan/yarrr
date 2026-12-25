@@ -137,3 +137,79 @@ func TestNamingAdoptionDryRunRenameAndVerifiedRecycleUpgrade(t *testing.T) {
 		t.Fatalf("expected 1 recycle entry pruned after 30 days, got %d", n)
 	}
 }
+
+func TestAdoptInPlacePreservesAndLinksTVEpisodeID_ADV15(t *testing.T) {
+	tmp := t.TempDir()
+	tvRoot := filepath.Join(tmp, "tv")
+	showDir := filepath.Join(tvRoot, "Percy Jackson (2023)")
+	seasonDir := filepath.Join(showDir, "Season 3")
+	if err := os.MkdirAll(seasonDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ep7Path := filepath.Join(seasonDir, "Percy.Jackson.S03E07.720p.HEVC.x265-MeGusta.mkv")
+	customPath := filepath.Join(seasonDir, "custom-unparsed-episode-file.mkv")
+	_ = os.WriteFile(ep7Path, []byte("ep7-video-bytes"), 0o644)
+	_ = os.WriteFile(customPath, []byte("ep8-custom-video-bytes"), 0o644)
+
+	st, err := store.Open(filepath.Join(tmp, "yarrr.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+
+	rf, err := st.CreateRootFolder(ctx, domain.RootFolder{
+		ID: "rf-tv", MediaType: domain.MediaTypeSeries, Path: tvRoot,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	show, err := st.CreateMediaItem(ctx, domain.MediaItem{
+		MediaType: domain.MediaTypeSeries, Title: "Percy Jackson", Year: 2023,
+		RootFolderID: rf.ID, FolderPath: showDir, ProfileID: "prof-hd-2gb-hr", Monitored: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.UpsertEpisode(ctx, domain.Episode{
+		ID: "ep-s3e7", SeriesID: show.ID, SeasonNumber: 3, EpisodeNumber: 7, Title: "Ep 7", Monitored: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.UpsertEpisode(ctx, domain.Episode{
+		ID: "ep-s3e8", SeriesID: show.ID, SeasonNumber: 3, EpisodeNumber: 8, Title: "Ep 8", Monitored: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Pre-link customPath to ep-s3e8 (no SxxExx in filename) to verify re-adopt NEVER clobbers existing episode_id!
+	if _, err := st.UpsertMediaFile(ctx, domain.MediaFile{
+		MediaItemID: show.ID, EpisodeID: "ep-s3e8", RelativePath: "Percy Jackson (2023)/Season 3/custom-unparsed-episode-file.mkv",
+		AbsolutePath: customPath, SizeBytes: 22, Quality: "WEBDL-720p", Resolution: "720p", SourceProtocol: domain.ProtocolAdopted,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	org := organizer.NewService(st, recycle.NewManager(st))
+	if _, err := org.AdoptInPlace(ctx, rf.ID); err != nil {
+		t.Fatalf("AdoptInPlace failed: %v", err)
+	}
+	// Re-run AdoptInPlace a second time to verify idempotency.
+	if _, err := org.AdoptInPlace(ctx, rf.ID); err != nil {
+		t.Fatalf("second AdoptInPlace failed: %v", err)
+	}
+
+	files, err := st.ListMediaFiles(ctx, show.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byPath := map[string]string{}
+	for _, f := range files {
+		byPath[f.AbsolutePath] = f.EpisodeID
+	}
+	if byPath[ep7Path] != "ep-s3e7" {
+		t.Fatalf("ADV-15 expected auto-linked ep-s3e7 for S03E07, got %q", byPath[ep7Path])
+	}
+	if byPath[customPath] != "ep-s3e8" {
+		t.Fatalf("ADV-15 expected preserved ep-s3e8 on re-adopt, got %q", byPath[customPath])
+	}
+}
