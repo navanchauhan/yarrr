@@ -757,6 +757,7 @@ func (s *Server) handleUpsertIndexer(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSearchReleases(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		MediaItemID    string `json:"media_item_id"`
+		EpisodeID      string `json:"episode_id"`
 		Query          string `json:"query"`
 		ManualApproval bool   `json:"manual_approval"`
 	}
@@ -782,7 +783,12 @@ func (s *Server) handleSearchReleases(w http.ResponseWriter, r *http.Request) {
 		req.Year = item.Year
 		req.RuntimeMinutes = item.RuntimeMinutes
 		if files, _ := s.svc.Store.ListMediaFiles(r.Context(), item.ID); len(files) > 0 {
-			req.ExistingResolution = files[0].Resolution
+			for _, f := range files {
+				if body.EpisodeID == "" || f.EpisodeID == body.EpisodeID {
+					req.ExistingResolution = f.Resolution
+					break
+				}
+			}
 		}
 		q.Query = item.Title
 		if item.MediaType == domain.MediaTypeMovie && item.Year > 0 && item.TMDBID == 0 {
@@ -791,6 +797,22 @@ func (s *Server) handleSearchReleases(w http.ResponseWriter, r *http.Request) {
 		q.MediaType = item.MediaType
 		q.TMDBID = item.TMDBID
 		q.TVDBID = item.TVDBID
+		if body.EpisodeID != "" && item.MediaType == domain.MediaTypeSeries {
+			if eps, eerr := s.svc.Store.ListEpisodes(r.Context(), item.ID); eerr == nil {
+				for _, ep := range eps {
+					if ep.ID == body.EpisodeID {
+						req.Season = ep.SeasonNumber
+						req.Episode = ep.EpisodeNumber
+						if ep.RuntimeMinutes > 0 {
+							req.RuntimeMinutes = ep.RuntimeMinutes
+						}
+						q.Season = ep.SeasonNumber
+						q.Episode = ep.EpisodeNumber
+						break
+					}
+				}
+			}
+		}
 	}
 
 	idxList, _ := s.svc.Store.ListIndexers(r.Context())

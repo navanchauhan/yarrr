@@ -405,13 +405,17 @@ func (w *Worker) processUsenet(ctx context.Context, dl domain.Download) {
 		return
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+		w.blocklistJob(ctx, dl, "par2_unrepairable", fmt.Sprintf("nzb HTTP %d", resp.StatusCode))
+		return
+	}
 	if resp.StatusCode >= 400 {
 		w.failJob(ctx, dl, "nzb_http_error", fmt.Sprintf("nzb HTTP %d", resp.StatusCode))
 		return
 	}
 	nzb, err := usenet.ParseNZB(resp.Body)
 	if err != nil {
-		w.failJob(ctx, dl, "nzb_parse_error", err.Error())
+		w.blocklistJob(ctx, dl, "par2_unrepairable", err.Error())
 		return
 	}
 
@@ -422,6 +426,10 @@ func (w *Worker) processUsenet(ctx context.Context, dl domain.Download) {
 	if err != nil {
 		if isNNTPMissingArticle(err) {
 			w.blocklistJob(ctx, dl, "nntp_missing_article", domain.RedactSecrets(err.Error()))
+			return
+		}
+		if isCorruptUsenetRelease(err) {
+			w.blocklistJob(ctx, dl, "par2_unrepairable", domain.RedactSecrets(err.Error()))
 			return
 		}
 		w.failJob(ctx, dl, "nntp_download_error", domain.RedactSecrets(err.Error()))
@@ -813,6 +821,29 @@ func isNNTPMissingArticle(err error) bool {
 	}
 	s := strings.ToLower(err.Error())
 	return strings.Contains(s, "430") || strings.Contains(s, "no such article")
+}
+
+// isCorruptUsenetRelease identifies permanent per-release Usenet defects (yEnc CRC/decode corruption,
+// bad filename, unrepairable PAR2) that should be blocklisted and trigger failover (ADV-17),
+// while leaving transient NNTP/network errors (502, timeouts, resets) non-blocklisted.
+func isCorruptUsenetRelease(err error) bool {
+	if err == nil {
+		return false
+	}
+	s := strings.ToLower(err.Error())
+	for _, marker := range []string{
+		"yenc pcrc32 mismatch",
+		"yenc crc32 mismatch",
+		"yenc whole-file crc32 mismatch",
+		"missing =ybegin",
+		"unsafe yenc filename",
+		"par2_unrepairable",
+	} {
+		if strings.Contains(s, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 func pickLargestVideo(paths []string) string {
