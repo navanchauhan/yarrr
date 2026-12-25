@@ -144,21 +144,30 @@ func (c *TVDBClient) SearchSeries(ctx context.Context, query string) ([]SeriesMe
 }
 
 func (c *TVDBClient) GetSeriesWithEpisodes(ctx context.Context, tvdbID int) (SeriesMetadata, error) {
+	type tvdbSeriesInfo struct {
+		ID             int    `json:"id"`
+		Name           string `json:"name"`
+		FirstAired     string `json:"firstAired"`
+		AverageRuntime int    `json:"averageRuntime"`
+		Overview       string `json:"overview"`
+		IMDBID         string `json:"imdb_id"`
+	}
 	var raw struct {
 		Data struct {
-			ID             int    `json:"id"`
-			Name           string `json:"name"`
-			FirstAired     string `json:"firstAired"`
-			AverageRuntime int    `json:"averageRuntime"`
-			Overview       string `json:"overview"`
-			IMDBID         string `json:"imdb_id"`
+			ID             int             `json:"id"`
+			Name           string          `json:"name"`
+			FirstAired     string          `json:"firstAired"`
+			AverageRuntime int             `json:"averageRuntime"`
+			Overview       string          `json:"overview"`
+			IMDBID         string          `json:"imdb_id"`
+			Series         *tvdbSeriesInfo `json:"series"`
 			Episodes       []struct {
 				ID           int    `json:"id"`
 				SeasonNumber int    `json:"seasonNumber"`
 				Number       int    `json:"number"`
 				Name         string `json:"name"`
 				Aired        string `json:"aired"`
-				Runtime      int    `json:"runtime"`
+				Runtime      *int   `json:"runtime"`
 				Overview     string `json:"overview"`
 			} `json:"episodes"`
 		} `json:"data"`
@@ -166,22 +175,57 @@ func (c *TVDBClient) GetSeriesWithEpisodes(ctx context.Context, tvdbID int) (Ser
 	if err := c.doGet(ctx, fmt.Sprintf("/series/%d/episodes/default", tvdbID), &raw); err != nil {
 		return SeriesMetadata{}, err
 	}
-	s := SeriesMetadata{
-		TVDBID:         raw.Data.ID,
-		IMDBID:         raw.Data.IMDBID,
-		Title:          raw.Data.Name,
-		Year:           parseYear(raw.Data.FirstAired),
-		RuntimeMinutes: raw.Data.AverageRuntime,
+	info := tvdbSeriesInfo{
+		ID:             raw.Data.ID,
+		Name:           raw.Data.Name,
+		FirstAired:     raw.Data.FirstAired,
+		AverageRuntime: raw.Data.AverageRuntime,
 		Overview:       raw.Data.Overview,
+		IMDBID:         raw.Data.IMDBID,
+	}
+	if raw.Data.Series != nil {
+		if raw.Data.Series.ID > 0 {
+			info.ID = raw.Data.Series.ID
+		}
+		if raw.Data.Series.Name != "" {
+			info.Name = raw.Data.Series.Name
+		}
+		if raw.Data.Series.FirstAired != "" {
+			info.FirstAired = raw.Data.Series.FirstAired
+		}
+		if raw.Data.Series.AverageRuntime > 0 {
+			info.AverageRuntime = raw.Data.Series.AverageRuntime
+		}
+		if raw.Data.Series.Overview != "" {
+			info.Overview = raw.Data.Series.Overview
+		}
+		if raw.Data.Series.IMDBID != "" {
+			info.IMDBID = raw.Data.Series.IMDBID
+		}
+	}
+	if info.ID == 0 {
+		info.ID = tvdbID
+	}
+	s := SeriesMetadata{
+		TVDBID:         info.ID,
+		IMDBID:         info.IMDBID,
+		Title:          info.Name,
+		Year:           parseYear(info.FirstAired),
+		RuntimeMinutes: info.AverageRuntime,
+		Overview:       info.Overview,
 	}
 	for _, ep := range raw.Data.Episodes {
+		rt := 0
+		if ep.Runtime != nil {
+			rt = *ep.Runtime
+		}
 		s.Episodes = append(s.Episodes, EpisodeMetadata{
 			TVDBEpisodeID:  ep.ID,
 			SeasonNumber:   ep.SeasonNumber,
 			EpisodeNumber:  ep.Number,
 			Title:          ep.Name,
 			AirDate:        ep.Aired,
-			RuntimeMinutes: ep.Runtime,
+			RuntimeMinutes: rt,
 			Overview:       ep.Overview,
 		})
 	}

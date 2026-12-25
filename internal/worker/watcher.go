@@ -81,7 +81,37 @@ func (wa *Watcher) Start(ctx context.Context) {
 	}
 }
 
-// RunOnce executes a single deterministic watcher pass.
+const (
+	recentEpisodeWindowDays = 14
+	movieSearchCooldown     = 6 * time.Hour
+	maxSearchesPerPass      = 25
+)
+
+func isRecentlyAiredEpisode(ep domain.Episode, now time.Time) bool {
+	if ep.SeasonNumber <= 0 || ep.AirDate == "" {
+		return false
+	}
+	s := ep.AirDate
+	if len(s) >= 10 {
+		s = s[:10]
+	}
+	aired, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return false
+	}
+	today := time.Date(now.UTC().Year(), now.UTC().Month(), now.UTC().Day(), 0, 0, 0, 0, time.UTC)
+	if aired.After(today) {
+		return false
+	}
+	cutoff := today.AddDate(0, 0, -recentEpisodeWindowDays)
+	return !aired.Before(cutoff)
+}
+
+// RunOnce executes a single deterministic watcher pass with indexer-quota protection:
+//   - Refreshes TMDB release dates on unreleased/missing movies and TVDB episodes on monitored series.
+//   - Auto-searches released missing movies (respecting 6h cooldown on periodic runs) and recently-aired
+//     TV episodes (last 14 days, matching Sonarr's new-release monitoring without hammering back-catalog).
+//   - Caps searches per pass to protect indexer API quotas.
 func (wa *Watcher) RunOnce(ctx context.Context, forceMetadataRefresh bool) (WatcherSummary, error) {
 	wa.runMu.Lock()
 	defer wa.runMu.Unlock()
@@ -96,6 +126,7 @@ func (wa *Watcher) RunOnce(ctx context.Context, forceMetadataRefresh bool) (Watc
 	items, _ = wa.store.EnrichMediaItems(ctx, items)
 
 	refreshMeta := forceMetadataRefresh || wa.lastMetaRef.IsZero() || now.Sub(wa.lastMetaRef) >= wa.cfg.MetadataRefreshInterval
+	searchesThisPass := 0
 
 	for _, item := range items {
 		if !item.Monitored {
@@ -124,10 +155,17 @@ func (wa *Watcher) RunOnce(ctx context.Context, forceMetadataRefresh bool) (Watc
 					sum.UnreleasedSkipped++
 					continue
 				}
+				if !forceMetadataRefresh && item.LastSearchedAt != nil && now.Sub(*item.LastSearchedAt) < movieSearchCooldown {
+					continue
+				}
+				if searchesThisPass >= maxSearchesPerPass {
+					continue
+				}
 				if active, _ := wa.store.HasActiveDownload(ctx, item.ID, ""); active {
 					continue
 				}
 				sum.MissingChecked++
+				searchesThisPass++
 				dl, _, gerr := wa.worker.SearchAndGrabBest(ctx, item.ID, "", false)
 				if gerr == nil {
 					sum.DownloadsEnqueued++
@@ -137,13 +175,14 @@ func (wa *Watcher) RunOnce(ctx context.Context, forceMetadataRefresh bool) (Watc
 			}
 
 			// Existing file: ONLY check cutoff upgrades if profile explicitly has AutoUpgrade=true.
-			if prof.AutoUpgrade {
+			if prof.AutoUpgrade && searchesThisPass < maxSearchesPerPass {
 				files, _ := wa.store.ListMediaFiles(ctx, item.ID)
 				if len(files) > 0 && !profiles.MeetsCutoff(prof, files[0].Quality) {
 					if active, _ := wa.store.HasActiveDownload(ctx, item.ID, ""); active {
 						continue
 					}
 					sum.CutoffChecked++
+					searchesThisPass++
 					dl, _, gerr := wa.worker.SearchAndGrabBest(ctx, item.ID, "", false)
 					if gerr == nil {
 						sum.DownloadsEnqueued++
@@ -164,7 +203,7 @@ func (wa *Watcher) RunOnce(ctx context.Context, forceMetadataRefresh bool) (Watc
 				}
 			}
 			for _, ep := range eps {
-				if !ep.Monitored {
+				if !ep.Monitored || ep.SeasonNumber <= 0 {
 					continue
 				}
 				if !domain.IsEpisodeAired(ep, now) {
@@ -173,20 +212,30 @@ func (wa *Watcher) RunOnce(ctx context.Context, forceMetadataRefresh bool) (Watc
 				}
 				mf, hasFile := fileByEp[ep.ID]
 				if !hasFile {
+					// Only auto-search recently-aired episodes (last 14 days) so back-catalog missing
+					// episodes remain visible in /wanted/missing without exhausting indexer quotas.
+					if !isRecentlyAiredEpisode(ep, now) {
+						continue
+					}
+					if searchesThisPass >= maxSearchesPerPass {
+						continue
+					}
 					if active, _ := wa.store.HasActiveDownload(ctx, item.ID, ep.ID); active {
 						continue
 					}
 					sum.MissingChecked++
+					searchesThisPass++
 					dl, _, gerr := wa.worker.SearchAndGrabBest(ctx, item.ID, ep.ID, false)
 					if gerr == nil {
 						sum.DownloadsEnqueued++
 						sum.EnqueuedReleaseIDs = append(sum.EnqueuedReleaseIDs, dl.ReleaseID)
 					}
-				} else if prof.AutoUpgrade && !profiles.MeetsCutoff(prof, mf.Quality) {
+				} else if prof.AutoUpgrade && !profiles.MeetsCutoff(prof, mf.Quality) && searchesThisPass < maxSearchesPerPass {
 					if active, _ := wa.store.HasActiveDownload(ctx, item.ID, ep.ID); active {
 						continue
 					}
 					sum.CutoffChecked++
+					searchesThisPass++
 					dl, _, gerr := wa.worker.SearchAndGrabBest(ctx, item.ID, ep.ID, false)
 					if gerr == nil {
 						sum.DownloadsEnqueued++

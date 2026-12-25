@@ -293,6 +293,8 @@ func (s *Service) AddSeries(ctx context.Context, tvdbID int, rootFolderID, profi
 	}
 	var eps []domain.Episode
 	for _, ep := range seriesMeta.Episodes {
+		// Season 0 (Specials) defaults to unmonitored (matching Sonarr); regular seasons inherit monitored.
+		epMon := monitored && ep.SeasonNumber > 0
 		saved, err := s.Store.UpsertEpisode(ctx, domain.Episode{
 			SeriesID:       item.ID,
 			TVDBEpisodeID:  ep.TVDBEpisodeID,
@@ -301,7 +303,7 @@ func (s *Service) AddSeries(ctx context.Context, tvdbID int, rootFolderID, profi
 			Title:          ep.Title,
 			AirDate:        ep.AirDate,
 			RuntimeMinutes: ep.RuntimeMinutes,
-			Monitored:      monitored,
+			Monitored:      epMon,
 		})
 		if err != nil {
 			return item, eps, err
@@ -312,4 +314,41 @@ func (s *Service) AddSeries(ctx context.Context, tvdbID int, rootFolderID, profi
 		"media_type": "series", "tvdb_id": item.TVDBID, "title": item.Title, "episodes": len(eps),
 	})
 	return item, eps, nil
+}
+
+// RefreshSeriesEpisodes refreshes TVDB episode schedules for a monitored series without overwriting existing monitored flags.
+func (s *Service) RefreshSeriesEpisodes(ctx context.Context, item domain.MediaItem) (int, error) {
+	if s.TVDB == nil || item.MediaType != domain.MediaTypeSeries || item.TVDBID <= 0 {
+		return 0, nil
+	}
+	seriesMeta, err := s.TVDB.GetSeriesWithEpisodes(ctx, item.TVDBID)
+	if err != nil {
+		return 0, err
+	}
+	existing, _ := s.Store.ListEpisodes(ctx, item.ID)
+	existingMon := make(map[string]bool, len(existing))
+	for _, e := range existing {
+		existingMon[fmt.Sprintf("%d:%d", e.SeasonNumber, e.EpisodeNumber)] = e.Monitored
+	}
+	updated := 0
+	for _, ep := range seriesMeta.Episodes {
+		key := fmt.Sprintf("%d:%d", ep.SeasonNumber, ep.EpisodeNumber)
+		mon, exists := existingMon[key]
+		if !exists {
+			mon = item.Monitored && ep.SeasonNumber > 0
+		}
+		if _, err := s.Store.UpsertEpisode(ctx, domain.Episode{
+			SeriesID:       item.ID,
+			TVDBEpisodeID:  ep.TVDBEpisodeID,
+			SeasonNumber:   ep.SeasonNumber,
+			EpisodeNumber:  ep.EpisodeNumber,
+			Title:          ep.Title,
+			AirDate:        ep.AirDate,
+			RuntimeMinutes: ep.RuntimeMinutes,
+			Monitored:      mon,
+		}); err == nil {
+			updated++
+		}
+	}
+	return updated, nil
 }

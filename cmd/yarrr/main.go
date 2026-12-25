@@ -32,7 +32,7 @@ import (
 	"github.com/navanchauhan/yarrr/internal/worker"
 )
 
-const Version = "0.4.0"
+const Version = "0.4.1"
 
 type runtimeOpts struct {
 	TwinMode bool // Localhost-only offline twin mode (loopback VPN backend + insecure localhost NNTP TLS + no external DHT)

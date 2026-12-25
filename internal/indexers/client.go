@@ -129,6 +129,9 @@ func (a *Aggregator) searchXMLFeed(ctx context.Context, idx domain.Indexer, q Se
 			if q.Episode > 0 {
 				params.Set("ep", strconv.Itoa(q.Episode))
 			}
+			if q.TVDBID == 0 && q.Query != "" {
+				params.Set("q", q.Query)
+			}
 		} else {
 			if q.TMDBID > 0 {
 				params.Set("t", "movie")
@@ -136,9 +139,9 @@ func (a *Aggregator) searchXMLFeed(ctx context.Context, idx domain.Indexer, q Se
 			} else {
 				params.Set("t", "search")
 			}
-		}
-		if q.Query != "" {
-			params.Set("q", q.Query)
+			if q.Query != "" {
+				params.Set("q", q.Query)
+			}
 		}
 		if key := a.ResolveSecret(idx.SecretRef); key != "" {
 			params.Set("apikey", key)
@@ -215,7 +218,11 @@ type tpbItem struct {
 
 func (a *Aggregator) searchNativeTPB(ctx context.Context, idx domain.Indexer, q SearchQuery) ([]profiles.Candidate, error) {
 	base := strings.TrimRight(idx.BaseURL, "/")
-	endpoint := fmt.Sprintf("%s/q.php?q=%s", base, url.QueryEscape(q.Query))
+	term := q.Query
+	if q.MediaType == domain.MediaTypeSeries && q.Season > 0 && q.Episode > 0 {
+		term = fmt.Sprintf("%s S%02dE%02d", strings.TrimSpace(term), q.Season, q.Episode)
+	}
+	endpoint := fmt.Sprintf("%s/q.php?q=%s", base, url.QueryEscape(term))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, err

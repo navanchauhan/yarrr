@@ -300,16 +300,20 @@ func (w *Worker) SearchAndGrabBest(ctx context.Context, mediaItemID, episodeID s
 		return domain.Download{}, nil, ErrUpgradeNotApproved
 	}
 
-	var season, episode int
+	var season, episode, epRuntime int
 	if episodeID != "" {
 		if eps, eerr := w.deps.Store.ListEpisodes(ctx, item.ID); eerr == nil {
 			for _, ep := range eps {
 				if ep.ID == episodeID {
-					season, episode = ep.SeasonNumber, ep.EpisodeNumber
+					season, episode, epRuntime = ep.SeasonNumber, ep.EpisodeNumber, ep.RuntimeMinutes
 					break
 				}
 			}
 		}
+	}
+	runtimeMins := item.RuntimeMinutes
+	if epRuntime > 0 {
+		runtimeMins = epRuntime
 	}
 
 	idxs, err := w.deps.Store.ListIndexers(ctx)
@@ -340,7 +344,7 @@ func (w *Worker) SearchAndGrabBest(ctx context.Context, mediaItemID, episodeID s
 		Year:               item.Year,
 		Season:             season,
 		Episode:            episode,
-		RuntimeMinutes:     item.RuntimeMinutes,
+		RuntimeMinutes:     runtimeMins,
 		ExistingResolution: existingRes,
 		ManualApproval:     approveUpgrade,
 		BlocklistedIDs:     blKeys,
