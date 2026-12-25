@@ -143,13 +143,89 @@
           "protocol": { "type": "string", "enum": ["usenet", "bittorrent"] },
           "release_id": { "type": "string" },
           "release_title": { "type": "string" },
+          "info_hash": { "type": "string" },
           "status": {
             "type": "string",
             "enum": ["queued", "fetching_metadata", "downloading", "verifying", "unpacking", "importing", "seeding", "completed", "paused_vpn_down", "blocklisted", "failed"]
           },
           "progress_pct": { "type": "number" },
           "seed_ratio": { "type": "number" },
+          "partfile_path": { "type": "string" },
+          "metainfo_path": { "type": "string" },
           "zero_duplication_relocated": { "type": "boolean" }
+        }
+      },
+      "ReleaseSearchResponse": {
+        "type": "object",
+        "required": ["ranked", "rejected"],
+        "properties": {
+          "ranked": { "type": "array", "items": { "type": "object" } },
+          "rejected": { "type": "array", "items": { "type": "object" } },
+          "indexer_errors": { "type": "object" }
+        }
+      },
+      "WantedMissingResponse": {
+        "type": "object",
+        "required": ["include_unreleased", "movies", "episodes", "total"],
+        "properties": {
+          "include_unreleased": { "type": "boolean" },
+          "movies": { "type": "array", "items": { "$ref": "#/components/schemas/MediaItem" } },
+          "episodes": { "type": "array", "items": { "type": "object" } },
+          "total": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "WantedCutoffResponse": {
+        "type": "object",
+        "required": ["items", "total"],
+        "properties": {
+          "items": { "type": "array", "items": { "type": "object" } },
+          "total": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "WatcherSummary": {
+        "type": "object",
+        "required": ["checked_at", "metadata_refreshed", "missing_checked", "unreleased_skipped", "cutoff_checked", "downloads_enqueued"],
+        "properties": {
+          "checked_at": { "type": "string" },
+          "metadata_refreshed": { "type": "integer", "minimum": 0 },
+          "missing_checked": { "type": "integer", "minimum": 0 },
+          "unreleased_skipped": { "type": "integer", "minimum": 0 },
+          "cutoff_checked": { "type": "integer", "minimum": 0 },
+          "downloads_enqueued": { "type": "integer", "minimum": 0 },
+          "enqueued_release_ids": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "AdoptTorrentResult": {
+        "type": "object",
+        "required": ["dry_run", "adopted", "total_pieces", "plan"],
+        "properties": {
+          "dry_run": { "type": "boolean" },
+          "adopted": { "type": "boolean" },
+          "already_seeding": { "type": "boolean" },
+          "download_id": { "type": "string" },
+          "verified_pieces": { "type": "integer", "minimum": 0 },
+          "total_pieces": { "type": "integer", "minimum": 0 },
+          "partfile_path": { "type": "string" },
+          "metainfo_path": { "type": "string" },
+          "plan": { "type": "object" }
+        }
+      },
+      "AdoptBatchResult": {
+        "type": "object",
+        "required": ["dry_run", "backup_dir", "scanned", "adoptable", "adopted", "already_seeding", "unmatched", "failed", "reclaimable_bytes", "partfile_bytes", "results"],
+        "properties": {
+          "dry_run": { "type": "boolean" },
+          "backup_dir": { "type": "string" },
+          "scanned": { "type": "integer", "minimum": 0 },
+          "filtered_out": { "type": "integer", "minimum": 0 },
+          "adoptable": { "type": "integer", "minimum": 0 },
+          "adopted": { "type": "integer", "minimum": 0 },
+          "already_seeding": { "type": "integer", "minimum": 0 },
+          "unmatched": { "type": "integer", "minimum": 0 },
+          "failed": { "type": "integer", "minimum": 0 },
+          "reclaimable_bytes": { "type": "integer", "minimum": 0 },
+          "partfile_bytes": { "type": "integer", "minimum": 0 },
+          "results": { "type": "array", "items": { "type": "object" } }
         }
       }
     }
@@ -278,21 +354,27 @@
         "parameters": [
           { "name": "include_unreleased", "in": "query", "required": false, "schema": { "type": "boolean" } }
         ],
-        "responses": { "200": { "description": "Missing monitored items" } }
+        "responses": {
+          "200": { "description": "Missing monitored items", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WantedMissingResponse" } } } }
+        }
       }
     },
     "/api/v1/wanted/cutoff": {
       "get": {
         "operationId": "listWantedCutoff",
         "summary": "List monitored items that have a file below their profile cutoff quality",
-        "responses": { "200": { "description": "Cutoff-unmet items" } }
+        "responses": {
+          "200": { "description": "Cutoff-unmet items", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WantedCutoffResponse" } } } }
+        }
       }
     },
     "/api/v1/watcher/run": {
       "post": {
         "operationId": "triggerWatcherPass",
         "summary": "Trigger an immediate release-watcher pass (refresh upcoming release dates, search released missing items, and check auto-upgrade cutoffs)",
-        "responses": { "200": { "description": "Watcher pass summary" } }
+        "responses": {
+          "200": { "description": "Watcher pass summary", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WatcherSummary" } } } }
+        }
       }
     },
     "/api/v1/collections": {
@@ -315,7 +397,9 @@
       "post": {
         "operationId": "searchReleases",
         "summary": "Search indexers and rank candidates under a media profile (Usenet preferred over BitTorrent, dead/poison filtered)",
-        "responses": { "200": { "description": "Ranked releases" } }
+        "responses": {
+          "200": { "description": "Ranked releases", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReleaseSearchResponse" } } } }
+        }
       }
     },
     "/api/v1/downloads": {
@@ -344,7 +428,7 @@
         "summary": "Adopt a foreign .torrent file (e.g. from qBittorrent), map media files to existing library files with zero duplication, compact non-media files into .partfile, verify 100% SHA-1 piece integrity, and start seeding over AirVPN (dry_run defaults to true; never deletes source files)",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "responses": {
-          "200": { "description": "Dry-run plan or verified seeding adoption result" },
+          "200": { "description": "Dry-run plan or verified seeding adoption result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AdoptTorrentResult" } } } },
           "400": { "description": "Validation or unmatched torrent error" },
           "409": { "description": "Torrent already tracked or SHA-1 verification failed" }
         }
@@ -356,7 +440,7 @@
         "summary": "Scan a foreign torrent backup directory (e.g. qBittorrent BT_backup) with optional category filtering, dry-run match against indexed library files, and optionally verify & adopt into zero-duplication AirVPN seeding",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "responses": {
-          "200": { "description": "Batch adoption summary and per-torrent results" }
+          "200": { "description": "Batch adoption summary and per-torrent results", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AdoptBatchResult" } } } }
         }
       }
     },

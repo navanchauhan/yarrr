@@ -25,3 +25,7 @@ Append-only log. Exactly 3 lines per ruling (`Context`, `Decision`, `Revisit tri
 - **RULING-06 (Foreign Torrent Adoption & Persistent Zero-Duplication Seeding):** Migrating existing BitTorrent seeds (e.g., from qBittorrent) into Yarrr without duplicating library video files or risking unverified deletions.
   - Decision: Support dry-run-first single and batch foreign `.torrent`/`.fastresume` adoption that maps video files to existing library copies, compacts only non-media companions into `.partfile`s, enforces 100% cryptographic SHA-1 piece verification before seeding over fail-closed AirVPN, persists metainfo/spans across restarts, and never auto-deletes foreign source files.
   - Revisit trigger: Owner explicitly authorizes an automated post-verification source-cleanup mode.
+
+- **RULING-07 (Language-Agnostic 100% Reproducibility Boundary):** Ensuring Yarrr can be cleanly reimplemented in another language/runtime (e.g., Python, Bun/Node, Rust) using only `.humans/` and `.spec/`.
+  - Decision: Keep twins, black-box conformance, adversarial holdouts, golden DB migration fixtures, and resource benchmarks 100% decoupled from application source (zero `internal/` imports, pluggable `--sut-cmd`), with complete HTTP/MCP/CLI wire schemas and live-calibrated twin responses.
+  - Revisit trigger: Only if a future protocol requires an in-process native hook that cannot be expressed over OS/network boundaries.

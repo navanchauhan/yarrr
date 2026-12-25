@@ -228,6 +228,10 @@
     "conformance_blackbox": {
       "command": "PYTHONDONTWRITEBYTECODE=1 python3 scripts/wo/run_conformance.py",
       "timeout_seconds": 180
+    },
+    "conformance_holdouts": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 scripts/wo/run_holdouts.py",
+      "timeout_seconds": 180
     }
   }
 }

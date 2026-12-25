@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Yarrr CLI Contract",
+  "version": "1.0.0",
+  "binary": "yarrr",
+  "environment": {
+    "YARRR_URL": { "description": "Daemon base URL (default http://127.0.0.1:8787)" },
+    "YARRR_API_KEY": { "description": "API key sent via X-Api-Key header" },
+    "YARRR_BEARER_TOKEN": { "description": "OAuth/Pocket ID JWT sent via Authorization: Bearer" }
+  },
+  "exit_codes": {
+    "0": "Success (HTTP < 400 or daemon clean shutdown)",
+    "1": "Runtime or HTTP >= 400 error",
+    "2": "Usage / flag validation error"
+  },
+  "commands": [
+    {
+      "name": "serve",
+      "description": "Start HTTP API, Streamable HTTP /mcp, background download worker, and release watcher",
+      "flags": ["--config <path>", "--twin-mode"]
+    },
+    {
+      "name": "mcp stdio",
+      "description": "Serve JSON-RPC 2.0 MCP server over stdin/stdout",
+      "flags": ["--config <path>", "--twin-mode"]
+    },
+    { "name": "health", "description": "GET /healthz", "flags": [] },
+    { "name": "discover", "description": "GET /api/v1/discover/search", "flags": ["--q <query>", "--type <movie|collection|series>"] },
+    { "name": "media", "description": "GET /api/v1/media", "flags": [] },
+    { "name": "wanted", "description": "GET /api/v1/wanted/missing or /api/v1/wanted/cutoff", "flags": ["[missing|cutoff]", "--include-unreleased"] },
+    { "name": "watcher", "description": "POST /api/v1/watcher/run", "flags": ["[run]"] },
+    { "name": "adopt-torrents", "description": "POST /api/v1/torrents/adopt or /api/v1/torrents/adopt-batch (dry-run default)", "flags": ["--backup-dir <dir>", "--torrent <path>", "--source-dir <dir>", "--categories <csv>", "--apply", "--limit <n>"] },
+    { "name": "profiles", "description": "GET /api/v1/profiles", "flags": [] },
+    { "name": "indexers", "description": "GET /api/v1/indexers", "flags": [] },
+    { "name": "airvpn", "description": "GET /api/v1/airvpn/status or POST /api/v1/airvpn/select-best-server", "flags": ["[select-best]"] },
+    { "name": "sync", "description": "POST /api/v1/sync/jellyfin or /api/v1/sync/trakt", "flags": ["[jellyfin|trakt]"] },
+    { "name": "version", "description": "Print binary name and semantic version to stdout", "flags": [] }
+  ]
+}
