@@ -781,6 +781,7 @@ func (s *Server) handleSearchReleases(w http.ResponseWriter, r *http.Request) {
 		req.MediaType = item.MediaType
 		req.Title = item.Title
 		req.AlternateTitles = domain.ExtractAliases(item.MetadataJSON)
+		req.OriginalLanguage = domain.ExtractOriginalLanguage(item.MetadataJSON)
 		req.Year = item.Year
 		req.RuntimeMinutes = item.RuntimeMinutes
 		if files, _ := s.svc.Store.ListMediaFiles(r.Context(), item.ID); len(files) > 0 {

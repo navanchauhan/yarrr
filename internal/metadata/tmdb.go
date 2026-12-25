@@ -15,6 +15,7 @@ type MovieMetadata struct {
 	TMDBID              int    `json:"tmdb_id"`
 	IMDBID              string `json:"imdb_id,omitempty"`
 	Title               string `json:"title"`
+	OriginalLanguage    string `json:"original_language,omitempty"`
 	Year                int    `json:"year"`
 	RuntimeMinutes      int    `json:"runtime_minutes"`
 	Overview            string `json:"overview"`
@@ -163,6 +164,7 @@ func (c *TMDBClient) GetMovie(ctx context.Context, tmdbID int) (MovieMetadata, e
 		ID                  int    `json:"id"`
 		IMDBID              string `json:"imdb_id"`
 		Title               string `json:"title"`
+		OriginalLanguage    string `json:"original_language"`
 		ReleaseDate         string `json:"release_date"`
 		InCinemasDate       string `json:"in_cinemas_date"`
 		DigitalReleaseDate  string `json:"digital_release_date"`
@@ -192,6 +194,7 @@ func (c *TMDBClient) GetMovie(ctx context.Context, tmdbID int) (MovieMetadata, e
 		TMDBID:              raw.ID,
 		IMDBID:              raw.IMDBID,
 		Title:               raw.Title,
+		OriginalLanguage:    strings.ToLower(strings.TrimSpace(raw.OriginalLanguage)),
 		Year:                parseYear(raw.ReleaseDate),
 		RuntimeMinutes:      raw.Runtime,
 		Overview:            raw.Overview,

@@ -61,6 +61,7 @@ type RankRequest struct {
 	MediaType          domain.MediaType
 	Title              string
 	AlternateTitles    []string
+	OriginalLanguage   string
 	Year               int
 	Season             int
 	Episode            int
@@ -168,8 +169,8 @@ func EvaluateAndRank(profile domain.MediaProfile, req RankRequest, candidates []
 			rejected = append(rejected, RejectedRelease{ReleaseID: c.ReleaseID, Title: c.Title, Reason: "year_mismatch"})
 			continue
 		}
-		// ADV-19: Reject foreign-only non-English releases (Castellano, German, French, VOSTFR, etc.)
-		if release.IsForeignOnlyRelease(c.Title, req.Title) {
+		// ADV-19 / RULING-09 / ADV-21: Reject foreign-only dubs unless matching native original_language or Multi/Dual/English.
+		if release.IsForeignOnlyRelease(c.Title, req.Title, req.OriginalLanguage) {
 			rejected = append(rejected, RejectedRelease{ReleaseID: c.ReleaseID, Title: c.Title, Reason: "foreign_language"})
 			continue
 		}

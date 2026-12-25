@@ -204,34 +204,89 @@ func CheckPoison(files []string, passwordProtected bool, poisonExts []string) (b
 	return false, ""
 }
 
-var foreignOnlyTokens = map[string]bool{
-	"castellano": true, "espanol": true, "spanish": true, "temporada": true,
-	"german": true, "deutsch": true, "french": true, "truefrench": true, "vostfr": true,
-	"italian": true, "italiano": true, "russian": true, "polish": true,
-	"turkish": true, "latam": true, "latino": true, "portuguese": true, "dublado": true,
-	"dutch": true, "swedish": true, "danish": true, "norwegian": true, "finnish": true,
-	"czech": true, "hungarian": true, "subesp": true, "subita": true, "subfr": true,
+var foreignTokenLang = map[string]string{
+	"castellano": "es", "espanol": "es", "spanish": "es", "temporada": "es", "latam": "es", "latino": "es", "subesp": "es",
+	"german": "de", "deutsch": "de",
+	"french": "fr", "truefrench": "fr", "vostfr": "fr", "subfr": "fr",
+	"italian": "it", "italiano": "it", "subita": "it",
+	"russian": "ru",
+	"ukrainian": "uk",
+	"japanese": "ja", "jap": "ja",
+	"korean": "ko",
+	"polish": "pl",
+	"turkish": "tr",
+	"portuguese": "pt", "dublado": "pt",
+	"dutch": "nl",
+	"swedish": "sv",
+	"danish": "da",
+	"norwegian": "no",
+	"finnish": "fi",
+	"czech": "cs",
+	"hungarian": "hu",
+	"hindi": "hi",
+	"chinese": "zh", "mandarin": "zh", "cantonese": "zh",
+}
+
+var isoLangAliases = map[string]string{
+	"en": "en", "eng": "en", "english": "en",
+	"es": "es", "spa": "es", "spanish": "es",
+	"de": "de", "deu": "de", "ger": "de", "german": "de",
+	"fr": "fr", "fra": "fr", "fre": "fr", "french": "fr",
+	"it": "it", "ita": "it", "italian": "it",
+	"ru": "ru", "rus": "ru", "russian": "ru",
+	"uk": "uk", "ukr": "uk", "ukrainian": "uk",
+	"ja": "ja", "jpn": "ja", "japanese": "ja",
+	"ko": "ko", "kor": "ko", "korean": "ko",
+	"pl": "pl", "pol": "pl", "polish": "pl",
+	"tr": "tr", "tur": "tr", "turkish": "tr",
+	"pt": "pt", "por": "pt", "portuguese": "pt",
+	"nl": "nl", "nld": "nl", "dut": "nl", "dutch": "nl",
+	"sv": "sv", "swe": "sv", "swedish": "sv",
+	"da": "da", "dan": "da", "danish": "da",
+	"no": "no", "nor": "no", "norwegian": "no",
+	"fi": "fi", "fin": "fi", "finnish": "fi",
+	"cs": "cs", "ces": "cs", "cze": "cs", "czech": "cs",
+	"hu": "hu", "hun": "hu", "hungarian": "hu",
+	"hi": "hi", "hin": "hi", "hindi": "hi",
+	"zh": "zh", "zho": "zh", "chi": "zh", "chinese": "zh",
+}
+
+func normalizeISOLang(lang string) string {
+	k := strings.ToLower(strings.TrimSpace(lang))
+	if v, ok := isoLangAliases[k]; ok {
+		return v
+	}
+	return k
 }
 
 var englishAudioTokens = map[string]bool{
 	"eng": true, "english": true, "multi": true, "dual": true,
 }
 
-// IsForeignOnlyRelease returns true when a release title explicitly indicates a non-English dub/release
-// without Multi/Dual/English audio (ADV-19).
-func IsForeignOnlyRelease(releaseTitle, targetTitle string) bool {
+// IsForeignOnlyRelease enforces RULING-09 / ADV-21:
+// - Releases tagged Multi/Dual/English are always allowed.
+// - Releases explicitly tagged with a foreign language are allowed ONLY if that language
+//   matches the title's native original_language (so international titles keep native audio
+//   + English subtitles); third-party dubs and foreign dubs on English originals are rejected.
+func IsForeignOnlyRelease(releaseTitle, targetTitle, originalLanguage string) bool {
 	targetSet := map[string]bool{}
 	for _, t := range tokenizeNormalized(targetTitle) {
 		targetSet[t] = true
 	}
-	hasForeign := false
+	nativeLang := normalizeISOLang(originalLanguage)
+	if nativeLang == "" {
+		nativeLang = "en"
+	}
+	hasUnwantedForeign := false
 	for _, tok := range tokenizeNormalized(releaseTitle) {
 		if englishAudioTokens[tok] {
 			return false
 		}
-		if foreignOnlyTokens[tok] && !targetSet[tok] {
-			hasForeign = true
+		if lang, ok := foreignTokenLang[tok]; ok && !targetSet[tok] {
+			if lang != nativeLang {
+				hasUnwantedForeign = true
+			}
 		}
 	}
-	return hasForeign
+	return hasUnwantedForeign
 }

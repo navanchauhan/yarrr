@@ -342,6 +342,7 @@ func (w *Worker) SearchAndGrabBest(ctx context.Context, mediaItemID, episodeID s
 		MediaType:          item.MediaType,
 		Title:              item.Title,
 		AlternateTitles:    domain.ExtractAliases(item.MetadataJSON),
+		OriginalLanguage:   domain.ExtractOriginalLanguage(item.MetadataJSON),
 		Year:               item.Year,
 		Season:             season,
 		Episode:            episode,

@@ -24,3 +24,21 @@ func ExtractAliases(metadataJSON string) []string {
 	}
 	return out
 }
+
+// ExtractOriginalLanguage extracts original_language / originalLanguage from MediaItem.MetadataJSON (RULING-09).
+func ExtractOriginalLanguage(metadataJSON string) string {
+	if strings.TrimSpace(metadataJSON) == "" {
+		return ""
+	}
+	var doc struct {
+		OriginalLanguage      string `json:"original_language"`
+		OriginalLanguageCamel string `json:"originalLanguage"`
+	}
+	if err := json.Unmarshal([]byte(metadataJSON), &doc); err != nil {
+		return ""
+	}
+	if s := strings.TrimSpace(doc.OriginalLanguage); s != "" {
+		return strings.ToLower(s)
+	}
+	return strings.ToLower(strings.TrimSpace(doc.OriginalLanguageCamel))
+}

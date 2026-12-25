@@ -105,9 +105,10 @@ func (wa *Watcher) RunRSSSync(ctx context.Context) (RSSSyncSummary, error) {
 					continue
 				}
 				ranked, _ := profiles.EvaluateAndRank(prof, profiles.RankRequest{
-					MediaType:      domain.MediaTypeMovie,
-					Title:          item.Title,
-					Year:           item.Year,
+					MediaType:        domain.MediaTypeMovie,
+					Title:            item.Title,
+					OriginalLanguage: domain.ExtractOriginalLanguage(item.MetadataJSON),
+					Year:             item.Year,
 					RuntimeMinutes: item.RuntimeMinutes,
 					BlocklistedIDs: blKeys,
 				}, dedupFeed)
@@ -123,6 +124,7 @@ func (wa *Watcher) RunRSSSync(ctx context.Context) (RSSSyncSummary, error) {
 					ranked, _ := profiles.EvaluateAndRank(prof, profiles.RankRequest{
 						MediaType:          domain.MediaTypeMovie,
 						Title:              item.Title,
+						OriginalLanguage:   domain.ExtractOriginalLanguage(item.MetadataJSON),
 						Year:               item.Year,
 						RuntimeMinutes:     item.RuntimeMinutes,
 						ExistingResolution: files[0].Resolution,
@@ -166,6 +168,7 @@ func (wa *Watcher) RunRSSSync(ctx context.Context) (RSSSyncSummary, error) {
 					MediaType:          domain.MediaTypeSeries,
 					Title:              item.Title,
 					AlternateTitles:    domain.ExtractAliases(item.MetadataJSON),
+					OriginalLanguage:   domain.ExtractOriginalLanguage(item.MetadataJSON),
 					Year:               item.Year,
 					Season:             ep.SeasonNumber,
 					Episode:            ep.EpisodeNumber,

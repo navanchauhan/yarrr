@@ -229,3 +229,41 @@ func TestDottedEpisodeForeignRejectAndPreferSmallest_ADV19_ADV20(t *testing.T) {
 		t.Fatalf("ADV-19 expected Spanish release rejected as foreign_language, got %+v", rejected)
 	}
 }
+
+func TestOriginalLanguageAudioPolicy_RULING09_ADV21(t *testing.T) {
+	prof := domain.DefaultHD2GBHrProfile()
+
+	// 1. Japanese anime: native Japanese accepted; German third-party dub rejected!
+	jpRanked, jpRej := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType:        domain.MediaTypeSeries,
+		Title:            "Food Wars",
+		OriginalLanguage: "jpn",
+		Season:           1,
+		Episode:          1,
+		RuntimeMinutes:   24,
+	}, []profiles.Candidate{
+		{ReleaseID: "jp-native", Protocol: domain.ProtocolUsenet, Title: "Food.Wars.S01E01.1080p.BluRay.Japanese.x265", SizeBytes: 250 * 1024 * 1024},
+		{ReleaseID: "jp-german-dub", Protocol: domain.ProtocolUsenet, Title: "Food.Wars.S01E01.1080p.BluRay.German.x265", SizeBytes: 250 * 1024 * 1024},
+	})
+	if len(jpRanked) != 1 || jpRanked[0].ReleaseID != "jp-native" {
+		t.Fatalf("ADV-21 expected native Japanese accepted, got ranked=%+v rej=%+v", jpRanked, jpRej)
+	}
+	if len(jpRej) != 1 || jpRej[0].ReleaseID != "jp-german-dub" || jpRej[0].Reason != "foreign_language" {
+		t.Fatalf("ADV-21 expected German dub on Japanese show rejected, got %+v", jpRej)
+	}
+
+	// 2. Spanish original: native Castellano accepted!
+	esRanked, esRej := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType:        domain.MediaTypeSeries,
+		Title:            "Money Heist",
+		OriginalLanguage: "es",
+		Season:           1,
+		Episode:          1,
+		RuntimeMinutes:   50,
+	}, []profiles.Candidate{
+		{ReleaseID: "es-native", Protocol: domain.ProtocolUsenet, Title: "Money.Heist.S01E01.1080p.WEB-DL.Castellano", SizeBytes: 600 * 1024 * 1024},
+	})
+	if len(esRanked) != 1 || esRanked[0].ReleaseID != "es-native" {
+		t.Fatalf("ADV-21 expected Castellano accepted on Spanish-original show, got ranked=%+v rej=%+v", esRanked, esRej)
+	}
+}

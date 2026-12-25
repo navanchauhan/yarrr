@@ -26,8 +26,9 @@ type EpisodeMetadata struct {
 type SeriesMetadata struct {
 	TVDBID         int               `json:"tvdb_id"`
 	IMDBID         string            `json:"imdb_id,omitempty"`
-	Title          string            `json:"title"`
-	Aliases        []string          `json:"aliases,omitempty"`
+	Title            string            `json:"title"`
+	OriginalLanguage string            `json:"original_language,omitempty"`
+	Aliases          []string          `json:"aliases,omitempty"`
 	Year           int               `json:"year"`
 	RuntimeMinutes int               `json:"runtime_minutes"`
 	Overview       string            `json:"overview"`
@@ -215,16 +216,20 @@ func (c *TVDBClient) GetSeriesWithEpisodes(ctx context.Context, tvdbID int) (Ser
 		RuntimeMinutes: info.AverageRuntime,
 		Overview:       info.Overview,
 	}
-	// Best-effort fetch of TVDB English aliases from /series/{id}/extended (ADV-18).
+	// Best-effort fetch of TVDB English aliases & originalLanguage from /series/{id}/extended (ADV-18, RULING-09).
 	var ext struct {
 		Data struct {
-			Aliases []struct {
+			OriginalLanguage string `json:"originalLanguage"`
+			Aliases          []struct {
 				Language string `json:"language"`
 				Name     string `json:"name"`
 			} `json:"aliases"`
 		} `json:"data"`
 	}
 	if err := c.doGet(ctx, fmt.Sprintf("/series/%d/extended", tvdbID), &ext); err == nil {
+		if ext.Data.OriginalLanguage != "" {
+			s.OriginalLanguage = strings.ToLower(strings.TrimSpace(ext.Data.OriginalLanguage))
+		}
 		seen := map[string]bool{strings.ToLower(strings.TrimSpace(s.Title)): true}
 		for _, al := range ext.Data.Aliases {
 			name := strings.TrimSpace(al.Name)
