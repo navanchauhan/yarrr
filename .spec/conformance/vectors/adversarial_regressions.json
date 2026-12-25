@@ -89,6 +89,12 @@
       "description": "OpenSubtitles REST API v1 requests (/login, /subtitles, /download) MUST include Accept: application/json (omitting Accept triggers HTTP 503 on live OpenSubtitles /download) and honor /login base_url when returned",
       "input": { "endpoint": "/opensubtitles/download", "accept_header_missing": true },
       "expected": { "missing_accept_status": 503, "with_accept_json_status": 200 }
+    },
+    {
+      "id": "ADV-14",
+      "description": "Multi-part yEnc articles with both pcrc32 (segment) and crc32 (whole-file) on the final =yend line MUST validate pcrc32 against the segment and crc32 against the assembled whole file; concurrent NNTP NZB downloads MUST share a global connection semaphore bounded by Server.MaxConnections",
+      "input": { "multipart_yenc_final_footer_has_pcrc32_and_crc32": true, "concurrent_nzbs_exceeding_max_connections": true },
+      "expected": { "multipart_yenc_decoded_and_verified": true, "peak_nntp_connections_lte_max": true }
     }
   ]
 }
