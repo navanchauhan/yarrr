@@ -29,8 +29,10 @@ type OpenSubtitlesClient struct {
 	HTTPClient *http.Client
 	Store      *store.Store
 
-	mu        sync.Mutex
-	userToken string
+	mu          sync.Mutex
+	userToken   string
+	tokenExpiry time.Time
+	apiBaseURL  string
 }
 
 func NewOpenSubtitlesClient(baseURL, apiKey string, httpClient *http.Client, st *store.Store) *OpenSubtitlesClient {
@@ -75,12 +77,22 @@ func (c *OpenSubtitlesClient) SearchAndDownload(ctx context.Context, req FetchRe
 	return downloaded, nil
 }
 
+func (c *OpenSubtitlesClient) effectiveBaseURL() string {
+	c.mu.Lock()
+	b := c.apiBaseURL
+	c.mu.Unlock()
+	if b != "" {
+		return b
+	}
+	return c.BaseURL
+}
+
 func (c *OpenSubtitlesClient) ensureUserToken(ctx context.Context) string {
 	if c.Username == "" || c.Password == "" {
 		return ""
 	}
 	c.mu.Lock()
-	if c.userToken != "" {
+	if c.userToken != "" && time.Now().Before(c.tokenExpiry) {
 		tok := c.userToken
 		c.mu.Unlock()
 		return tok
@@ -93,7 +105,8 @@ func (c *OpenSubtitlesClient) ensureUserToken(ctx context.Context) string {
 		return ""
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "Yarrr v0.1")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "Yarrr v0.5")
 	if c.APIKey != "" {
 		req.Header.Set("Api-Key", c.APIKey)
 	}
@@ -106,19 +119,29 @@ func (c *OpenSubtitlesClient) ensureUserToken(ctx context.Context) string {
 		return ""
 	}
 	var loginRes struct {
-		Token string `json:"token"`
+		Token   string `json:"token"`
+		BaseURL string `json:"base_url"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&loginRes); err != nil {
 		return ""
 	}
 	c.mu.Lock()
 	c.userToken = loginRes.Token
+	c.tokenExpiry = time.Now().Add(20 * time.Hour)
+	if loginRes.BaseURL != "" && strings.HasPrefix(c.BaseURL, "https://") {
+		host := strings.TrimPrefix(strings.TrimPrefix(loginRes.BaseURL, "https://"), "http://")
+		host = strings.TrimRight(host, "/")
+		if !strings.Contains(host, "/") {
+			c.apiBaseURL = "https://" + host + "/api/v1"
+		}
+	}
 	c.mu.Unlock()
 	return loginRes.Token
 }
 
 func (c *OpenSubtitlesClient) applyAuth(ctx context.Context, req *http.Request) {
-	req.Header.Set("User-Agent", "Yarrr v0.1")
+	req.Header.Set("User-Agent", "Yarrr v0.5")
+	req.Header.Set("Accept", "application/json")
 	if c.APIKey != "" {
 		req.Header.Set("Api-Key", c.APIKey)
 	}
@@ -141,7 +164,10 @@ func (c *OpenSubtitlesClient) fetchOneLanguage(ctx context.Context, req FetchReq
 			q.Set("episode_number", strconv.Itoa(req.Episode))
 		}
 	}
-	searchReq, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+"/subtitles?"+q.Encode(), nil)
+	// Ensure user token & effective base_url are loaded before building request URLs.
+	_ = c.ensureUserToken(ctx)
+	base := c.effectiveBaseURL()
+	searchReq, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/subtitles?"+q.Encode(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +204,7 @@ func (c *OpenSubtitlesClient) fetchOneLanguage(ctx context.Context, req FetchReq
 	fileID := best.Files[0].FileID
 
 	dlBody, _ := json.Marshal(map[string]int{"file_id": fileID})
-	dlReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/download", bytes.NewReader(dlBody))
+	dlReq, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/download", bytes.NewReader(dlBody))
 	if err != nil {
 		return nil, err
 	}
