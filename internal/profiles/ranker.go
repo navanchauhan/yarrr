@@ -158,6 +158,10 @@ func EvaluateAndRank(profile domain.MediaProfile, req RankRequest, candidates []
 				continue
 			}
 		}
+		if req.MediaType == domain.MediaTypeSeries && req.Year > 0 && parsed.Year > 0 && parsed.Year < req.Year-1 {
+			rejected = append(rejected, RejectedRelease{ReleaseID: c.ReleaseID, Title: c.Title, Reason: "year_mismatch"})
+			continue
+		}
 
 		// Poison & password check on sight.
 		if profile.TorrentHygiene.RejectPoisonFiles {

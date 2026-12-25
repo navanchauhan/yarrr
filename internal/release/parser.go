@@ -89,8 +89,30 @@ func tokenizeNormalized(s string) []string {
 	return strings.Fields(clean)
 }
 
-// TitleMatches verifies that the release title begins with the target title tokens
-// (preventing false positives like "Vida.the.Vet.S01E05.Juno..." matching movie "Juno").
+var (
+	reSeasonTok  = regexp.MustCompile(`^s\d{1,2}(?:e\d{1,2})?$`)
+	reAltEpTok   = regexp.MustCompile(`^\d{1,2}x\d{2}$`)
+	reYearTok    = regexp.MustCompile(`^(?:19\d{2}|20\d{2})$`)
+	boundaryToks = map[string]bool{
+		"2160p": true, "1080p": true, "720p": true, "480p": true, "4k": true, "uhd": true,
+		"bluray": true, "blu": true, "bdrip": true, "brrip": true, "web": true, "webdl": true,
+		"webrip": true, "hdtv": true, "remux": true, "dvdrip": true, "hdrip": true,
+		"extended": true, "unrated": true, "directors": true, "director": true, "theatrical": true,
+		"imax": true, "remastered": true, "proper": true, "repack": true, "internal": true,
+		"complete": true, "season": true, "multi": true, "dual": true, "x264": true, "x265": true,
+		"h264": true, "h265": true, "hevc": true, "av1": true, "hdr": true, "hdr10": true, "dv": true,
+	}
+	countryBoundaryToks = map[string]bool{"us": true, "uk": true, "au": true, "ca": true, "jp": true}
+)
+
+func isTitleBoundaryToken(tok string) bool {
+	return reYearTok.MatchString(tok) || reSeasonTok.MatchString(tok) || reAltEpTok.MatchString(tok) || boundaryToks[tok]
+}
+
+// TitleMatches verifies that the release title matches the target title cleanly up to a
+// metadata boundary (year, SxxExx, resolution, source/edition), preventing both prefix
+// noise ("Vida.the.Vet.S01E05.Juno") and spin-off/sequel collisions ("Harry Potter Wizards
+// of Baking S01E01" matching "Harry Potter", or "Dune Part Two" matching "Dune").
 func TitleMatches(targetTitle, releaseTitle string) bool {
 	want := tokenizeNormalized(targetTitle)
 	if len(want) == 0 {
@@ -105,7 +127,30 @@ func TitleMatches(targetTitle, releaseTitle string) bool {
 			return false
 		}
 	}
-	return true
+	if len(got) == len(want) {
+		return true
+	}
+	nextIdx := len(want)
+	next := got[nextIdx]
+	if countryBoundaryToks[next] {
+		if nextIdx+1 >= len(got) {
+			return true
+		}
+		return isTitleBoundaryToken(got[nextIdx+1])
+	}
+	if reYearTok.MatchString(next) {
+		// Reject "Harry Potter 2024 Wizards..." if non-boundary title words follow year before SxxExx.
+		if nextIdx+1 < len(got) && !isTitleBoundaryToken(got[nextIdx+1]) {
+			// Allow common release-group/distributor words only if not a TV release with extra title words before SxxExx
+			for k := nextIdx + 1; k < len(got); k++ {
+				if reSeasonTok.MatchString(got[k]) || reAltEpTok.MatchString(got[k]) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	return isTitleBoundaryToken(next)
 }
 
 var defaultPoisonExts = []string{".exe", ".bat", ".cmd", ".scr", ".msi", ".lnk", ".vbs", ".ps1", ".sh", ".com", ".pif"}

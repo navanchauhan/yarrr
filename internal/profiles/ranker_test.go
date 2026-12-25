@@ -97,6 +97,26 @@ func TestHD2GBHrConformanceVectors(t *testing.T) {
 	if len(rJuno) != 1 || rJuno[0].ReleaseID != "juno-real" || len(rejJuno) != 2 {
 		t.Fatalf("ADV-07 failed: ranked=%+v rejected=%+v", rJuno, rejJuno)
 	}
+
+	// ADV-12: Exact title boundary matching rejects spin-offs/sequels sharing prefix
+	rHP, rejHP := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType: domain.MediaTypeSeries, Title: "Harry Potter", Year: 2026, Season: 1, Episode: 1, RuntimeMinutes: 62,
+	}, []profiles.Candidate{
+		{ReleaseID: "hp-baking", Protocol: domain.ProtocolBitTorrent, Title: "Harry Potter Wizards of Baking S01E01 1080p HEVC x265-MeGusta", SizeBytes: 900 * mb, Seeders: intPtr(50)},
+		{ReleaseID: "hp-real", Protocol: domain.ProtocolUsenet, Title: "Harry.Potter.2026.S01E01.1080p.WEB-DL.H264", SizeBytes: 1200 * mb},
+	})
+	if len(rHP) != 1 || rHP[0].ReleaseID != "hp-real" || len(rejHP) != 1 || rejHP[0].Reason != "title_mismatch" {
+		t.Fatalf("ADV-12 TV spin-off rejection failed: ranked=%+v rejected=%+v", rHP, rejHP)
+	}
+	rDune, rejDune := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType: domain.MediaTypeMovie, Title: "Dune", Year: 2021, RuntimeMinutes: 155,
+	}, []profiles.Candidate{
+		{ReleaseID: "dune2", Protocol: domain.ProtocolUsenet, Title: "Dune.Part.Two.2024.1080p.BluRay", SizeBytes: 3000 * mb},
+		{ReleaseID: "dune1", Protocol: domain.ProtocolUsenet, Title: "Dune.2021.1080p.BluRay", SizeBytes: 2800 * mb},
+	})
+	if len(rDune) != 1 || rDune[0].ReleaseID != "dune1" || len(rejDune) != 1 || rejDune[0].Reason != "title_mismatch" {
+		t.Fatalf("ADV-12 movie sequel rejection failed: ranked=%+v rejected=%+v", rDune, rejDune)
+	}
 }
 
 func TestStallTimeouts(t *testing.T) {
