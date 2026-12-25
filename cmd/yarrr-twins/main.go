@@ -238,14 +238,20 @@ func main() {
 	}
 	encRAR := buildEncryptedRAR5()
 	sevMid := int64(len(sevZIP) / 2)
+	sevNFO := []byte("Severance S01E01 NFO companion\n")
+	// ADV-17: Corrupt yEnc article (bad pcrc32=deadbeef) to verify par2_unrepairable blocklist + auto-failover.
+	corruptYEnc := []byte("=ybegin part=1 total=1 line=128 size=16 name=Inception.Corrupt.rar\r\n=ypart begin=1 end=16\r\ncorrupt-bytes!!!\r\n=yend size=16 part=1 pcrc32=deadbeef\r\n")
 	articles := map[string][]byte{
 		"dune2-seg1@newsdemon.twin":          encodeYEnc("Dune.Part.Two.2024.zip", cleanZIP),
 		"zipslip-seg1@newsdemon.twin":        encodeYEnc("Evil.zip", slipZIP),
 		"inception-enc-rar@newsdemon.twin":   encodeYEnc("Inception.2010.Encrypted.rar", encRAR),
+		"inception-corrupt@newsdemon.twin":   corruptYEnc,
 		"inception-clean-rar@newsdemon.twin": encodeYEnc("Inception.2010.Clean.rar", cleanRAR),
-		// ADV-14: Real multi-part yEnc with =ypart, pcrc32, and whole-file crc32 on final part
-		"severance-s01e01-p1@newsdemon.twin": encodeYEncPart("Severance.S01E01.zip", sevZIP, 1, 2, 1, sevMid),
-		"severance-s01e01-p2@newsdemon.twin": encodeYEncPart("Severance.S01E01.zip", sevZIP, 2, 2, sevMid+1, int64(len(sevZIP))),
+		// ADV-14 + ADV-16: Multi-file obfuscated NZB where BOTH files share identical yEnc name="tt49i0pr7xd1dqw"
+		// while their real filenames live in quoted NZB <file subject="..."> attributes.
+		"severance-s01e01-nfo@newsdemon.twin": encodeYEnc("tt49i0pr7xd1dqw", sevNFO),
+		"severance-s01e01-p1@newsdemon.twin":  encodeYEncPart("tt49i0pr7xd1dqw", sevZIP, 1, 2, 1, sevMid),
+		"severance-s01e01-p2@newsdemon.twin":  encodeYEncPart("tt49i0pr7xd1dqw", sevZIP, 2, 2, sevMid+1, int64(len(sevZIP))),
 	}
 	srvTLS, err := selfSignedServerTLS()
 	if err != nil {
@@ -476,6 +482,51 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 		if strings.HasPrefix(p, "/series/") {
 			segs := strings.Split(strings.TrimPrefix(p, "/series/"), "/")
 			id, _ := strconv.Atoi(segs[0])
+			// ADV-18 & ADV-21: TVDB v4 /series/{id}/extended returning official aliases and originalLanguage.
+			if len(segs) >= 2 && segs[1] == "extended" {
+				if id == 371980 {
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"id":               371980,
+							"originalLanguage": "eng",
+							"aliases": []map[string]any{
+								{"language": "eng", "name": "Severance: Lumon's Division"},
+								{"language": "fra", "name": "Severance FR"},
+							},
+						},
+					})
+					return
+				}
+				if id == 999888 {
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"id":               999888,
+							"originalLanguage": "jpn",
+							"aliases":          []map[string]any{},
+						},
+					})
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"data": map[string]any{"id": id, "originalLanguage": "eng", "aliases": []map[string]any{}},
+				})
+				return
+			}
+			// ADV-21: Synthetic Japanese-original anime series for native-audio + English-subs black-box test.
+			if id == 999888 {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"data": map[string]any{
+						"series": map[string]any{
+							"id": 999888, "name": "Shokugeki", "firstAired": "2015-04-04", "averageRuntime": 24,
+						},
+						"episodes": []map[string]any{{
+							"id": 99988801, "seasonNumber": 1, "number": 1,
+							"name": "The Vast Wasteland", "aired": "2015-04-04", "runtime": 24,
+						}},
+					},
+				})
+				return
+			}
 			for _, raw := range seriesList {
 				s := raw.(map[string]any)
 				if int(s["tvdb_id"].(float64)) == id {
@@ -534,6 +585,50 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 </channel></rss>`, st.baseURL, st.baseURL)
 			return
 		}
+		if tvdbID == "371980" {
+			// ADV-18, ADV-19, ADV-20, ADV-21: Alias+apostrophe, dotted S01.E02, prefer_smallest, foreign_language, spin-off.
+			_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+<item>
+  <title>Severance.Lumons.Division.S01E02.1080p.BluRay.x264-BIG</title>
+  <guid>nzbgeek-sev-s01e02-alias-big</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-severance-s01e01.nzb" length="1153433600" type="application/x-nzb"/>
+</item>
+<item>
+  <title>Severance.S01.E02.720p.HEVC.x265-COMPACT</title>
+  <guid>nzbgeek-sev-s01e02-dotted-compact</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-severance-s01e01.nzb" length="188743680" type="application/x-nzb"/>
+</item>
+<item>
+  <title>Severance.S01E02.1080p.HDTV.Castellano</title>
+  <guid>nzbgeek-sev-s01e02-spanish-dub</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-severance-s01e01.nzb" length="157286400" type="application/x-nzb"/>
+</item>
+<item>
+  <title>Severance.Behind.the.Scenes.S01E02.1080p.WEB-DL</title>
+  <guid>nzbgeek-sev-s01e02-spinoff</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-severance-s01e01.nzb" length="314572800" type="application/x-nzb"/>
+</item>
+</channel></rss>`, st.baseURL, st.baseURL, st.baseURL, st.baseURL)
+			return
+		}
+		if tvdbID == "999888" {
+			// ADV-21: Japanese-original series accepts native Japanese, rejects third-party German dub.
+			_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+<item>
+  <title>Shokugeki.S01E01.1080p.BluRay.Japanese.x265</title>
+  <guid>nzbgeek-shokugeki-jpn-native</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-severance-s01e01.nzb" length="262144000" type="application/x-nzb"/>
+</item>
+<item>
+  <title>Shokugeki.S01E01.1080p.BluRay.German.x265</title>
+  <guid>nzbgeek-shokugeki-deu-dub</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-severance-s01e01.nzb" length="262144000" type="application/x-nzb"/>
+</item>
+</channel></rss>`, st.baseURL, st.baseURL)
+			return
+		}
 		if tmdbID == "27205" || strings.Contains(q, "inception") {
 			_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel>
@@ -548,11 +643,16 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
   <enclosure url="%s/indexers/nzb/nzbgeek-inception-enc-rar.nzb" length="2200000000" type="application/x-nzb"/>
 </item>
 <item>
+  <title>Inception.2010.1080p.BluRay.x264-CORRUPTYENC</title>
+  <guid>nzbgeek-inception-corrupt-yenc</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-inception-corrupt-yenc.nzb" length="2250000000" type="application/x-nzb"/>
+</item>
+<item>
   <title>Inception.2010.1080p.BluRay.x264-CLEANRAR</title>
   <guid>nzbgeek-inception-clean-rar</guid>
   <enclosure url="%s/indexers/nzb/nzbgeek-inception-clean-rar.nzb" length="2300000000" type="application/x-nzb"/>
 </item>
-</channel></rss>`, st.baseURL, st.baseURL, st.baseURL)
+</channel></rss>`, st.baseURL, st.baseURL, st.baseURL, st.baseURL)
 			return
 		}
 		_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
@@ -585,13 +685,17 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 		w.Header().Set("Content-Type", "application/x-nzb")
 		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Inception Enc"><groups><group>alt.binaries.movies</group></groups><segments><segment bytes="1024" number="1">inception-enc-rar@newsdemon.twin</segment></segments></file></nzb>`))
 	})
+	mux.HandleFunc("/indexers/nzb/nzbgeek-inception-corrupt-yenc.nzb", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-nzb")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Inception Corrupt"><groups><group>alt.binaries.movies</group></groups><segments><segment bytes="1024" number="1">inception-corrupt@newsdemon.twin</segment></segments></file></nzb>`))
+	})
 	mux.HandleFunc("/indexers/nzb/nzbgeek-inception-clean-rar.nzb", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/x-nzb")
 		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Inception Clean"><groups><group>alt.binaries.movies</group></groups><segments><segment bytes="4096" number="1">inception-clean-rar@newsdemon.twin</segment></segments></file></nzb>`))
 	})
 	mux.HandleFunc("/indexers/nzb/nzbgeek-severance-s01e01.nzb", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/x-nzb")
-		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Severance S01E01"><groups><group>alt.binaries.tv</group></groups><segments><segment bytes="2048" number="1">severance-s01e01-p1@newsdemon.twin</segment><segment bytes="2048" number="2">severance-s01e01-p2@newsdemon.twin</segment></segments></file></nzb>`))
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="obf" subject="[1/2] - &quot;Severance.S01E01.nfo&quot; yEnc 31 (1/1)"><groups><group>alt.binaries.tv</group></groups><segments><segment bytes="31" number="1">severance-s01e01-nfo@newsdemon.twin</segment></segments></file><file poster="obf" subject="[2/2] - &quot;Severance.S01E01.zip&quot; yEnc 4096 (1/2)"><groups><group>alt.binaries.tv</group></groups><segments><segment bytes="2048" number="1">severance-s01e01-p1@newsdemon.twin</segment><segment bytes="2048" number="2">severance-s01e01-p2@newsdemon.twin</segment></segments></file></nzb>`))
 	})
 	mux.HandleFunc("/indexers/native/tpb/q.php", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

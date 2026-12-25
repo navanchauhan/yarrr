@@ -366,6 +366,7 @@ def main():
                 time.sleep(0.2)
             assert by_rel.get("nzbgeek-inception-dead-430", {}).get("error_code") == "nntp_missing_article", f"dead-430 not blocklisted properly: {by_rel}"
             assert by_rel.get("nzbgeek-inception-enc-rar", {}).get("error_code") == "password_protected", f"enc-rar not blocklisted properly: {by_rel}"
+            assert by_rel.get("nzbgeek-inception-corrupt-yenc", {}).get("error_code") == "par2_unrepairable", f"ADV-17 corrupt yenc not blocklisted as par2_unrepairable: {by_rel}"
             assert by_rel.get("nzbgeek-inception-clean-rar", {}).get("status") == "completed", f"clean-rar failover did not complete: {by_rel}"
 
             # Verify Dune: Messiah still has zero downloads and remains unreleased; Inception is now available on disk.
@@ -406,6 +407,65 @@ def main():
             want_sev_nfo = tv_root / "Severance (2022) [tvdbid-371980]" / "Season 01" / "Severance - S01E01 - Good News About Hell.nfo"
             want_sev_srt = tv_root / "Severance (2022) [tvdbid-371980]" / "Season 01" / "Severance - S01E01 - Good News About Hell.en.srt"
             assert want_sev_vid.is_file() and want_sev_nfo.is_file() and want_sev_srt.is_file(), "PIPE-RSS-SYNC-01 missing TV video/nfo/srt"
+
+            # 7a. ADV-15, ADV-18, ADV-19, ADV-20, ADV-21 black-box verification:
+            # - Create Compact 720p/1080p profile (prefer_smallest=true) and assign to Severance
+            c_cp, _ = http_json("POST", f"{yarrr_url}/api/v1/profiles", {
+                "id": "prof-compact-720-1080", "name": "Compact 720p/1080p", "is_default": False,
+                "auto_upgrade": False, "primary_resolution": "720p", "cutoff_quality": "WEBDL-1080p",
+                "fallback_resolutions": ["1080p"], "allow_auto_upgrade_to_fallback": False,
+                "size_caps_mb_per_min": {"movie": 33.3, "series": 25.0},
+                "source_priority": {"prefer_usenet_over_bittorrent": True},
+                "torrent_hygiene": {
+                    "min_seeders": 1, "metadata_stuck_timeout_seconds": 3600,
+                    "no_progress_stall_timeout_seconds": 86400, "reject_poison_files": True,
+                    "poison_extensions": [".exe", ".vbs"],
+                },
+                "subtitle_languages": ["en"],
+                "extensions": {"prefer_smallest": True},
+            }, hdrs)
+            assert c_cp == 201, f"create compact profile failed: {c_cp}"
+            c_pat, _ = http_json("PATCH", f"{yarrr_url}/api/v1/media/{sev['id']}", {"profile_id": "prof-compact-720-1080"}, hdrs)
+            assert c_pat == 200
+
+            # Find Severance S01E01 & S01E02 episode IDs
+            _, sev_detail_now = http_json("GET", f"{yarrr_url}/api/v1/media/{sev['id']}", headers=hdrs)
+            ep_by_num = {(e["season_number"], e["episode_number"]): e["id"] for e in sev_detail_now.get("episodes", [])}
+            sev_e1_id = ep_by_num[(1, 1)]
+            sev_e2_id = ep_by_num[(1, 2)]
+
+            # Search S01E02: verify ADV-18 (TVDB alias+apostrophe), ADV-19 (dotted S01.E02 + Spanish dub rejected), ADV-20 (prefer_smallest ranks 180MB 720p #1)
+            c_rs, sev_rels = http_json("POST", f"{yarrr_url}/api/v1/releases/search", {"media_item_id": sev["id"], "episode_id": sev_e2_id}, hdrs)
+            assert c_rs == 200, f"Severance S01E02 search failed: {c_rs} {sev_rels}"
+            ranked_ids = [r["release_id"] for r in sev_rels.get("ranked", [])]
+            sev_rej = {r["release_id"]: r["reason"] for r in sev_rels.get("rejected", [])}
+            assert len(ranked_ids) == 2 and ranked_ids[0] == "nzbgeek-sev-s01e02-dotted-compact" and ranked_ids[1] == "nzbgeek-sev-s01e02-alias-big", f"ADV-18/19/20 ranking wrong: {sev_rels}"
+            assert sev_rej.get("nzbgeek-sev-s01e02-spanish-dub") == "foreign_language", f"ADV-19 Spanish dub not rejected: {sev_rej}"
+            assert sev_rej.get("nzbgeek-sev-s01e02-spinoff") == "title_mismatch", f"ADV-12 spin-off not rejected: {sev_rej}"
+
+            # ADV-21 (RULING-09): Japanese-original series accepts native Japanese, rejects third-party German dub
+            c_jp, jp_show = http_json("POST", f"{yarrr_url}/api/v1/media", {"media_type": "series", "tvdb_id": 999888, "root_folder_id": "rf-tv", "monitored": True}, hdrs)
+            assert c_jp == 201, f"add Japanese series failed: {c_jp} {jp_show}"
+            _, jp_det = http_json("GET", f"{yarrr_url}/api/v1/media/{jp_show['id']}", headers=hdrs)
+            jp_e1_id = [e["id"] for e in jp_det.get("episodes", []) if e["season_number"] == 1 and e["episode_number"] == 1][0]
+            c_jrs, jp_rels = http_json("POST", f"{yarrr_url}/api/v1/releases/search", {"media_item_id": jp_show["id"], "episode_id": jp_e1_id}, hdrs)
+            assert c_jrs == 200
+            jp_ranked_ids = [r["release_id"] for r in jp_rels.get("ranked", [])]
+            jp_rej = {r["release_id"]: r["reason"] for r in jp_rels.get("rejected", [])}
+            assert jp_ranked_ids == ["nzbgeek-shokugeki-jpn-native"], f"ADV-21 native Japanese not accepted: {jp_rels}"
+            assert jp_rej.get("nzbgeek-shokugeki-deu-dub") == "foreign_language", f"ADV-21 third-party German dub not rejected: {jp_rej}"
+
+            # ADV-15 + ADV-19: Drop dotted S01.E02 file into Severance folder, run AdoptInPlace TWICE,
+            # assert S01E01 preserves its episode_id and S01E02 is auto-linked!
+            dotted_e2 = want_sev_vid.parent / "Severance - S01.E02 - Half Loop 1080p.mkv"
+            dotted_e2.write_bytes(b"SEVERANCE-S01E02-DOTTED-BYTES" * 128)
+            for _ in range(2):
+                c_ad, _ = http_json("POST", f"{yarrr_url}/api/v1/library/adopt", {"root_folder_id": "rf-tv"}, hdrs)
+                assert c_ad == 200
+            _, sev_after_adopt = http_json("GET", f"{yarrr_url}/api/v1/media/{sev['id']}", headers=hdrs)
+            ep_links = {f["absolute_path"]: f.get("episode_id") for f in sev_after_adopt.get("files", [])}
+            assert ep_links.get(str(want_sev_vid)) == sev_e1_id, f"ADV-15 re-adopt clobbered S01E01 episode_id: {ep_links}"
+            assert ep_links.get(str(dotted_e2)) == sev_e2_id, f"ADV-15/19 re-adopt failed to link dotted S01.E02: {ep_links}"
 
             # Verify AirVPN auto-heal status fields (RULING-08)
             c_av, av_st = http_json("GET", f"{yarrr_url}/api/v1/airvpn/status", headers=hdrs)
@@ -525,8 +585,9 @@ def main():
                     "PIPE-BT-01 (anacrolix swarm over AirVPN -> zero-dup move-and-seed -> NFO -> OpenSubtitles -> Jellyfin notify)",
                     "PIPE-FALLTHROUGH-01 (zip-slip poison -> blocklisted, zero library pollution)",
                     "PIPE-WATCHER-01 (announced future movie skipped; released missing movie found & watched)",
-                    "PIPE-FAILOVER-RAR-01 (NNTP 430 -> encrypted RAR5 -> clean RAR5 pure-Go unpack -> import+NFO+.srt+Jellyfin)",
-                    "PIPE-RSS-SYNC-01 (query-less RSS sync -> Severance S01E01 local match + spin-off rejected -> import+NFO+.srt+Jellyfin)",
+                    "PIPE-FAILOVER-RAR-01 (NNTP 430 -> encrypted RAR5 -> corrupt yEnc ADV-17 -> clean RAR5 pure-Go unpack -> import+NFO+.srt+Jellyfin)",
+                    "PIPE-RSS-SYNC-01 (query-less RSS sync -> obfuscated multi-file multi-part yEnc ADV-14+ADV-16 -> Severance S01E01 import+NFO+.srt+Jellyfin)",
+                    "ADV-15/18/19/20/21 (re-adopt preserves & auto-links dotted S01.E02; TVDB alias+apostrophe; prefer_smallest 720p/1080p; RULING-09 original-language audio)",
                     "PIPE-ADOPT-SEED-01 (foreign qBit torrent dry-run -> .partfile + 100% SHA-1 verify -> zero-dup seed -> survives daemon restart)",
                     "CLI + OpenAPI Schema Validation + External p95/RSS Benchmark Gate",
                     "MCP /mcp (13 tools, 4 resources)"
