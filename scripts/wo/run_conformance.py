@@ -379,12 +379,45 @@ def main():
             want_inc_srt = movies_root / "Inception (2010) [tmdbid-27205]" / "Inception (2010).en.srt"
             assert want_inc_vid.is_file() and want_inc_nfo.is_file() and want_inc_srt.is_file(), "PIPE-FAILOVER-RAR-01 missing video/nfo/srt"
 
-            # 7. Verify stateful twin side effects via /_twin/state!
+            # 7. PIPE-RSS-SYNC-01: True RSS Sync (query-less feed -> local match -> Severance S01E01 imported, spin-off rejected!)
+            c, rsum = http_json("POST", f"{yarrr_url}/api/v1/watcher/rss-sync", {}, hdrs)
+            assert c == 200, f"PIPE-RSS-SYNC-01 failed: {c} {rsum}"
+            assert_openapi_schema("RSSSyncSummary", rsum)
+            assert rsum["indexers_polled"] >= 1 and rsum["items_fetched"] >= 1 and rsum["downloads_enqueued"] >= 1, f"PIPE-RSS-SYNC-01 summary wrong: {rsum}"
+            enq_ids = rsum.get("enqueued_release_ids", [])
+            assert "nzbgeek-severance-s01e01-rss" in enq_ids, f"PIPE-RSS-SYNC-01 did not enqueue Severance S01E01: {rsum}"
+            assert "nzbgeek-severance-spinoff-trap" not in enq_ids, f"PIPE-RSS-SYNC-01 matched spin-off trap (ADV-12): {rsum}"
+
+            deadline = time.time() + 25.0
+            sev_dl = {}
+            while time.time() < deadline:
+                _, dls = http_json("GET", f"{yarrr_url}/api/v1/downloads", headers=hdrs)
+                for d in dls.get("downloads", []):
+                    if d.get("release_id") == "nzbgeek-severance-s01e01-rss":
+                        sev_dl = d
+                        break
+                if sev_dl.get("status") == "completed":
+                    break
+                if sev_dl.get("status") in {"failed", "blocklisted"}:
+                    raise AssertionError(f"PIPE-RSS-SYNC-01 download failed: {sev_dl}")
+                time.sleep(0.2)
+            assert sev_dl.get("status") == "completed", f"PIPE-RSS-SYNC-01 did not complete: {sev_dl}"
+            want_sev_vid = tv_root / "Severance (2022) [tvdbid-371980]" / "Season 01" / "Severance - S01E01 - Good News About Hell.mkv"
+            want_sev_nfo = tv_root / "Severance (2022) [tvdbid-371980]" / "Season 01" / "Severance - S01E01 - Good News About Hell.nfo"
+            want_sev_srt = tv_root / "Severance (2022) [tvdbid-371980]" / "Season 01" / "Severance - S01E01 - Good News About Hell.en.srt"
+            assert want_sev_vid.is_file() and want_sev_nfo.is_file() and want_sev_srt.is_file(), "PIPE-RSS-SYNC-01 missing TV video/nfo/srt"
+
+            # Verify AirVPN auto-heal status fields (RULING-08)
+            c_av, av_st = http_json("GET", f"{yarrr_url}/api/v1/airvpn/status", headers=hdrs)
+            assert c_av == 200 and isinstance(av_st.get("auto_heal_enabled"), bool), f"AirVPN auto_heal_enabled missing: {av_st}"
+
+            # 7b. Verify stateful twin side effects via /_twin/state!
             _, tstate = http_json("GET", f"{twin_url}/_twin/state")
             assert tstate["limetorrents_hits"] == 0, f"LimeTorrents was queried: {tstate}"
             assert str(want_u_vid) in tstate["jellyfin_notifications"], f"Jellyfin not notified for Usenet video: {tstate}"
             assert str(want_bt_vid) in tstate["jellyfin_notifications"], f"Jellyfin not notified for BT video: {tstate}"
             assert str(want_inc_vid) in tstate["jellyfin_notifications"], f"Jellyfin not notified for RAR5 failover video: {tstate}"
+            assert str(want_sev_vid) in tstate["jellyfin_notifications"], f"Jellyfin not notified for RSS-synced TV video: {tstate}"
             assert tstate["opensubtitles_logins"] >= 1, f"OpenSubtitles user login not exercised: {tstate}"
 
             # 8. PIPE-ADOPT-SEED-01: Foreign qBittorrent multi-file torrent adoption (dry-run -> SHA-1 verify -> seeding -> daemon restart)
@@ -456,7 +489,7 @@ def main():
             cli_env = run_env.copy()
             cli_env["YARRR_URL"] = yarrr_url
             cli_env["YARRR_API_KEY"] = "conformance-owner-key"
-            for cli_args in (["version"], ["health"], ["media"], ["wanted", "missing"]):
+            for cli_args in (["version"], ["health"], ["media"], ["wanted", "missing"], ["watcher", "rss-sync"]):
                 cp = subprocess.run([*sut_argv, *cli_args], env=cli_env, capture_output=True, text=True, timeout=10, check=False)
                 assert cp.returncode == 0, f"CLI {cli_args} failed rc={cp.returncode}: {cp.stderr}"
 
@@ -493,6 +526,7 @@ def main():
                     "PIPE-FALLTHROUGH-01 (zip-slip poison -> blocklisted, zero library pollution)",
                     "PIPE-WATCHER-01 (announced future movie skipped; released missing movie found & watched)",
                     "PIPE-FAILOVER-RAR-01 (NNTP 430 -> encrypted RAR5 -> clean RAR5 pure-Go unpack -> import+NFO+.srt+Jellyfin)",
+                    "PIPE-RSS-SYNC-01 (query-less RSS sync -> Severance S01E01 local match + spin-off rejected -> import+NFO+.srt+Jellyfin)",
                     "PIPE-ADOPT-SEED-01 (foreign qBit torrent dry-run -> .partfile + 100% SHA-1 verify -> zero-dup seed -> survives daemon restart)",
                     "CLI + OpenAPI Schema Validation + External p95/RSS Benchmark Gate",
                     "MCP /mcp (13 tools, 4 resources)"

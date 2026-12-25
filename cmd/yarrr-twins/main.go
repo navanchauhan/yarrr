@@ -230,12 +230,19 @@ func main() {
 	cleanRAR := buildStoreRAR5(map[string][]byte{
 		"Inception.2010.1080p.BluRay.mkv": bytes.Repeat([]byte("INCEPTION-RAR5-USENET-VIDEO-"), 2048),
 	})
+	sevZIP, err := makeZIPBytes(map[string][]byte{
+		"Severance.S01E01.1080p.WEB-DL.mkv": bytes.Repeat([]byte("SEVERANCE-S01E01-RSS-VIDEO-"), 2048),
+	})
+	if err != nil {
+		panic(err)
+	}
 	encRAR := buildEncryptedRAR5()
 	articles := map[string][]byte{
 		"dune2-seg1@newsdemon.twin":          encodeYEnc("Dune.Part.Two.2024.zip", cleanZIP),
 		"zipslip-seg1@newsdemon.twin":        encodeYEnc("Evil.zip", slipZIP),
 		"inception-enc-rar@newsdemon.twin":   encodeYEnc("Inception.2010.Encrypted.rar", encRAR),
 		"inception-clean-rar@newsdemon.twin": encodeYEnc("Inception.2010.Clean.rar", cleanRAR),
+		"severance-s01e01@newsdemon.twin":    encodeYEnc("Severance.S01E01.zip", sevZIP),
 	}
 	srvTLS, err := selfSignedServerTLS()
 	if err != nil {
@@ -504,7 +511,26 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/indexers/newznab/nzbgeek/api", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/xml")
 		q := strings.ToLower(r.URL.Query().Get("q"))
+		tParam := strings.ToLower(r.URL.Query().Get("t"))
 		tmdbID := r.URL.Query().Get("tmdbid")
+		tvdbID := r.URL.Query().Get("tvdbid")
+		// Query-less True RSS Sync feed (PIPE-RSS-SYNC-01)
+		if q == "" && tmdbID == "" && tvdbID == "" && tParam == "tvsearch" {
+			_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+<item>
+  <title>Severance.Behind.the.Scenes.S01E01.1080p.WEB-DL.x264-TRAP</title>
+  <guid>nzbgeek-severance-spinoff-trap</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-severance-s01e01.nzb?apikey=CANARY-NZBGEEK-SECRET-999" length="1100000000" type="application/x-nzb"/>
+</item>
+<item>
+  <title>Severance.S01E01.1080p.WEB-DL.x264-GROUP</title>
+  <guid>nzbgeek-severance-s01e01-rss</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-severance-s01e01.nzb?apikey=CANARY-NZBGEEK-SECRET-999" length="1100000000" type="application/x-nzb"/>
+</item>
+</channel></rss>`, st.baseURL, st.baseURL)
+			return
+		}
 		if tmdbID == "27205" || strings.Contains(q, "inception") {
 			_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel>
@@ -559,6 +585,10 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/indexers/nzb/nzbgeek-inception-clean-rar.nzb", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/x-nzb")
 		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Inception Clean"><groups><group>alt.binaries.movies</group></groups><segments><segment bytes="4096" number="1">inception-clean-rar@newsdemon.twin</segment></segments></file></nzb>`))
+	})
+	mux.HandleFunc("/indexers/nzb/nzbgeek-severance-s01e01.nzb", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-nzb")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><nzb><file poster="twin" subject="Severance S01E01"><groups><group>alt.binaries.tv</group></groups><segments><segment bytes="4096" number="1">severance-s01e01@newsdemon.twin</segment></segments></file></nzb>`))
 	})
 	mux.HandleFunc("/indexers/native/tpb/q.php", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
