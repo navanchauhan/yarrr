@@ -85,6 +85,9 @@ func ParseTitle(title string) Parsed {
 }
 
 func tokenizeNormalized(s string) []string {
+	// ADV-18: Strip apostrophes before splitting so "Philosopher's" == "Philosophers".
+	s = strings.ReplaceAll(s, "'", "")
+	s = strings.ReplaceAll(s, "\u2019", "")
 	clean := reNonAlnum.ReplaceAllString(strings.ToLower(s), " ")
 	return strings.Fields(clean)
 }
@@ -151,6 +154,21 @@ func TitleMatches(targetTitle, releaseTitle string) bool {
 		return true
 	}
 	return isTitleBoundaryToken(next)
+}
+
+// TitleMatchesAny returns true when releaseTitle matches the primary title or any official alias (ADV-18).
+func TitleMatchesAny(titles []string, releaseTitle string) bool {
+	hasAny := false
+	for _, t := range titles {
+		if strings.TrimSpace(t) == "" {
+			continue
+		}
+		hasAny = true
+		if TitleMatches(t, releaseTitle) {
+			return true
+		}
+	}
+	return !hasAny
 }
 
 var defaultPoisonExts = []string{".exe", ".bat", ".cmd", ".scr", ".msi", ".lnk", ".vbs", ".ps1", ".sh", ".com", ".pif"}

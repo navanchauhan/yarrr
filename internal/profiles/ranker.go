@@ -60,6 +60,7 @@ type Candidate struct {
 type RankRequest struct {
 	MediaType          domain.MediaType
 	Title              string
+	AlternateTitles    []string
 	Year               int
 	Season             int
 	Episode            int
@@ -147,9 +148,14 @@ func EvaluateAndRank(profile domain.MediaProfile, req RankRequest, candidates []
 				continue
 			}
 		}
-		if req.Title != "" && !release.TitleMatches(req.Title, c.Title) {
-			rejected = append(rejected, RejectedRelease{ReleaseID: c.ReleaseID, Title: c.Title, Reason: "title_mismatch"})
-			continue
+		if req.Title != "" {
+			allTitles := make([]string, 0, 1+len(req.AlternateTitles))
+			allTitles = append(allTitles, req.Title)
+			allTitles = append(allTitles, req.AlternateTitles...)
+			if !release.TitleMatchesAny(allTitles, c.Title) {
+				rejected = append(rejected, RejectedRelease{ReleaseID: c.ReleaseID, Title: c.Title, Reason: "title_mismatch"})
+				continue
+			}
 		}
 		if req.MediaType == domain.MediaTypeMovie && req.Year > 0 && parsed.Year > 0 {
 			diff := parsed.Year - req.Year

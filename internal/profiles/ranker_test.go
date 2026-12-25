@@ -142,3 +142,36 @@ func TestStallTimeouts(t *testing.T) {
 		t.Fatalf("expected no_progress_stall, got stalled=%v reason=%s", stalled, reason)
 	}
 }
+
+func TestSeriesAliasAndApostropheMatching_ADV18(t *testing.T) {
+	prof := domain.DefaultHD2GBHrProfile()
+	cands := []profiles.Candidate{
+		{
+			ReleaseID: "nzb-hp-alias-e2",
+			Protocol:  domain.ProtocolUsenet,
+			Title:     "Harry.Potter.and.the.Philosophers.Stone.S01E02.The.Sorting.Hat.1080p.HEVC.x265-MeGusta",
+			SizeBytes: 900 * 1024 * 1024,
+		},
+		{
+			ReleaseID: "nzb-hp-spinoff-e2",
+			Protocol:  domain.ProtocolUsenet,
+			Title:     "Harry.Potter.Wizards.of.Baking.S01E02.1080p.HEVC.x265-MeGusta",
+			SizeBytes: 900 * 1024 * 1024,
+		},
+	}
+	ranked, rejected := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType:       domain.MediaTypeSeries,
+		Title:           "Harry Potter",
+		AlternateTitles: []string{"Harry Potter and the Philosopher's Stone"},
+		Year:            2026,
+		Season:          1,
+		Episode:         2,
+		RuntimeMinutes:  60,
+	}, cands)
+	if len(ranked) != 1 || ranked[0].ReleaseID != "nzb-hp-alias-e2" {
+		t.Fatalf("ADV-18 expected alias match accepted, got ranked=%+v rejected=%+v", ranked, rejected)
+	}
+	if len(rejected) != 1 || rejected[0].ReleaseID != "nzb-hp-spinoff-e2" || rejected[0].Reason != "title_mismatch" {
+		t.Fatalf("ADV-18 expected spin-off still rejected as title_mismatch, got rejected=%+v", rejected)
+	}
+}

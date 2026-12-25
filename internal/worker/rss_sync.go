@@ -165,6 +165,7 @@ func (wa *Watcher) RunRSSSync(ctx context.Context) (RSSSyncSummary, error) {
 				ranked, _ := profiles.EvaluateAndRank(prof, profiles.RankRequest{
 					MediaType:          domain.MediaTypeSeries,
 					Title:              item.Title,
+					AlternateTitles:    domain.ExtractAliases(item.MetadataJSON),
 					Year:               item.Year,
 					Season:             ep.SeasonNumber,
 					Episode:            ep.EpisodeNumber,

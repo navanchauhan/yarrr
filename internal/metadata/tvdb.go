@@ -27,6 +27,7 @@ type SeriesMetadata struct {
 	TVDBID         int               `json:"tvdb_id"`
 	IMDBID         string            `json:"imdb_id,omitempty"`
 	Title          string            `json:"title"`
+	Aliases        []string          `json:"aliases,omitempty"`
 	Year           int               `json:"year"`
 	RuntimeMinutes int               `json:"runtime_minutes"`
 	Overview       string            `json:"overview"`
@@ -213,6 +214,32 @@ func (c *TVDBClient) GetSeriesWithEpisodes(ctx context.Context, tvdbID int) (Ser
 		Year:           parseYear(info.FirstAired),
 		RuntimeMinutes: info.AverageRuntime,
 		Overview:       info.Overview,
+	}
+	// Best-effort fetch of TVDB English aliases from /series/{id}/extended (ADV-18).
+	var ext struct {
+		Data struct {
+			Aliases []struct {
+				Language string `json:"language"`
+				Name     string `json:"name"`
+			} `json:"aliases"`
+		} `json:"data"`
+	}
+	if err := c.doGet(ctx, fmt.Sprintf("/series/%d/extended", tvdbID), &ext); err == nil {
+		seen := map[string]bool{strings.ToLower(strings.TrimSpace(s.Title)): true}
+		for _, al := range ext.Data.Aliases {
+			name := strings.TrimSpace(al.Name)
+			if len(name) < 4 {
+				continue
+			}
+			if al.Language != "" && !strings.EqualFold(al.Language, "eng") {
+				continue
+			}
+			key := strings.ToLower(name)
+			if !seen[key] {
+				seen[key] = true
+				s.Aliases = append(s.Aliases, name)
+			}
+		}
 	}
 	for _, ep := range raw.Data.Episodes {
 		rt := 0
