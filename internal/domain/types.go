@@ -423,6 +423,9 @@ type AirVPNHealth struct {
 	BitTorrentAllowed bool        `json:"bittorrent_allowed"`
 	Server            string      `json:"server,omitempty"`
 	ForwardedPort     int         `json:"forwarded_port,omitempty"`
+	AutoHealEnabled   bool        `json:"auto_heal_enabled"`
+	AutoHealRotations int         `json:"auto_heal_rotations"`
+	LastHealthCheckAt *time.Time  `json:"last_health_check_at,omitempty"`
 }
 
 type UsenetHealth struct {

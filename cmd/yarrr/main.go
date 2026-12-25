@@ -32,7 +32,7 @@ import (
 	"github.com/navanchauhan/yarrr/internal/worker"
 )
 
-const Version = "0.4.2"
+const Version = "0.5.0"
 
 type runtimeOpts struct {
 	TwinMode bool // Localhost-only offline twin mode (loopback VPN backend + insecure localhost NNTP TLS + no external DHT)
@@ -83,6 +83,7 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory, opts ..
 		vpnAPI = airvpn.NewAPIClient(cfg.AirVPN.APIBaseURL, key, nil)
 	}
 	vpnMgr := airvpn.NewManager(cfg.AirVPN.Enabled, wgCfg, cfg.AirVPN.ForwardedPort, vpnAPI, tunnelFactory)
+	vpnMgr.ConfigureAutoHeal(cfg.AirVPN.AutoHeal, cfg.AirVPN.PreferredCountries)
 	btEngine := bittorrent.NewEngine(vpnMgr)
 
 	var usenetCli *usenet.Client
@@ -141,6 +142,7 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory, opts ..
 	})
 	relWatcher := worker.NewWatcher(st, catSvc, dlWorker, worker.WatcherConfig{
 		Enabled:                 cfg.Watcher.Enabled && !opt.TwinMode,
+		RSSSyncEnabled:          cfg.Watcher.RSSSyncEnabled,
 		MissingPollInterval:     time.Duration(cfg.Watcher.MissingPollIntervalSeconds) * time.Second,
 		MetadataRefreshInterval: time.Duration(cfg.Watcher.MetadataRefreshIntervalSeconds) * time.Second,
 		StartupDelay:            15 * time.Second,
@@ -227,9 +229,12 @@ func main() {
 			}
 		}
 
-		// Launch asynchronous background download & release-watcher workers
+		// Launch asynchronous background download, release-watcher, and AirVPN auto-heal workers
 		go app.Worker.Start(ctx)
 		go app.Watcher.Start(ctx)
+		if cfg.AirVPN.Enabled && cfg.AirVPN.AutoHeal && !opt.TwinMode {
+			go app.AirVPN.StartHealthLoop(ctx, time.Duration(cfg.AirVPN.HealthCheckIntervalSeconds)*time.Second)
+		}
 
 		srv := &http.Server{
 			Addr:              cfg.Server.ListenAddr,

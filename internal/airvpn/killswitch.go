@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"sync"
+	"time"
 
 	"github.com/navanchauhan/yarrr/internal/domain"
 )
@@ -37,17 +38,21 @@ type BitTorrentTransport interface {
 }
 
 type Manager struct {
-	mu            sync.RWMutex
-	enabled       bool
-	state         domain.AirVPNState
-	wgCfg         WireGuardConfig
-	serverName    string
-	forwardedPort int
-	backend       TunnelBackend
-	factory       TunnelFactory
-	apiClient     *APIClient
-	onTunnelDown  func()
-	onTunnelUp    func()
+	mu                 sync.RWMutex
+	enabled            bool
+	state              domain.AirVPNState
+	wgCfg              WireGuardConfig
+	serverName         string
+	forwardedPort      int
+	backend            TunnelBackend
+	factory            TunnelFactory
+	apiClient          *APIClient
+	onTunnelDown       func()
+	onTunnelUp         func()
+	autoHealEnabled    bool
+	autoHealRotations  int
+	lastHealthCheckAt  *time.Time
+	preferredCountries []string
 }
 
 func NewManager(enabled bool, wgCfg WireGuardConfig, forwardedPort int, apiClient *APIClient, factory TunnelFactory) *Manager {
@@ -77,6 +82,58 @@ func (m *Manager) SetOnTunnelUp(fn func()) {
 	m.mu.Unlock()
 }
 
+func (m *Manager) ConfigureAutoHeal(enabled bool, preferredCountries []string) {
+	m.mu.Lock()
+	m.autoHealEnabled = enabled
+	m.preferredCountries = append([]string(nil), preferredCountries...)
+	m.mu.Unlock()
+}
+
+// CheckHealthOnce verifies the AirVPN tunnel state and fail-closed auto-heals/rotates if down.
+func (m *Manager) CheckHealthOnce(ctx context.Context) domain.AirVPNHealth {
+	now := time.Now().UTC()
+	m.mu.Lock()
+	m.lastHealthCheckAt = &now
+	needsHeal := m.enabled && m.autoHealEnabled && (m.state != domain.AirVPNUp || m.backend == nil)
+	hasAPI := m.apiClient != nil
+	countries := append([]string(nil), m.preferredCountries...)
+	m.mu.Unlock()
+
+	if needsHeal {
+		if hasAPI {
+			if _, err := m.SelectBestServer(ctx, countries); err == nil {
+				m.mu.Lock()
+				m.autoHealRotations++
+				m.mu.Unlock()
+			}
+		} else {
+			if err := m.Connect(ctx); err == nil {
+				m.mu.Lock()
+				m.autoHealRotations++
+				m.mu.Unlock()
+			}
+		}
+	}
+	return m.Status()
+}
+
+// StartHealthLoop periodically runs fail-closed tunnel health checks and auto-rotates on sustained drops.
+func (m *Manager) StartHealthLoop(ctx context.Context, interval time.Duration) {
+	if interval <= 0 {
+		interval = 60 * time.Second
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			m.CheckHealthOnce(ctx)
+		}
+	}
+}
+
 func (m *Manager) Status() domain.AirVPNHealth {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -87,6 +144,9 @@ func (m *Manager) Status() domain.AirVPNHealth {
 		BitTorrentAllowed: allowed,
 		Server:            m.serverName,
 		ForwardedPort:     m.forwardedPort,
+		AutoHealEnabled:   m.autoHealEnabled,
+		AutoHealRotations: m.autoHealRotations,
+		LastHealthCheckAt: m.lastHealthCheckAt,
 	}
 }
 

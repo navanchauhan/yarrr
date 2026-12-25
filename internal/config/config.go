@@ -31,14 +31,16 @@ type AuthConfig struct {
 }
 
 type AirVPNConfig struct {
-	Enabled              bool     `json:"enabled"`
-	FailClosed           bool     `json:"fail_closed"`
-	WireGuardConfigPath  string   `json:"wireguard_config_path"`
-	ForwardedPort        int      `json:"forwarded_port"`
-	APIKeyEnv            string   `json:"api_key_env"`
-	APIBaseURL           string   `json:"api_base_url,omitempty"`
-	AutoSelectBestServer bool     `json:"auto_select_best_server"`
-	PreferredCountries   []string `json:"preferred_countries"`
+	Enabled                    bool     `json:"enabled"`
+	FailClosed                 bool     `json:"fail_closed"`
+	WireGuardConfigPath        string   `json:"wireguard_config_path"`
+	ForwardedPort              int      `json:"forwarded_port"`
+	APIKeyEnv                  string   `json:"api_key_env"`
+	APIBaseURL                 string   `json:"api_base_url,omitempty"`
+	AutoSelectBestServer       bool     `json:"auto_select_best_server"`
+	AutoHeal                   bool     `json:"auto_heal"`
+	HealthCheckIntervalSeconds int      `json:"health_check_interval_seconds"`
+	PreferredCountries         []string `json:"preferred_countries"`
 }
 
 type UsenetServerConfig struct {
@@ -93,6 +95,8 @@ type ProvidersConfig struct {
 
 type WatcherConfig struct {
 	Enabled                        bool `json:"enabled"`
+	RSSSyncEnabled                 bool `json:"rss_sync_enabled"`
+	RSSPollIntervalSeconds         int  `json:"rss_poll_interval_seconds"`
 	MissingPollIntervalSeconds     int  `json:"missing_poll_interval_seconds"`
 	MetadataRefreshIntervalSeconds int  `json:"metadata_refresh_interval_seconds"`
 	AutoFailover                   bool `json:"auto_failover"`
@@ -128,10 +132,12 @@ func Default() Config {
 			},
 		},
 		AirVPN: AirVPNConfig{
-			Enabled:              true,
-			FailClosed:           true,
-			AutoSelectBestServer: true,
-			APIKeyEnv:            "YARRR_AIRVPN_API_KEY",
+			Enabled:                    true,
+			FailClosed:                 true,
+			AutoSelectBestServer:       true,
+			AutoHeal:                   true,
+			HealthCheckIntervalSeconds: 60,
+			APIKeyEnv:                  "YARRR_AIRVPN_API_KEY",
 		},
 		Usenet: UsenetConfig{
 			RouteUsenetViaVPN: false,
@@ -153,6 +159,8 @@ func Default() Config {
 		},
 		Watcher: WatcherConfig{
 			Enabled:                        true,
+			RSSSyncEnabled:                 true,
+			RSSPollIntervalSeconds:         900,
 			MissingPollIntervalSeconds:     900,
 			MetadataRefreshIntervalSeconds: 21600,
 			AutoFailover:                   true,

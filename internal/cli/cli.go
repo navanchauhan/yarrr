@@ -100,6 +100,9 @@ func RunClientCommand(args []string, opts Options) int {
 		}
 		return do(http.MethodGet, "/api/v1/wanted/missing", nil)
 	case "watcher":
+		if len(args) > 1 && args[1] == "rss-sync" {
+			return do(http.MethodPost, "/api/v1/watcher/rss-sync", map[string]any{})
+		}
 		return do(http.MethodPost, "/api/v1/watcher/run", map[string]any{"refresh_metadata": true})
 	case "adopt-torrents":
 		fs := flag.NewFlagSet("adopt-torrents", flag.ContinueOnError)

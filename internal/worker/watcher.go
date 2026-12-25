@@ -13,6 +13,7 @@ import (
 
 type WatcherConfig struct {
 	Enabled                 bool
+	RSSSyncEnabled          bool
 	MissingPollInterval     time.Duration
 	MetadataRefreshInterval time.Duration
 	StartupDelay            time.Duration
@@ -72,6 +73,9 @@ func (wa *Watcher) Start(ctx context.Context) {
 	defer ticker.Stop()
 
 	for {
+		if wa.cfg.RSSSyncEnabled {
+			_, _ = wa.RunRSSSync(ctx)
+		}
 		_, _ = wa.RunOnce(ctx, false)
 		select {
 		case <-ctx.Done():

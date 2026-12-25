@@ -77,6 +77,189 @@ func (a *Aggregator) SearchAll(ctx context.Context, list []domain.Indexer, q Sea
 	return results, errs
 }
 
+// FetchRecentRSS pulls the latest uploads feed in O(indexers) requests (no per-item queries)
+// for True RSS Sync (RULING-08), strictly skipping disabled indexers such as LimeTorrents.
+func (a *Aggregator) FetchRecentRSS(ctx context.Context, list []domain.Indexer) ([]profiles.Candidate, int, map[string]error) {
+	var (
+		mu      sync.Mutex
+		wg      sync.WaitGroup
+		results []profiles.Candidate
+		polled  int
+		errs    = make(map[string]error)
+	)
+
+	for _, idx := range list {
+		if !idx.Enabled {
+			continue
+		}
+		switch idx.Kind {
+		case "newznab", "torznab", "rss", "native_yts":
+		default:
+			continue
+		}
+		polled++
+		wg.Add(1)
+		go func(idx domain.Indexer) {
+			defer wg.Done()
+			timeout := time.Duration(idx.TimeoutMS) * time.Millisecond
+			if timeout <= 0 {
+				timeout = 15 * time.Second
+			}
+			ictx, cancel := context.WithTimeout(ctx, timeout)
+			defer cancel()
+
+			var all []profiles.Candidate
+			var firstErr error
+			switch idx.Kind {
+			case "newznab", "torznab":
+				for _, mt := range []domain.MediaType{domain.MediaTypeMovie, domain.MediaTypeSeries} {
+					cands, err := a.fetchRSSFeedMode(ictx, idx, mt)
+					if err != nil && firstErr == nil {
+						firstErr = err
+						continue
+					}
+					all = append(all, cands...)
+				}
+			case "rss":
+				all, firstErr = a.searchXMLFeed(ictx, idx, SearchQuery{})
+			case "native_yts":
+				all, firstErr = a.fetchYTSRecent(ictx, idx)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if firstErr != nil && len(all) == 0 {
+				errs[idx.ID] = firstErr
+				return
+			}
+			results = append(results, all...)
+		}(idx)
+	}
+	wg.Wait()
+	return results, polled, errs
+}
+
+func (a *Aggregator) fetchRSSFeedMode(ctx context.Context, idx domain.Indexer, mediaType domain.MediaType) ([]profiles.Candidate, error) {
+	u, err := url.Parse(idx.BaseURL)
+	if err != nil {
+		return nil, err
+	}
+	params := u.Query()
+	if mediaType == domain.MediaTypeSeries {
+		params.Set("t", "tvsearch")
+	} else {
+		params.Set("t", "movie")
+	}
+	params.Set("limit", "100")
+	if key := a.ResolveSecret(idx.SecretRef); key != "" {
+		params.Set("apikey", key)
+	}
+	u.RawQuery = params.Encode()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := a.HTTPClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return nil, fmt.Errorf("rss %s HTTP %d", idx.Name, resp.StatusCode)
+	}
+	var doc rssDocument
+	if err := xml.NewDecoder(resp.Body).Decode(&doc); err != nil {
+		return nil, fmt.Errorf("decode rss xml %s: %w", idx.Name, err)
+	}
+	out := make([]profiles.Candidate, 0, len(doc.Channel.Items))
+	for i, it := range doc.Channel.Items {
+		relID := it.GUID
+		if relID == "" {
+			relID = fmt.Sprintf("%s-rss-%d", idx.ID, i)
+		}
+		dlURL := it.Enclosure.URL
+		if dlURL == "" {
+			dlURL = it.Link
+		}
+		c := profiles.Candidate{
+			ReleaseID:   relID,
+			IndexerID:   idx.ID,
+			Protocol:    idx.Protocol,
+			Title:       strings.TrimSpace(it.Title),
+			SizeBytes:   it.Enclosure.Length,
+			DownloadURL: domain.SanitizeDownloadURL(dlURL),
+		}
+		for _, attr := range it.Attrs {
+			switch strings.ToLower(attr.Name) {
+			case "size":
+				if v, err := strconv.ParseInt(attr.Value, 10, 64); err == nil && v > 0 {
+					c.SizeBytes = v
+				}
+			case "seeders":
+				if v, err := strconv.Atoi(attr.Value); err == nil {
+					c.Seeders = &v
+				}
+			case "infohash":
+				c.InfoHash = strings.ToLower(attr.Value)
+			case "password":
+				c.PasswordProtected = attr.Value == "1" || strings.EqualFold(attr.Value, "true")
+			}
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+func (a *Aggregator) fetchYTSRecent(ctx context.Context, idx domain.Indexer) ([]profiles.Candidate, error) {
+	base := strings.TrimRight(idx.BaseURL, "/")
+	endpoint := fmt.Sprintf("%s/list_movies.json?sort_by=date_added&limit=30", base)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := a.HTTPClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return nil, fmt.Errorf("native_yts rss HTTP %d", resp.StatusCode)
+	}
+	var doc ytsResponse
+	if err := json.NewDecoder(resp.Body).Decode(&doc); err != nil {
+		return nil, fmt.Errorf("decode native_yts rss: %w", err)
+	}
+	var out []profiles.Candidate
+	for _, m := range doc.Data.Movies {
+		for _, t := range m.Torrents {
+			seeds := t.Seeds
+			ih := strings.ToLower(t.Hash)
+			typeLabel := t.Type
+			if len(typeLabel) > 0 {
+				typeLabel = strings.ToUpper(typeLabel[:1]) + strings.ToLower(typeLabel[1:])
+			}
+			title := fmt.Sprintf("%s.%d.%s.%s.YTS", strings.ReplaceAll(m.Title, " ", "."), m.Year, t.Quality, typeLabel)
+			dlURL := t.URL
+			if dlURL == "" && ih != "" {
+				dlURL = fmt.Sprintf("magnet:?xt=urn:btih:%s&dn=%s", ih, url.QueryEscape(title))
+			}
+			out = append(out, profiles.Candidate{
+				ReleaseID:   "yts-" + ih,
+				IndexerID:   idx.ID,
+				Protocol:    domain.ProtocolBitTorrent,
+				Title:       title,
+				Resolution:  t.Quality,
+				SizeBytes:   t.SizeBytes,
+				Seeders:     &seeds,
+				InfoHash:    ih,
+				DownloadURL: domain.SanitizeDownloadURL(dlURL),
+				Files:       t.Files,
+			})
+		}
+	}
+	return out, nil
+}
+
 func (a *Aggregator) searchOne(ctx context.Context, idx domain.Indexer, q SearchQuery) ([]profiles.Candidate, error) {
 	switch idx.Kind {
 	case "newznab", "torznab", "rss":

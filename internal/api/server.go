@@ -94,6 +94,7 @@ func (s *Server) registerRoutes() {
 	s.mux.Handle("GET /api/v1/wanted/missing", s.protect("yarrr:read", s.handleWantedMissing))
 	s.mux.Handle("GET /api/v1/wanted/cutoff", s.protect("yarrr:read", s.handleWantedCutoff))
 	s.mux.Handle("POST /api/v1/watcher/run", s.protect("yarrr:write", s.handleWatcherRun))
+	s.mux.Handle("POST /api/v1/watcher/rss-sync", s.protect("yarrr:write", s.handleWatcherRSSSync))
 
 	s.mux.Handle("POST /api/v1/collections", s.protect("yarrr:write", s.handleAddCollection))
 
@@ -608,6 +609,19 @@ func (s *Server) handleWatcherRun(w http.ResponseWriter, r *http.Request) {
 	sum, err := s.svc.Watcher.RunOnce(r.Context(), body.RefreshMetadata)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "watcher_error", domain.RedactSecrets(err.Error()), true)
+		return
+	}
+	writeJSON(w, http.StatusOK, sum)
+}
+
+func (s *Server) handleWatcherRSSSync(w http.ResponseWriter, r *http.Request) {
+	if s.svc.Watcher == nil {
+		writeError(w, http.StatusServiceUnavailable, "watcher_unavailable", "release watcher not configured", true)
+		return
+	}
+	sum, err := s.svc.Watcher.RunRSSSync(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "rss_sync_error", domain.RedactSecrets(err.Error()), true)
 		return
 	}
 	writeJSON(w, http.StatusOK, sum)

@@ -521,6 +521,7 @@ func (s *Server) handleToolCall(ctx context.Context, req rpcRequest) rpcResponse
 		}
 	case "yarrr_watcher_trigger":
 		var args struct {
+			Mode           string `json:"mode"`
 			MediaItemID    string `json:"media_item_id"`
 			EpisodeID      string `json:"episode_id"`
 			ApproveUpgrade bool   `json:"approve_upgrade"`
@@ -542,7 +543,11 @@ func (s *Server) handleToolCall(ctx context.Context, req rpcRequest) rpcResponse
 				err = fmt.Errorf("release watcher unavailable")
 				break
 			}
-			out, err = s.deps.Watcher.RunOnce(ctx, true)
+			if args.Mode == "rss_sync" {
+				out, err = s.deps.Watcher.RunRSSSync(ctx)
+			} else {
+				out, err = s.deps.Watcher.RunOnce(ctx, true)
+			}
 		}
 	case "yarrr_torrents_adopt":
 		if s.deps.Worker == nil {
