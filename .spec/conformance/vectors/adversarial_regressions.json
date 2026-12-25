@@ -67,6 +67,22 @@
       "description": "Foreign torrent adoption rejects a 1-byte tampered library file via 100% SHA-1 piece verification, rolls back any temporary partfile, and never deletes foreign source files",
       "input": { "tampered_byte_in_library": true, "verify_pieces": true },
       "expected": { "adoption_rejected": true, "error_kind": "sha1_verification_failed", "foreign_source_untouched": true }
+    },
+    {
+      "id": "ADV-12",
+      "description": "Exact title boundary matching rejects spin-offs/sequels sharing a title prefix (e.g. 'Harry Potter Wizards of Baking S01E01' rejected for series 'Harry Potter'; 'Dune Part Two 2024' rejected for movie 'Dune')",
+      "input": {
+        "series_title": "Harry Potter",
+        "bad_series_release": "Harry.Potter.Wizards.of.Baking.S01E01.1080p.HEVC.x265-MeGusta",
+        "good_series_release": "Harry.Potter.2026.S01E01.1080p.WEB-DL",
+        "movie_title": "Dune",
+        "bad_movie_release": "Dune.Part.Two.2024.1080p.BluRay"
+      },
+      "expected": {
+        "bad_series_reason": "title_mismatch",
+        "good_series_accepted": true,
+        "bad_movie_reason": "title_mismatch"
+      }
     }
   ]
 }
