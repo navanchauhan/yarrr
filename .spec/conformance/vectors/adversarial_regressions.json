@@ -147,6 +147,22 @@
         ]
       },
       "expected": { "top_ranked_size_mb": 180 }
+    },
+    {
+      "id": "ADV-21",
+      "description": "Original-language-aware audio filtering (RULING-09): English-original titles reject foreign-only dubs (Castellano, German, French); non-English-original titles (e.g. Japanese anime, Ukrainian/Spanish shows) accept native-language releases (fetching English subtitles on import) while still rejecting third-party dubs",
+      "input": {
+        "jpn_show_native_release": "Food.Wars.S01E01.1080p.BluRay.Japanese.x265",
+        "jpn_show_third_party_dub": "Food.Wars.S01E01.1080p.BluRay.German.x265",
+        "spa_show_native_release": "Money.Heist.S01E01.1080p.WEB-DL.Castellano",
+        "eng_show_spanish_dub": "The.Simpsons.S16E12.1080p.HDTV.Castellano"
+      },
+      "expected": {
+        "jpn_native_accepted": true,
+        "jpn_third_party_reason": "foreign_language",
+        "spa_native_accepted": true,
+        "eng_spanish_reason": "foreign_language"
+      }
     }
   ]
 }

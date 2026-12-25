@@ -33,3 +33,7 @@ Append-only log. Exactly 3 lines per ruling (`Context`, `Decision`, `Revisit tri
 - **RULING-08 (True RSS Sync & AirVPN Auto-Heal):** Scaling release monitoring across large libraries at constant indexer API cost and maintaining resilient AirVPN connectivity.
   - Decision: Run True RSS Sync every 15 min (1 feed pull per enabled indexer, matched locally in memory against all monitored missing movies, aired episodes, and opt-in upgrades) alongside bounded targeted searches; run a periodic fail-closed AirVPN tunnel health monitor that auto-rotates via `SelectBestServer` on sustained tunnel degradation.
   - Revisit trigger: Owner disables RSS sync or adds push-based indexer webhooks.
+
+- **RULING-09 (Original-Audio & English-Subtitle Policy):** Preventing unwanted foreign dubs while preserving authentic native audio on international titles.
+  - Decision: Default to English audio (rejecting foreign-only dubs unless Multi/Dual/English is present); when a title's TMDB/TVDB `original_language` is non-English, allow releases in that native language (still rejecting third-party dubs) and fetch English subtitles via OpenSubtitles.
+  - Revisit trigger: Owner requests per-profile multi-language dub or subtitle overrides.
