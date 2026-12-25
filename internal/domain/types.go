@@ -177,9 +177,10 @@ type TorrentHygiene struct {
 }
 
 type ProfileExtensions struct {
-	CodecScores map[string]int `json:"codec_scores"`
-	HDRScores   map[string]int `json:"hdr_scores"`
-	AudioScores map[string]int `json:"audio_scores"`
+	CodecScores    map[string]int `json:"codec_scores"`
+	HDRScores      map[string]int `json:"hdr_scores"`
+	AudioScores    map[string]int `json:"audio_scores"`
+	PreferSmallest bool           `json:"prefer_smallest,omitempty"`
 }
 
 type MediaProfile struct {

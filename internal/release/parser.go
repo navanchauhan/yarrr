@@ -8,8 +8,8 @@ import (
 )
 
 var (
-	reSeasonEp   = regexp.MustCompile(`(?i)\bS(\d{1,2})E(\d{1,2})\b`)
-	reAltEp      = regexp.MustCompile(`(?i)\b(\d{1,2})x(\d{2})\b`)
+	reSeasonEp   = regexp.MustCompile(`(?i)\bS(\d{1,2})[._-]?E(\d{1,3})\b`)
+	reAltEp      = regexp.MustCompile(`(?i)\b(\d{1,2})x(\d{2,3})\b`)
 	reSeasonOnly = regexp.MustCompile(`(?i)\b(?:S\d{1,2}\b|Season[\s._-]*\d{1,2}\b|Complete[\s._-]*Series\b)`)
 	reYear       = regexp.MustCompile(`\b(19\d{2}|20\d{2})\b`)
 	reNonAlnum   = regexp.MustCompile(`[^a-z0-9]+`)
@@ -202,4 +202,36 @@ func CheckPoison(files []string, passwordProtected bool, poisonExts []string) (b
 		}
 	}
 	return false, ""
+}
+
+var foreignOnlyTokens = map[string]bool{
+	"castellano": true, "espanol": true, "spanish": true, "temporada": true,
+	"german": true, "deutsch": true, "french": true, "truefrench": true, "vostfr": true,
+	"italian": true, "italiano": true, "russian": true, "polish": true,
+	"turkish": true, "latam": true, "latino": true, "portuguese": true, "dublado": true,
+	"dutch": true, "swedish": true, "danish": true, "norwegian": true, "finnish": true,
+	"czech": true, "hungarian": true, "subesp": true, "subita": true, "subfr": true,
+}
+
+var englishAudioTokens = map[string]bool{
+	"eng": true, "english": true, "multi": true, "dual": true,
+}
+
+// IsForeignOnlyRelease returns true when a release title explicitly indicates a non-English dub/release
+// without Multi/Dual/English audio (ADV-19).
+func IsForeignOnlyRelease(releaseTitle, targetTitle string) bool {
+	targetSet := map[string]bool{}
+	for _, t := range tokenizeNormalized(targetTitle) {
+		targetSet[t] = true
+	}
+	hasForeign := false
+	for _, tok := range tokenizeNormalized(releaseTitle) {
+		if englishAudioTokens[tok] {
+			return false
+		}
+		if foreignOnlyTokens[tok] && !targetSet[tok] {
+			hasForeign = true
+		}
+	}
+	return hasForeign
 }

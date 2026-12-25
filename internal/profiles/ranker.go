@@ -168,6 +168,11 @@ func EvaluateAndRank(profile domain.MediaProfile, req RankRequest, candidates []
 			rejected = append(rejected, RejectedRelease{ReleaseID: c.ReleaseID, Title: c.Title, Reason: "year_mismatch"})
 			continue
 		}
+		// ADV-19: Reject foreign-only non-English releases (Castellano, German, French, VOSTFR, etc.)
+		if release.IsForeignOnlyRelease(c.Title, req.Title) {
+			rejected = append(rejected, RejectedRelease{ReleaseID: c.ReleaseID, Title: c.Title, Reason: "foreign_language"})
+			continue
+		}
 
 		// Poison & password check on sight.
 		if profile.TorrentHygiene.RejectPoisonFiles {
@@ -199,6 +204,14 @@ func EvaluateAndRank(profile domain.MediaProfile, req RankRequest, candidates []
 			})
 			continue
 		}
+		if profile.Extensions.PreferSmallest && c.SizeBytes > 0 && sizeMB < 40.0 {
+			rejected = append(rejected, RejectedRelease{
+				ReleaseID: c.ReleaseID,
+				Title:     c.Title,
+				Reason:    "below_min_size",
+			})
+			continue
+		}
 
 		// Resolution eligibility: primary or fallback only.
 		isPrimary := strings.EqualFold(c.Resolution, profile.PrimaryResolution)
@@ -217,7 +230,8 @@ func EvaluateAndRank(profile domain.MediaProfile, req RankRequest, candidates []
 		valid = append(valid, c)
 	}
 
-	// 4K (fallback) ONLY when zero valid primary (1080p) releases exist.
+	// 4K (fallback) ONLY when zero valid primary (1080p) releases exist — unless prefer_smallest
+	// is enabled to let compact 720p and 1080p releases compete directly on size (ADV-20).
 	hasPrimary := false
 	for _, c := range valid {
 		if strings.EqualFold(c.Resolution, profile.PrimaryResolution) {
@@ -227,7 +241,7 @@ func EvaluateAndRank(profile domain.MediaProfile, req RankRequest, candidates []
 	}
 	var eligible []Candidate
 	for _, c := range valid {
-		if hasPrimary && !strings.EqualFold(c.Resolution, profile.PrimaryResolution) {
+		if !profile.Extensions.PreferSmallest && hasPrimary && !strings.EqualFold(c.Resolution, profile.PrimaryResolution) {
 			rejected = append(rejected, RejectedRelease{ReleaseID: c.ReleaseID, Title: c.Title, Reason: "primary_resolution_available"})
 			continue
 		}
@@ -241,6 +255,24 @@ func EvaluateAndRank(profile domain.MediaProfile, req RankRequest, candidates []
 	}
 
 	sort.SliceStable(ranked, func(i, j int) bool {
+		if profile.Extensions.PreferSmallest {
+			// ADV-20: Usenet strictly first, then smallest known size_bytes (unknown 0 sorted last).
+			ui := profile.SourcePriority.PreferUsenetOverBitTorrent && ranked[i].Protocol == domain.ProtocolUsenet
+			uj := profile.SourcePriority.PreferUsenetOverBitTorrent && ranked[j].Protocol == domain.ProtocolUsenet
+			if ui != uj {
+				return ui
+			}
+			siBytes, sjBytes := ranked[i].SizeBytes, ranked[j].SizeBytes
+			if siBytes == 0 {
+				siBytes = 1 << 62
+			}
+			if sjBytes == 0 {
+				sjBytes = 1 << 62
+			}
+			if siBytes != sjBytes {
+				return siBytes < sjBytes
+			}
+		}
 		if ranked[i].Score != ranked[j].Score {
 			return ranked[i].Score > ranked[j].Score
 		}

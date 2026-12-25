@@ -175,3 +175,57 @@ func TestSeriesAliasAndApostropheMatching_ADV18(t *testing.T) {
 		t.Fatalf("ADV-18 expected spin-off still rejected as title_mismatch, got rejected=%+v", rejected)
 	}
 }
+
+func TestDottedEpisodeForeignRejectAndPreferSmallest_ADV19_ADV20(t *testing.T) {
+	prof := domain.DefaultHD2GBHrProfile()
+	prof.PrimaryResolution = "720p"
+	prof.FallbackResolutions = []string{"1080p"}
+	prof.Extensions.PreferSmallest = true
+
+	cands := []profiles.Candidate{
+		{
+			ReleaseID: "nzb-large-1080",
+			Protocol:  domain.ProtocolUsenet,
+			Title:     "Community.S02E01.1080p.BluRay.x264-GROUP",
+			SizeBytes: 500 * 1024 * 1024,
+		},
+		{
+			ReleaseID: "nzb-tiny-720",
+			Protocol:  domain.ProtocolUsenet,
+			Title:     "Community.S02E01.720p.HEVC.x265-MeGusta",
+			SizeBytes: 180 * 1024 * 1024,
+		},
+		{
+			ReleaseID: "nzb-mid-1080",
+			Protocol:  domain.ProtocolUsenet,
+			Title:     "Community.S02E01.1080p.HEVC.x265-MeGusta",
+			SizeBytes: 310 * 1024 * 1024,
+		},
+		{
+			ReleaseID: "nzb-spanish",
+			Protocol:  domain.ProtocolUsenet,
+			Title:     "Community.S02E01.1080p.HDTV.Castellano",
+			SizeBytes: 150 * 1024 * 1024,
+		},
+		{
+			ReleaseID: "nzb-dotted-dual",
+			Protocol:  domain.ProtocolUsenet,
+			Title:     "Community.S02.E01.720p.WEB-DL.DUAL.ENG.SPA",
+			SizeBytes: 220 * 1024 * 1024,
+		},
+	}
+	ranked, rejected := profiles.EvaluateAndRank(prof, profiles.RankRequest{
+		MediaType:      domain.MediaTypeSeries,
+		Title:          "Community",
+		Year:           2009,
+		Season:         2,
+		Episode:        1,
+		RuntimeMinutes: 25,
+	}, cands)
+	if len(ranked) != 4 || ranked[0].ReleaseID != "nzb-tiny-720" || ranked[1].ReleaseID != "nzb-dotted-dual" {
+		t.Fatalf("ADV-19/20 unexpected ranking: ranked=%+v rejected=%+v", ranked, rejected)
+	}
+	if len(rejected) != 1 || rejected[0].ReleaseID != "nzb-spanish" || rejected[0].Reason != "foreign_language" {
+		t.Fatalf("ADV-19 expected Spanish release rejected as foreign_language, got %+v", rejected)
+	}
+}
