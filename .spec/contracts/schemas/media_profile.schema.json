@@ -70,7 +70,8 @@
       "properties": {
         "codec_scores": { "type": "object" },
         "hdr_scores": { "type": "object" },
-        "audio_scores": { "type": "object" }
+        "audio_scores": { "type": "object" },
+        "prefer_smallest": { "type": "boolean", "default": false }
       }
     }
   }
