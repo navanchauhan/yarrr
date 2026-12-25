@@ -83,6 +83,12 @@
         "good_series_accepted": true,
         "bad_movie_reason": "title_mismatch"
       }
+    },
+    {
+      "id": "ADV-13",
+      "description": "OpenSubtitles REST API v1 requests (/login, /subtitles, /download) MUST include Accept: application/json (omitting Accept triggers HTTP 503 on live OpenSubtitles /download) and honor /login base_url when returned",
+      "input": { "endpoint": "/opensubtitles/download", "accept_header_missing": true },
+      "expected": { "missing_accept_status": 503, "with_accept_json_status": 200 }
     }
   ]
 }
