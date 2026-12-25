@@ -161,9 +161,51 @@ func SafeExtractZIP(zipPath, destDir string, maxBytes int64) ([]string, error) {
 	return extracted, nil
 }
 
+// normalizeRARVolumeNames fixes inconsistent poster zero-padding such as part01.rar..part09.rar
+// followed by part010.rar..part014.rar so rardecode/v2 finds every volume seamlessly.
+func normalizeRARVolumeNames(firstRarPath string) {
+	base := filepath.Base(firstRarPath)
+	m := rePartRAR.FindStringSubmatchIndex(base)
+	if len(m) != 4 {
+		return
+	}
+	prefix := base[:m[0]]
+	firstDigits := base[m[2]:m[3]]
+	width := len(firstDigits)
+	dir := filepath.Dir(firstRarPath)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		sm := rePartRAR.FindStringSubmatchIndex(name)
+		if len(sm) != 4 || !strings.EqualFold(name[:sm[0]], prefix) {
+			continue
+		}
+		digits := name[sm[2]:sm[3]]
+		n, err := strconv.Atoi(digits)
+		if err != nil || n <= 1 {
+			continue
+		}
+		wantDigits := fmt.Sprintf("%0*d", width, n)
+		if digits != wantDigits {
+			oldP := filepath.Join(dir, name)
+			newP := filepath.Join(dir, name[:sm[2]]+wantDigits+name[sm[3]:])
+			if _, statErr := os.Stat(newP); os.IsNotExist(statErr) {
+				_ = os.Rename(oldP, newP)
+			}
+		}
+	}
+}
+
 // SafeExtractRAR extracts single- or multi-volume RAR4/RAR5 archives strictly within destDir using pure Go.
 // Rejects encrypted headers/files, symlinks, path traversal, poison files, and size limit abuse.
 func SafeExtractRAR(rarPath, destDir string, maxBytes int64) ([]string, error) {
+	normalizeRARVolumeNames(rarPath)
 	if maxBytes <= 0 {
 		maxBytes = DefaultMaxExtractBytes
 	}

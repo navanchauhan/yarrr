@@ -199,3 +199,74 @@ func TestMultipartYEncPCRC32AndGlobalConnCap_ADV14(t *testing.T) {
 		t.Fatalf("expected 0 leaked NNTP connections, got %d", active)
 	}
 }
+
+func TestObfuscatedMultiFileNZBSubjectNames_ADV16(t *testing.T) {
+	srvTLS, cliTLS := selfSignedTLSConfig(t)
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", srvTLS)
+	if err != nil {
+		t.Fatalf("tls listen: %v", err)
+	}
+	defer ln.Close()
+
+	vol1 := bytes.Repeat([]byte("RAR-VOL-ONE-DATA-"), 1024)
+	vol2 := bytes.Repeat([]byte("RAR-VOL-TWO-DATA-"), 1024)
+	mid1 := int64(len(vol1) / 2)
+	mid2 := int64(len(vol2) / 2)
+	// Both RAR volumes share the EXACT SAME obfuscated yEnc name="tt49i0pr7xd1dqw"!
+	articles := map[string][]byte{
+		"obf-v1-p1@newsdemon.twin": usenet.EncodeYEncPart("tt49i0pr7xd1dqw", vol1, 1, 2, 1, mid1),
+		"obf-v1-p2@newsdemon.twin": usenet.EncodeYEncPart("tt49i0pr7xd1dqw", vol1, 2, 2, mid1+1, int64(len(vol1))),
+		"obf-v2-p1@newsdemon.twin": usenet.EncodeYEncPart("tt49i0pr7xd1dqw", vol2, 1, 2, 1, mid2),
+		"obf-v2-p2@newsdemon.twin": usenet.EncodeYEncPart("tt49i0pr7xd1dqw", vol2, 2, 2, mid2+1, int64(len(vol2))),
+	}
+	go func() { _ = usenet.ServeMockNNTP(ln, "newsuser", "newspass", articles) }()
+
+	host, portStr, _ := net.SplitHostPort(ln.Addr().String())
+	var port int
+	for _, ch := range portStr {
+		port = port*10 + int(ch-'0')
+	}
+
+	nzbXML := `<?xml version="1.0" encoding="utf-8"?>
+<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
+  <file poster="obf" subject="[1/2] - &quot;Harry.Potter.S01E01.part01.rar&quot; yEnc 17408 (1/2)">
+    <groups><group>alt.binaries.tv</group></groups>
+    <segments>
+      <segment bytes="8704" number="1">obf-v1-p1@newsdemon.twin</segment>
+      <segment bytes="8704" number="2">obf-v1-p2@newsdemon.twin</segment>
+    </segments>
+  </file>
+  <file poster="obf" subject="[2/2] - &quot;Harry.Potter.S01E01.part02.rar&quot; yEnc 17408 (1/2)">
+    <groups><group>alt.binaries.tv</group></groups>
+    <segments>
+      <segment bytes="8704" number="1">obf-v2-p1@newsdemon.twin</segment>
+      <segment bytes="8704" number="2">obf-v2-p2@newsdemon.twin</segment>
+    </segments>
+  </file>
+</nzb>`
+	nzb, err := usenet.ParseNZB(strings.NewReader(nzbXML))
+	if err != nil {
+		t.Fatalf("parse nzb: %v", err)
+	}
+	client := usenet.NewClient(usenet.ServerSpec{
+		Name: "NewsDemon-Twin", Host: host, Port: port, TLS: true, TLSConfig: cliTLS,
+		MaxConnections: 8, Username: "newsuser", Password: "newspass",
+	}, false, nil)
+
+	dest := t.TempDir()
+	files, err := client.DownloadNZB(context.Background(), nzb, dest)
+	if err != nil {
+		t.Fatalf("ADV-16 obfuscated multi-file NZB failed: %v", err)
+	}
+	if len(files) != 2 {
+		t.Fatalf("expected 2 files, got %v", files)
+	}
+	got1, err := os.ReadFile(filepath.Join(dest, "Harry.Potter.S01E01.part01.rar"))
+	if err != nil || !bytes.Equal(got1, vol1) {
+		t.Fatalf("part01.rar mismatch: err=%v len=%d", err, len(got1))
+	}
+	got2, err := os.ReadFile(filepath.Join(dest, "Harry.Potter.S01E01.part02.rar"))
+	if err != nil || !bytes.Equal(got2, vol2) {
+		t.Fatalf("part02.rar mismatch: err=%v len=%d", err, len(got2))
+	}
+}

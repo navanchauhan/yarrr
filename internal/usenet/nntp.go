@@ -256,19 +256,24 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 	}
 
 	type fileAssembly struct {
-		mu         sync.Mutex
-		name       string
-		tmpPath    string
-		finalPath  string
-		fh         *os.File
-		useWriteAt bool
-		seqParts   [][]byte
-		fileCRC    uint32
-		hasFileCRC bool
+		mu          sync.Mutex
+		subjectName string
+		name        string
+		tmpPath     string
+		finalPath   string
+		fh          *os.File
+		useWriteAt  bool
+		seqParts    [][]byte
+		fileCRC     uint32
+		hasFileCRC  bool
 	}
 	assemblies := make([]*fileAssembly, len(nzb.Files))
 	for fi, f := range nzb.Files {
-		assemblies[fi] = &fileAssembly{seqParts: make([][]byte, len(f.Segments))}
+		assemblies[fi] = &fileAssembly{
+			subjectName: extractSubjectFilename(f.Subject),
+			tmpPath:     filepath.Join(destDir, fmt.Sprintf(".nzb-file-%04d.tmp", fi)),
+			seqParts:    make([][]byte, len(f.Segments)),
+		}
 	}
 	cleanupAssemblies := func() {
 		for _, a := range assemblies {
@@ -334,15 +339,19 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 				a := assemblies[j.fileIdx]
 				a.mu.Lock()
 				if a.name == "" {
-					name := filepath.Base(part.Name)
-					if name == "." || name == "/" || name == ".." || name == "" {
+					yencName := filepath.Base(part.Name)
+					if yencName == "." || yencName == "/" || yencName == ".." || yencName == "" {
 						a.mu.Unlock()
 						setErr(fmt.Errorf("unsafe yEnc filename: %q", part.Name))
 						return
 					}
-					a.name = name
-					a.finalPath = filepath.Join(destDir, name)
-					a.tmpPath = a.finalPath + ".tmp"
+					// ADV-16: Prefer quoted filename from NZB <file subject> when yEnc name is obfuscated
+					// (e.g. multiple RAR volumes sharing identical yEnc name=tt49i0pr7xd1dqw).
+					if a.subjectName != "" && (filepath.Ext(yencName) == "" || isKnownNZBExt(filepath.Ext(a.subjectName))) {
+						a.name = a.subjectName
+					} else {
+						a.name = yencName
+					}
 				}
 				if part.HasFileCRC {
 					a.fileCRC = part.FileCRC32
@@ -378,10 +387,19 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 	}
 
 	var written []string
+	usedNames := map[string]int{}
 	for _, a := range assemblies {
 		if a.name == "" {
 			continue
 		}
+		finalName := a.name
+		if n := usedNames[finalName]; n > 0 {
+			ext := filepath.Ext(finalName)
+			stem := strings.TrimSuffix(finalName, ext)
+			finalName = fmt.Sprintf("%s.%d%s", stem, n, ext)
+		}
+		usedNames[a.name]++
+		a.finalPath = filepath.Join(destDir, finalName)
 		if a.useWriteAt {
 			if a.fh != nil {
 				if a.hasFileCRC {
@@ -425,6 +443,34 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 		written = append(written, a.finalPath)
 	}
 	return written, nil
+}
+
+func extractSubjectFilename(subject string) string {
+	start := strings.IndexByte(subject, '"')
+	if start < 0 {
+		return ""
+	}
+	end := strings.IndexByte(subject[start+1:], '"')
+	if end <= 0 {
+		return ""
+	}
+	raw := strings.TrimSpace(subject[start+1 : start+1+end])
+	base := filepath.Base(strings.ReplaceAll(raw, "\\", "/"))
+	if base == "" || base == "." || base == ".." || base == "/" {
+		return ""
+	}
+	return base
+}
+
+func isKnownNZBExt(ext string) bool {
+	switch strings.ToLower(ext) {
+	case ".rar", ".zip", ".7z", ".mkv", ".mp4", ".avi", ".mov", ".m4v", ".ts", ".par2", ".sfv", ".nfo", ".srt":
+		return true
+	}
+	if len(ext) == 4 && ext[0] == '.' && (ext[1] == 'r' || ext[1] == 'R' || ext[1] == 's' || ext[1] == 'S') {
+		return ext[2] >= '0' && ext[2] <= '9' && ext[3] >= '0' && ext[3] <= '9'
+	}
+	return false
 }
 
 // ParitySet provides PAR2-style block verification and parity recovery for damaged blocks.
