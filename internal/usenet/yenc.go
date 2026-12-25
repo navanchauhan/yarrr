@@ -10,20 +10,23 @@ import (
 )
 
 type YEncPart struct {
-	Name   string
-	Begin  int64
-	End    int64
-	Size   int64
-	CRC32  uint32
-	HasCRC bool
-	Data   []byte
+	Name        string
+	Part        int
+	Total       int
+	IsMultipart bool
+	Begin       int64
+	End         int64
+	Size        int64
+	CRC32       uint32
+	HasCRC      bool
+	PartCRC32   uint32
+	HasPartCRC  bool
+	FileCRC32   uint32
+	HasFileCRC  bool
+	Data        []byte
 }
 
-// EncodeYEnc encodes payload into a valid yEnc frame (used by local NNTP twin & tests).
-func EncodeYEnc(name string, payload []byte) []byte {
-	var buf bytes.Buffer
-	crc := crc32.ChecksumIEEE(payload)
-	fmt.Fprintf(&buf, "=ybegin line=128 size=%d name=%s\r\n", len(payload), name)
+func encodeYEncBody(buf *bytes.Buffer, payload []byte) {
 	col := 0
 	for _, b := range payload {
 		c := byte((int(b) + 42) % 256)
@@ -43,7 +46,32 @@ func EncodeYEnc(name string, payload []byte) []byte {
 	if col > 0 {
 		buf.WriteString("\r\n")
 	}
+}
+
+// EncodeYEnc encodes payload into a valid single-part yEnc frame (used by local NNTP twin & tests).
+func EncodeYEnc(name string, payload []byte) []byte {
+	var buf bytes.Buffer
+	crc := crc32.ChecksumIEEE(payload)
+	fmt.Fprintf(&buf, "=ybegin line=128 size=%d name=%s\r\n", len(payload), name)
+	encodeYEncBody(&buf, payload)
 	fmt.Fprintf(&buf, "=yend size=%d crc32=%08x\r\n", len(payload), crc)
+	return buf.Bytes()
+}
+
+// EncodeYEncPart encodes a single segment of a multi-part yEnc file (with =ypart, pcrc32, and whole-file crc32 on the final part).
+func EncodeYEncPart(name string, fullPayload []byte, partNum, totalParts int, begin1, end1 int64) []byte {
+	var buf bytes.Buffer
+	seg := fullPayload[begin1-1 : end1]
+	pcrc := crc32.ChecksumIEEE(seg)
+	fmt.Fprintf(&buf, "=ybegin part=%d total=%d line=128 size=%d name=%s\r\n", partNum, totalParts, len(fullPayload), name)
+	fmt.Fprintf(&buf, "=ypart begin=%d end=%d\r\n", begin1, end1)
+	encodeYEncBody(&buf, seg)
+	if partNum == totalParts {
+		fcrc := crc32.ChecksumIEEE(fullPayload)
+		fmt.Fprintf(&buf, "=yend size=%d part=%d pcrc32=%08x crc32=%08x\r\n", len(seg), partNum, pcrc, fcrc)
+	} else {
+		fmt.Fprintf(&buf, "=yend size=%d part=%d pcrc32=%08x\r\n", len(seg), partNum, pcrc)
+	}
 	return buf.Bytes()
 }
 
@@ -87,10 +115,17 @@ func DecodeYEnc(raw []byte) (*YEncPart, error) {
 		return nil, errors.New("missing =ybegin header")
 	}
 	part.Data = decoded.Bytes()
-	if part.HasCRC {
+	// ADV-14: On multi-part yEnc segments, pcrc32 validates this segment while crc32 on the
+	// final part is the WHOLE-FILE CRC32 (never compare whole-file crc32 against a single segment).
+	if part.HasPartCRC {
 		got := crc32.ChecksumIEEE(part.Data)
-		if got != part.CRC32 {
-			return nil, fmt.Errorf("yenc crc32 mismatch: got %08x want %08x", got, part.CRC32)
+		if got != part.PartCRC32 {
+			return nil, fmt.Errorf("yenc pcrc32 mismatch: got %08x want %08x", got, part.PartCRC32)
+		}
+	} else if !part.IsMultipart && part.HasFileCRC {
+		got := crc32.ChecksumIEEE(part.Data)
+		if got != part.FileCRC32 {
+			return nil, fmt.Errorf("yenc crc32 mismatch: got %08x want %08x", got, part.FileCRC32)
 		}
 	}
 	return part, nil
@@ -106,13 +141,25 @@ func parseYEncHeader(s string, p *YEncPart) {
 		if len(kv) != 2 {
 			continue
 		}
-		if kv[0] == "size" {
+		switch kv[0] {
+		case "size":
 			p.Size, _ = strconv.ParseInt(kv[1], 10, 64)
+		case "part":
+			p.Part, _ = strconv.Atoi(kv[1])
+			if p.Part > 0 {
+				p.IsMultipart = true
+			}
+		case "total":
+			p.Total, _ = strconv.Atoi(kv[1])
+			if p.Total > 0 {
+				p.IsMultipart = true
+			}
 		}
 	}
 }
 
 func parseYEncPartHeader(s string, p *YEncPart) {
+	p.IsMultipart = true
 	for _, tok := range strings.Fields(s) {
 		kv := strings.SplitN(tok, "=", 2)
 		if len(kv) != 2 {
@@ -133,10 +180,22 @@ func parseYEncFooter(s string, p *YEncPart) {
 		if len(kv) != 2 {
 			continue
 		}
-		if kv[0] == "crc32" || kv[0] == "pcrc32" {
+		switch kv[0] {
+		case "pcrc32":
 			if v, err := strconv.ParseUint(kv[1], 16, 32); err == nil {
+				p.PartCRC32 = uint32(v)
+				p.HasPartCRC = true
 				p.CRC32 = uint32(v)
 				p.HasCRC = true
+			}
+		case "crc32":
+			if v, err := strconv.ParseUint(kv[1], 16, 32); err == nil {
+				p.FileCRC32 = uint32(v)
+				p.HasFileCRC = true
+				if !p.HasPartCRC && !p.IsMultipart {
+					p.CRC32 = uint32(v)
+					p.HasCRC = true
+				}
 			}
 		}
 	}

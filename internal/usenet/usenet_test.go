@@ -125,3 +125,77 @@ func TestNNTPTLSMultiConnDownloadAndPAR2Repair(t *testing.T) {
 		t.Fatalf("expected par2_unrepairable for 2 damaged blocks with 1 parity block")
 	}
 }
+
+func TestMultipartYEncPCRC32AndGlobalConnCap_ADV14(t *testing.T) {
+	srvTLS, cliTLS := selfSignedTLSConfig(t)
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", srvTLS)
+	if err != nil {
+		t.Fatalf("tls listen: %v", err)
+	}
+	defer ln.Close()
+
+	full := append(bytes.Repeat([]byte("PART-ONE-BYTES-"), 1024), bytes.Repeat([]byte("PART-TWO-BYTES-"), 1024)...)
+	mid := int64(len(full) / 2)
+	articles := map[string][]byte{
+		"mp-seg1@newsdemon.twin": usenet.EncodeYEncPart("Harry.Potter.S01E01.mkv", full, 1, 2, 1, mid),
+		"mp-seg2@newsdemon.twin": usenet.EncodeYEncPart("Harry.Potter.S01E01.mkv", full, 2, 2, mid+1, int64(len(full))),
+	}
+	go func() { _ = usenet.ServeMockNNTP(ln, "newsuser", "newspass", articles) }()
+
+	host, portStr, _ := net.SplitHostPort(ln.Addr().String())
+	var port int
+	for _, ch := range portStr {
+		port = port*10 + int(ch-'0')
+	}
+
+	nzbXML := `<?xml version="1.0" encoding="utf-8"?>
+<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
+  <file poster="test" subject="Harry Potter">
+    <groups><group>alt.binaries.tv</group></groups>
+    <segments>
+      <segment bytes="15360" number="2">mp-seg2@newsdemon.twin</segment>
+      <segment bytes="15360" number="1">mp-seg1@newsdemon.twin</segment>
+    </segments>
+  </file>
+</nzb>`
+	nzb, err := usenet.ParseNZB(strings.NewReader(nzbXML))
+	if err != nil {
+		t.Fatalf("parse nzb: %v", err)
+	}
+
+	// Global cap = 2 across 4 concurrent NZB downloads (verifies ADV-14 global semaphore + out-of-order WriteAt + pcrc32/crc32).
+	client := usenet.NewClient(usenet.ServerSpec{
+		Name: "NewsDemon-Twin", Host: host, Port: port, TLS: true, TLSConfig: cliTLS,
+		MaxConnections: 2, Username: "newsuser", Password: "newspass",
+	}, false, nil)
+
+	errCh := make(chan error, 4)
+	for i := 0; i < 4; i++ {
+		go func() {
+			dest := t.TempDir()
+			files, derr := client.DownloadNZB(context.Background(), nzb, dest)
+			if derr != nil {
+				errCh <- derr
+				return
+			}
+			got, rerr := os.ReadFile(files[0])
+			if rerr != nil {
+				errCh <- rerr
+				return
+			}
+			if !bytes.Equal(got, full) {
+				errCh <- os.ErrInvalid
+				return
+			}
+			errCh <- nil
+		}()
+	}
+	for i := 0; i < 4; i++ {
+		if err := <-errCh; err != nil {
+			t.Fatalf("concurrent multipart NZB %d failed: %v", i, err)
+		}
+	}
+	if active := client.ActiveConnections(); active != 0 {
+		t.Fatalf("expected 0 leaked NNTP connections, got %d", active)
+	}
+}

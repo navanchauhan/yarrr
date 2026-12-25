@@ -8,6 +8,8 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"hash/crc32"
+	"io"
 	"net"
 	"net/textproto"
 	"os"
@@ -38,6 +40,8 @@ type Client struct {
 	DialVPN     DialContextFunc
 
 	activeConns atomic.Int64
+	semOnce     sync.Once
+	connSem     chan struct{}
 }
 
 func NewClient(spec ServerSpec, routeViaVPN bool, dialVPN DialContextFunc) *Client {
@@ -52,7 +56,21 @@ func NewClient(spec ServerSpec, routeViaVPN bool, dialVPN DialContextFunc) *Clie
 		RouteViaVPN: routeViaVPN,
 		DialDirect:  (&net.Dialer{Timeout: 15 * time.Second}).DialContext,
 		DialVPN:     dialVPN,
+		connSem:     make(chan struct{}, spec.MaxConnections),
 	}
+}
+
+func (c *Client) semaphore() chan struct{} {
+	c.semOnce.Do(func() {
+		if c.connSem == nil {
+			maxC := c.Server.MaxConnections
+			if maxC <= 0 {
+				maxC = 50
+			}
+			c.connSem = make(chan struct{}, maxC)
+		}
+	})
+	return c.connSem
 }
 
 func (c *Client) ActiveConnections() int {
@@ -96,9 +114,42 @@ type nntpConn struct {
 }
 
 func (c *Client) openNNTP(ctx context.Context) (*nntpConn, error) {
+	// ADV-14: enforce global Server.MaxConnections across all concurrent NZB downloads.
+	sem := c.semaphore()
+	select {
+	case sem <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	release := func() { <-sem }
+
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				release()
+				return nil, ctx.Err()
+			case <-time.After(time.Duration(attempt) * 500 * time.Millisecond):
+			}
+		}
+		nc, retryable, err := c.openNNTPOnce(ctx)
+		if err == nil {
+			return nc, nil
+		}
+		lastErr = err
+		if !retryable {
+			break
+		}
+	}
+	release()
+	return nil, lastErr
+}
+
+func (c *Client) openNNTPOnce(ctx context.Context) (*nntpConn, bool, error) {
 	conn, err := c.dial(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	c.activeConns.Add(1)
 	tp := textproto.NewConn(conn)
@@ -106,14 +157,14 @@ func (c *Client) openNNTP(ctx context.Context) (*nntpConn, error) {
 	if err != nil {
 		c.activeConns.Add(-1)
 		_ = tp.Close()
-		return nil, fmt.Errorf("nntp greeting (%d %s): %w", code, msg, err)
+		return nil, code == 502, fmt.Errorf("nntp greeting (%d %s): %w", code, msg, err)
 	}
 	if c.Server.Username != "" {
 		id, err := tp.Cmd("AUTHINFO USER %s", c.Server.Username)
 		if err != nil {
 			c.activeConns.Add(-1)
 			_ = tp.Close()
-			return nil, err
+			return nil, false, err
 		}
 		tp.StartResponse(id)
 		code, _, err := tp.ReadCodeLine(-1)
@@ -121,14 +172,14 @@ func (c *Client) openNNTP(ctx context.Context) (*nntpConn, error) {
 		if err != nil {
 			c.activeConns.Add(-1)
 			_ = tp.Close()
-			return nil, err
+			return nil, false, err
 		}
 		if code == 381 {
 			id, err = tp.Cmd("AUTHINFO PASS %s", c.Server.Password)
 			if err != nil {
 				c.activeConns.Add(-1)
 				_ = tp.Close()
-				return nil, err
+				return nil, false, err
 			}
 			tp.StartResponse(id)
 			code, _, err = tp.ReadCodeLine(281)
@@ -136,11 +187,11 @@ func (c *Client) openNNTP(ctx context.Context) (*nntpConn, error) {
 			if err != nil {
 				c.activeConns.Add(-1)
 				_ = tp.Close()
-				return nil, fmt.Errorf("nntp auth failed (code %d)", code)
+				return nil, code == 502, fmt.Errorf("nntp auth failed (code %d)", code)
 			}
 		}
 	}
-	return &nntpConn{conn: conn, tp: tp}, nil
+	return &nntpConn{conn: conn, tp: tp}, false, nil
 }
 
 func (c *Client) closeNNTP(nc *nntpConn) {
@@ -150,6 +201,7 @@ func (c *Client) closeNNTP(nc *nntpConn) {
 	_, _ = nc.tp.Cmd("QUIT")
 	_ = nc.tp.Close()
 	c.activeConns.Add(-1)
+	<-c.semaphore()
 }
 
 func (nc *nntpConn) fetchBody(msgID string) ([]byte, error) {
@@ -168,8 +220,9 @@ func (nc *nntpConn) fetchBody(msgID string) ([]byte, error) {
 	return nc.tp.ReadDotBytes()
 }
 
-// DownloadNZB downloads all segments using up to Server.MaxConnections concurrent TLS NNTP workers,
-// decodes yEnc parts, and writes assembled files cleanly into destDir.
+// DownloadNZB downloads all segments using up to Server.MaxConnections concurrent TLS NNTP workers
+// (bounded globally across concurrent downloads via connSem), decodes yEnc parts, and streams
+// assembled files cleanly to disk via WriteAt to keep RSS low even on multi-GB releases.
 func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]string, error) {
 	if err := os.MkdirAll(destDir, 0o755); err != nil {
 		return nil, err
@@ -188,6 +241,13 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 	}
 
 	workers := c.Server.MaxConnections
+	if workers <= 0 {
+		workers = 50
+	}
+	// Limit per-download goroutines when multiple downloads run so every job can make steady progress.
+	if workers > 20 && len(jobs) > 20 {
+		workers = 20
+	}
 	if workers > len(jobs) && len(jobs) > 0 {
 		workers = len(jobs)
 	}
@@ -195,10 +255,37 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 		workers = 1
 	}
 
-	results := make([][]*YEncPart, len(nzb.Files))
-	for fi, f := range nzb.Files {
-		results[fi] = make([]*YEncPart, len(f.Segments))
+	type fileAssembly struct {
+		mu         sync.Mutex
+		name       string
+		tmpPath    string
+		finalPath  string
+		fh         *os.File
+		useWriteAt bool
+		seqParts   [][]byte
+		fileCRC    uint32
+		hasFileCRC bool
 	}
+	assemblies := make([]*fileAssembly, len(nzb.Files))
+	for fi, f := range nzb.Files {
+		assemblies[fi] = &fileAssembly{seqParts: make([][]byte, len(f.Segments))}
+	}
+	cleanupAssemblies := func() {
+		for _, a := range assemblies {
+			a.mu.Lock()
+			if a.fh != nil {
+				_ = a.fh.Close()
+				a.fh = nil
+			}
+			if a.tmpPath != "" {
+				_ = os.Remove(a.tmpPath)
+			}
+			a.mu.Unlock()
+		}
+	}
+
+	dlCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
 
 	jobCh := make(chan segJob, len(jobs))
 	for _, j := range jobs {
@@ -210,17 +297,19 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 		wg       sync.WaitGroup
 		firstErr error
 		errOnce  sync.Once
-		mu       sync.Mutex
 	)
 	setErr := func(err error) {
-		errOnce.Do(func() { firstErr = err })
+		errOnce.Do(func() {
+			firstErr = err
+			cancel()
+		})
 	}
 
 	for w := 0; w < workers; w++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			nc, err := c.openNNTP(ctx)
+			nc, err := c.openNNTP(dlCtx)
 			if err != nil {
 				setErr(err)
 				return
@@ -228,8 +317,8 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 			defer c.closeNNTP(nc)
 
 			for j := range jobCh {
-				if ctx.Err() != nil {
-					setErr(ctx.Err())
+				if dlCtx.Err() != nil {
+					setErr(dlCtx.Err())
 					return
 				}
 				body, err := nc.fetchBody(j.msgID)
@@ -242,42 +331,98 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 					setErr(err)
 					return
 				}
-				mu.Lock()
-				results[j.fileIdx][j.segIdx] = part
-				mu.Unlock()
+				a := assemblies[j.fileIdx]
+				a.mu.Lock()
+				if a.name == "" {
+					name := filepath.Base(part.Name)
+					if name == "." || name == "/" || name == ".." || name == "" {
+						a.mu.Unlock()
+						setErr(fmt.Errorf("unsafe yEnc filename: %q", part.Name))
+						return
+					}
+					a.name = name
+					a.finalPath = filepath.Join(destDir, name)
+					a.tmpPath = a.finalPath + ".tmp"
+				}
+				if part.HasFileCRC {
+					a.fileCRC = part.FileCRC32
+					a.hasFileCRC = true
+				}
+				if part.Begin > 0 {
+					a.useWriteAt = true
+					if a.fh == nil {
+						fh, ferr := os.OpenFile(a.tmpPath, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0o644)
+						if ferr != nil {
+							a.mu.Unlock()
+							setErr(ferr)
+							return
+						}
+						a.fh = fh
+					}
+					if _, werr := a.fh.WriteAt(part.Data, part.Begin-1); werr != nil {
+						a.mu.Unlock()
+						setErr(werr)
+						return
+					}
+				} else {
+					a.seqParts[j.segIdx] = part.Data
+				}
+				a.mu.Unlock()
 			}
 		}()
 	}
 	wg.Wait()
 	if firstErr != nil {
+		cleanupAssemblies()
 		return nil, firstErr
 	}
 
 	var written []string
-	for fi := range nzb.Files {
-		parts := results[fi]
-		if len(parts) == 0 || parts[0] == nil {
+	for _, a := range assemblies {
+		if a.name == "" {
 			continue
 		}
-		name := filepath.Base(parts[0].Name)
-		if name == "." || name == "/" || name == ".." || name == "" {
-			return nil, fmt.Errorf("unsafe yEnc filename: %q", parts[0].Name)
-		}
-		outPath := filepath.Join(destDir, name)
-		var buf bytes.Buffer
-		for _, p := range parts {
-			if p != nil {
-				buf.Write(p.Data)
+		if a.useWriteAt {
+			if a.fh != nil {
+				if a.hasFileCRC {
+					if _, err := a.fh.Seek(0, io.SeekStart); err != nil {
+						cleanupAssemblies()
+						return nil, err
+					}
+					h := crc32.NewIEEE()
+					if _, err := io.Copy(h, a.fh); err != nil {
+						cleanupAssemblies()
+						return nil, err
+					}
+					if got := h.Sum32(); got != a.fileCRC {
+						cleanupAssemblies()
+						return nil, fmt.Errorf("yenc whole-file crc32 mismatch for %s: got %08x want %08x", a.name, got, a.fileCRC)
+					}
+				}
+				if err := a.fh.Close(); err != nil {
+					cleanupAssemblies()
+					return nil, err
+				}
+				a.fh = nil
+			}
+		} else {
+			var buf bytes.Buffer
+			for _, data := range a.seqParts {
+				if len(data) > 0 {
+					buf.Write(data)
+				}
+			}
+			if err := os.WriteFile(a.tmpPath, buf.Bytes(), 0o644); err != nil {
+				cleanupAssemblies()
+				return nil, err
 			}
 		}
-		tmp := outPath + ".tmp"
-		if err := os.WriteFile(tmp, buf.Bytes(), 0o644); err != nil {
+		if err := os.Rename(a.tmpPath, a.finalPath); err != nil {
+			cleanupAssemblies()
 			return nil, err
 		}
-		if err := os.Rename(tmp, outPath); err != nil {
-			return nil, err
-		}
-		written = append(written, outPath)
+		a.tmpPath = ""
+		written = append(written, a.finalPath)
 	}
 	return written, nil
 }
