@@ -898,9 +898,13 @@ func (s *Store) UpsertMediaFile(ctx context.Context, mf domain.MediaFile) (domai
 			sha256, quality, resolution, source_protocol, adopted_in_place, nfo_path
 		) VALUES (?, ?, NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, NULLIF(?, ''))
 		ON CONFLICT(absolute_path) DO UPDATE SET
-			media_item_id=excluded.media_item_id, episode_id=excluded.episode_id,
-			size_bytes=excluded.size_bytes, sha256=excluded.sha256, quality=excluded.quality,
-			resolution=excluded.resolution, nfo_path=excluded.nfo_path,
+			media_item_id=excluded.media_item_id,
+			episode_id=COALESCE(excluded.episode_id, media_files.episode_id),
+			size_bytes=excluded.size_bytes,
+			sha256=COALESCE(excluded.sha256, media_files.sha256),
+			quality=excluded.quality,
+			resolution=excluded.resolution,
+			nfo_path=COALESCE(excluded.nfo_path, media_files.nfo_path),
 			updated_at=strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
 		mf.ID, mf.MediaItemID, mf.EpisodeID, mf.RelativePath, mf.AbsolutePath, mf.SizeBytes,
 		mf.SHA256, mf.Quality, mf.Resolution, string(mf.SourceProtocol), boolToInt(mf.AdoptedInPlace), mf.NFOPath,
