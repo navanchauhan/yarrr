@@ -107,6 +107,12 @@
       "description": "Obfuscated multi-file NZBs where multiple <file> blocks share an identical yEnc name= MUST write each <file> to an isolated temp path and derive final filenames from quoted NZB <file subject> names (deduplicating any remaining collisions) so RAR volumes never truncate each other",
       "input": { "obfuscated_same_yenc_name_across_files": true, "quoted_subject_rar_volumes": true },
       "expected": { "all_volumes_intact_and_crc_valid": true, "distinct_rar_volume_filenames_preserved": true }
+    },
+    {
+      "id": "ADV-17",
+      "description": "Corrupted Usenet posts (yEnc pcrc32/crc32 mismatch, missing =ybegin, corrupt NZB XML, HTTP 404/410 NZB) MUST be blocklisted as par2_unrepairable and trigger automatic candidate failover instead of looping as failed; transient NNTP/network errors (502, timeout) remain failed without blocklisting",
+      "input": { "corrupt_yenc_error": "yenc whole-file crc32 mismatch", "transient_nntp_error": "nntp auth failed (code 502)" },
+      "expected": { "corrupt_blocklisted_reason": "par2_unrepairable", "corrupt_triggers_failover": true, "transient_blocklisted": false }
     }
   ]
 }
