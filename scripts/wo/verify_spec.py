@@ -229,6 +229,34 @@ def check_twins_conformance_policy(errors: list[str]):
     if holdout.get("worker_visibility") != "FORBIDDEN":
         errors.append("holdout_policy.json must mark worker_visibility=FORBIDDEN")
 
+    # Verify CLI contract exists and declares core commands
+    cli_contract = load_json(REPO_ROOT / ".spec/contracts/cli.schema.json")
+    if len(cli_contract.get("commands", [])) < 10:
+        errors.append("cli.schema.json must declare all Yarrr CLI subcommands")
+
+    # Verify golden legacy v0.2.1 SQLite migration fixture loads cleanly in WAL mode
+    legacy_sql = REPO_ROOT / ".spec/conformance/fixtures/legacy_v021.sqlite.sql"
+    if not legacy_sql.is_file():
+        errors.append("Missing golden fixture .spec/conformance/fixtures/legacy_v021.sqlite.sql")
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            conn = sqlite3.connect(Path(tmp) / "legacy.sqlite")
+            try:
+                conn.executescript(legacy_sql.read_text(encoding="utf-8"))
+                cnt = conn.execute("SELECT COUNT(*) FROM media_items").fetchone()[0]
+                if cnt < 1:
+                    errors.append("legacy_v021.sqlite.sql must seed at least 1 legacy media_item")
+            finally:
+                conn.close()
+
+    # RULING-07: Enforce zero imports from application internal/ packages inside cmd/yarrr-twins/
+    twins_dir = REPO_ROOT / "cmd/yarrr-twins"
+    if twins_dir.is_dir():
+        for gof in twins_dir.glob("*.go"):
+            txt = gof.read_text(encoding="utf-8", errors="ignore")
+            if "github.com/navanchauhan/yarrr/internal/" in txt:
+                errors.append(f"RULING-07 violation: {gof.relative_to(REPO_ROOT)} imports internal/ package")
+
     # Secret-leak scan across .humans/ and .spec/
     for folder in (".humans", ".spec"):
         for path in (REPO_ROOT / folder).rglob("*"):

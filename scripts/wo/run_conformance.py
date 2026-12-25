@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """
-Executable Black-Box Conformance Runner for Yarrr.
-Compiles yarrr & yarrr-twins (CGO_ENABLED=0), boots the standalone stateful twin daemon
-loaded strictly from .spec/twins/seeds/, boots the compiled yarrr binary, and executes
-outcome-complete vertical journeys strictly over HTTP /api/v1/*, /mcp, filesystem checks,
-and twin /_twin/state assertions (zero internal Go package imports).
+Language-Agnostic Executable Black-Box Conformance Runner for Yarrr (RULING-07).
+Boots the standalone stateful twin daemon (cmd/yarrr-twins, zero internal/ imports)
+and tests ANY Yarrr implementation via --sut-cmd (Go, Python, Bun/Node, Rust) strictly
+over HTTP /api/v1/*, /mcp, CLI subcommands, filesystem checks, OpenAPI schema validation,
+OS-level p95/RSS/FD benchmarks, and twin /_twin/state assertions.
 """
 
+import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import socket
 import subprocess
@@ -21,6 +23,39 @@ import urllib.error
 import urllib.request
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+OPENAPI_DOC = json.loads((REPO_ROOT / ".spec/contracts/openapi.json").read_text(encoding="utf-8"))
+BENCH_DOC = json.loads((REPO_ROOT / ".spec/benchmarks/thresholds.json").read_text(encoding="utf-8"))
+
+
+def assert_openapi_schema(schema_name: str, payload: dict):
+    sch = OPENAPI_DOC["components"]["schemas"][schema_name]
+    assert isinstance(payload, dict), f"{schema_name}: expected object, got {type(payload)}"
+    for req in sch.get("required", []):
+        assert req in payload, f"{schema_name}: missing required key {req!r} in {list(payload.keys())}"
+    for prop, prop_sch in sch.get("properties", {}).items():
+        if prop not in payload or payload[prop] is None:
+            continue
+        val = payload[prop]
+        t = prop_sch.get("type")
+        if t == "string":
+            assert isinstance(val, str), f"{schema_name}.{prop}: expected string, got {type(val)}"
+        elif t == "boolean":
+            assert isinstance(val, bool), f"{schema_name}.{prop}: expected boolean, got {type(val)}"
+        elif t == "integer":
+            assert isinstance(val, int) and not isinstance(val, bool), f"{schema_name}.{prop}: expected integer, got {type(val)}"
+        elif t == "number":
+            assert isinstance(val, (int, float)) and not isinstance(val, bool), f"{schema_name}.{prop}: expected number, got {type(val)}"
+        elif t == "array":
+            assert isinstance(val, list), f"{schema_name}.{prop}: expected array, got {type(val)}"
+        elif t == "object":
+            assert isinstance(val, dict), f"{schema_name}.{prop}: expected object, got {type(val)}"
+        if "enum" in prop_sch:
+            assert val in prop_sch["enum"], f"{schema_name}.{prop}: {val!r} not in enum {prop_sch['enum']}"
+
+
+def get_rss_mb(pid: int) -> float:
+    out = subprocess.check_output(["ps", "-o", "rss=", "-p", str(pid)], text=True).strip()
+    return int(out) / 1024.0 if out else 0.0
 
 
 def free_port() -> int:
@@ -104,15 +139,27 @@ def build_foreign_torrent(torrent_name: str, files: list[tuple[list[str], bytes]
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Language-agnostic Yarrr black-box conformance runner")
+    parser.add_argument(
+        "--sut-cmd",
+        default=os.environ.get("YARRR_SUT_CMD", ""),
+        help="Command prefix for System Under Test (e.g. 'bun run src/index.ts' or 'python3 -m yarrr'). Defaults to compiling Go ./cmd/yarrr.",
+    )
+    args = parser.parse_args()
+
     with tempfile.TemporaryDirectory(prefix="yarrr-conformance-") as tmp_str:
         tmp = Path(tmp_str)
-        yarrr_bin = tmp / "yarrr"
         twins_bin = tmp / "yarrr-twins"
 
         env = os.environ.copy()
         env["CGO_ENABLED"] = "0"
-        subprocess.run(["go", "build", "-o", str(yarrr_bin), "./cmd/yarrr"], cwd=REPO_ROOT, env=env, check=True)
         subprocess.run(["go", "build", "-o", str(twins_bin), "./cmd/yarrr-twins"], cwd=REPO_ROOT, env=env, check=True)
+        if args.sut_cmd:
+            sut_argv = shlex.split(args.sut_cmd)
+        else:
+            yarrr_bin = tmp / "yarrr"
+            subprocess.run(["go", "build", "-o", str(yarrr_bin), "./cmd/yarrr"], cwd=REPO_ROOT, env=env, check=True)
+            sut_argv = [str(yarrr_bin)]
 
         twin_http_port = free_port()
         twin_nntp_port = free_port()
@@ -177,16 +224,20 @@ def main():
                 "YARRR_CONF_OS_PASS": "ospass",
             })
             yarrr_proc = subprocess.Popen(
-                [str(yarrr_bin), "serve", f"--config={cfg_path}", "--twin-mode"],
+                [*sut_argv, "serve", f"--config={cfg_path}", "--twin-mode"],
                 cwd=REPO_ROOT, env=run_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             )
             wait_ready(f"{yarrr_url}/healthz")
+            _, health_doc = http_json("GET", f"{yarrr_url}/healthz")
+            assert_openapi_schema("HealthStatus", health_doc)
 
             hdrs = {"X-Api-Key": "conformance-owner-key"}
 
             # 0. Register root folders via API + point indexers to local twins (LimeTorrents stays disabled)
             c, rf_m = http_json("POST", f"{yarrr_url}/api/v1/root-folders", {"id": "rf-movies", "media_type": "movie", "path": str(movies_root)}, hdrs)
             assert c == 201, f"create movies root failed: {c} {rf_m}"
+            c, rf_t = http_json("POST", f"{yarrr_url}/api/v1/root-folders", {"id": "rf-tv", "media_type": "series", "path": str(tv_root)}, hdrs)
+            assert c == 201, f"create tv root failed: {c} {rf_t}"
             for idx in [
                 {"id": "idx-nzbgeek", "name": "NZBgeek", "kind": "newznab", "protocol": "usenet", "enabled": True, "base_url": f"{twin_url}/indexers/newznab/nzbgeek/api", "priority": 10, "timeout_ms": 5000},
                 {"id": "idx-tpb", "name": "The Pirate Bay", "kind": "native_tpb", "protocol": "bittorrent", "enabled": True, "base_url": f"{twin_url}/indexers/native/tpb", "priority": 40, "timeout_ms": 5000},
@@ -210,7 +261,21 @@ def main():
             dune2_id = by_tmdb[693134]["id"]
 
             c, rels = http_json("POST", f"{yarrr_url}/api/v1/releases/search", {"media_item_id": dune2_id}, hdrs)
+            assert_openapi_schema("ReleaseSearchResponse", rels)
             assert c == 200 and rels["ranked"][0]["protocol"] == "usenet", f"Usenet priority failed: {rels}"
+            # ADV-05: Canary indexer apikey must NEVER leak into download_url
+            assert "CANARY-NZBGEEK-SECRET-999" not in json.dumps(rels), f"ADV-05 secret leaked in release search: {rels}"
+            # ADV-07: TV episode mismatch ("Vida.the.Vet") must be rejected on movie search
+            rej_by_id = {r["release_id"]: r["reason"] for r in rels.get("rejected", [])}
+            assert rej_by_id.get("nzbgeek-tv-mismatch-01") == "media_type_mismatch", f"ADV-07 failed: {rej_by_id}"
+
+            # ADV-10: TVDB v4 nested data.series + Season 0 Specials default unmonitored
+            c, sev = http_json("POST", f"{yarrr_url}/api/v1/media", {"media_type": "series", "tvdb_id": 371980, "root_folder_id": "rf-tv", "monitored": True}, hdrs)
+            assert c == 201 and sev["title"] == "Severance", f"ADV-10 TVDB v4 nested series failed: {c} {sev}"
+            assert_openapi_schema("MediaItem", sev)
+            _, sev_detail = http_json("GET", f"{yarrr_url}/api/v1/media/{sev['id']}", headers=hdrs)
+            s0_eps = [e for e in sev_detail.get("episodes", []) if e["season_number"] == 0]
+            assert len(s0_eps) >= 1 and all(not e["monitored"] for e in s0_eps), f"ADV-10 Season 0 should default unmonitored: {s0_eps}"
 
             # 3. PIPE-USENET-01: Full async Usenet NZB -> TLS NNTP -> yEnc -> unpack -> Jellyfin import + NFO -> OpenSubtitles .en.srt -> Jellyfin notify
             c, dl_usenet = http_json("POST", f"{yarrr_url}/api/v1/downloads", {
@@ -277,6 +342,7 @@ def main():
             # Wanted/missing defaults to released items only; include_unreleased=true includes Dune: Messiah.
             c, w_rel = http_json("GET", f"{yarrr_url}/api/v1/wanted/missing", headers=hdrs)
             assert c == 200
+            assert_openapi_schema("WantedMissingResponse", w_rel)
             rel_ids = {m["id"] for m in w_rel.get("movies", [])}
             assert inception["id"] in rel_ids and messiah["id"] not in rel_ids, f"wanted/missing filter wrong: {w_rel}"
 
@@ -288,6 +354,7 @@ def main():
             # Trigger release watcher pass -> skips Dune: Messiah, grabs Inception dead-430 -> auto-failover -> enc-rar -> clean RAR5 -> completed!
             c, wsum = http_json("POST", f"{yarrr_url}/api/v1/watcher/run", {"refresh_metadata": True}, hdrs)
             assert c == 200 and wsum["unreleased_skipped"] >= 1 and wsum["downloads_enqueued"] >= 1, f"watcher run wrong: {wsum}"
+            assert_openapi_schema("WatcherSummary", wsum)
 
             deadline = time.time() + 25.0
             by_rel = {}
@@ -355,6 +422,7 @@ def main():
                 "dry_run": True,
             }, hdrs)
             assert c == 200 and ad_dry["adoptable"] == 1 and ad_dry["adopted"] == 0, f"adopt dry-run failed: {c} {ad_dry}"
+            assert_openapi_schema("AdoptBatchResult", ad_dry)
             assert ad_dry["reclaimable_bytes"] == len(vid_bytes), f"reclaimable_bytes wrong: {ad_dry}"
 
             # 8b. Apply adoption: compacts non-media to .partfile, verifies 100% SHA-1 against library file, starts seeding!
@@ -365,6 +433,7 @@ def main():
                 "dry_run": False,
             }, hdrs)
             assert c == 200 and ad_apply["adopted"] == 1, f"adopt apply failed: {c} {ad_apply}"
+            assert_openapi_schema("AdoptBatchResult", ad_apply)
             ad_item = ad_apply["results"][0]
             assert ad_item["verified_pieces"] == ad_item["total_pieces"] and ad_item["total_pieces"] > 0, f"SHA-1 verify wrong: {ad_item}"
             assert (foreign_dir / "Dune.Part.Two.2024.Foreign.mkv").is_file(), "yarrr must never delete foreign source files itself"
@@ -374,15 +443,37 @@ def main():
             yarrr_proc.terminate()
             yarrr_proc.wait(timeout=5)
             yarrr_proc = subprocess.Popen(
-                [str(yarrr_bin), "serve", f"--config={cfg_path}", "--twin-mode"],
+                [*sut_argv, "serve", f"--config={cfg_path}", "--twin-mode"],
                 cwd=REPO_ROOT, env=run_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             )
             wait_ready(f"{yarrr_url}/healthz")
             _, dls_restarted = http_json("GET", f"{yarrr_url}/api/v1/downloads", headers=hdrs)
             adopted_after = [d for d in dls_restarted.get("downloads", []) if d.get("info_hash") == ad_item["info_hash"]]
             assert len(adopted_after) == 1 and adopted_after[0]["status"] == "seeding" and adopted_after[0]["zero_duplication_relocated"] is True, f"adopted seed did not persist across restart: {adopted_after}"
+            assert_openapi_schema("DownloadJob", adopted_after[0])
 
-            # 9. MCP /mcp black-box check (13 tools, 4 resources)
+            # 9. CLI contract check (cli.schema.json)
+            cli_env = run_env.copy()
+            cli_env["YARRR_URL"] = yarrr_url
+            cli_env["YARRR_API_KEY"] = "conformance-owner-key"
+            for cli_args in (["version"], ["health"], ["media"], ["wanted", "missing"]):
+                cp = subprocess.run([*sut_argv, *cli_args], env=cli_env, capture_output=True, text=True, timeout=10, check=False)
+                assert cp.returncode == 0, f"CLI {cli_args} failed rc={cp.returncode}: {cp.stderr}"
+
+            # 10. External OS-level p95 read API latency & RSS benchmark gate (.spec/benchmarks/thresholds.json)
+            latencies_ms = []
+            for _ in range(30):
+                t0 = time.perf_counter()
+                c_l, _ = http_json("GET", f"{yarrr_url}/api/v1/media", headers=hdrs)
+                assert c_l == 200
+                latencies_ms.append((time.perf_counter() - t0) * 1000.0)
+            latencies_ms.sort()
+            p95_ms = latencies_ms[int(len(latencies_ms) * 0.95)]
+            rss_mb = get_rss_mb(yarrr_proc.pid)
+            assert p95_ms <= BENCH_DOC["gates"]["read_api_p95_ms_max"], f"p95 read API {p95_ms:.2f}ms > budget"
+            assert rss_mb <= BENCH_DOC["gates"]["active_load_rss_mb_soft_cap"], f"RSS {rss_mb:.1f}MB > soft cap"
+
+            # 11. MCP /mcp black-box check (13 tools, 4 resources)
             c, mcp_res = http_json("POST", f"{yarrr_url}/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, hdrs)
             assert c == 200 and len(mcp_res["result"]["tools"]) == 13, f"expected 13 MCP tools, got: {mcp_res}"
             c, res_list = http_json("POST", f"{yarrr_url}/mcp", {"jsonrpc": "2.0", "id": 2, "method": "resources/list"}, hdrs)
@@ -390,14 +481,20 @@ def main():
 
             print(json.dumps({
                 "status": "PASS",
+                "sut_cmd": " ".join(sut_argv),
+                "benchmarks": {"read_api_p95_ms": round(p95_ms, 2), "rss_mb": round(rss_mb, 1)},
                 "journeys_verified": [
                     "AUTH-02 (Pocket ID OIDC JWKS)",
+                    "ADV-05 (NZBgeek apikey stripped from release results)",
+                    "ADV-07 (TV mismatch rejected on movie search)",
+                    "ADV-10 (TVDB v4 nested data.series + Season 0 Specials default unmonitored)",
                     "PIPE-USENET-01 (NZB -> TLS NNTP -> yEnc -> unpack -> import+NFO -> OpenSubtitles login+.srt -> Jellyfin notify)",
                     "PIPE-BT-01 (anacrolix swarm over AirVPN -> zero-dup move-and-seed -> NFO -> OpenSubtitles -> Jellyfin notify)",
                     "PIPE-FALLTHROUGH-01 (zip-slip poison -> blocklisted, zero library pollution)",
                     "PIPE-WATCHER-01 (announced future movie skipped; released missing movie found & watched)",
                     "PIPE-FAILOVER-RAR-01 (NNTP 430 -> encrypted RAR5 -> clean RAR5 pure-Go unpack -> import+NFO+.srt+Jellyfin)",
                     "PIPE-ADOPT-SEED-01 (foreign qBit torrent dry-run -> .partfile + 100% SHA-1 verify -> zero-dup seed -> survives daemon restart)",
+                    "CLI + OpenAPI Schema Validation + External p95/RSS Benchmark Gate",
                     "MCP /mcp (13 tools, 4 resources)"
                 ],
                 "twin_state": tstate,

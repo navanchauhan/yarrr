@@ -34,9 +34,6 @@ import (
 	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/bencode"
 	"github.com/anacrolix/torrent/metainfo"
-
-	"github.com/navanchauhan/yarrr/internal/unpack"
-	"github.com/navanchauhan/yarrr/internal/usenet"
 )
 
 type twinState struct {
@@ -230,15 +227,15 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	cleanRAR := unpack.BuildStoreRAR5(map[string][]byte{
+	cleanRAR := buildStoreRAR5(map[string][]byte{
 		"Inception.2010.1080p.BluRay.mkv": bytes.Repeat([]byte("INCEPTION-RAR5-USENET-VIDEO-"), 2048),
 	})
-	encRAR := unpack.BuildEncryptedRAR5()
+	encRAR := buildEncryptedRAR5()
 	articles := map[string][]byte{
-		"dune2-seg1@newsdemon.twin":        usenet.EncodeYEnc("Dune.Part.Two.2024.zip", cleanZIP),
-		"zipslip-seg1@newsdemon.twin":      usenet.EncodeYEnc("Evil.zip", slipZIP),
-		"inception-enc-rar@newsdemon.twin": usenet.EncodeYEnc("Inception.2010.Encrypted.rar", encRAR),
-		"inception-clean-rar@newsdemon.twin": usenet.EncodeYEnc("Inception.2010.Clean.rar", cleanRAR),
+		"dune2-seg1@newsdemon.twin":          encodeYEnc("Dune.Part.Two.2024.zip", cleanZIP),
+		"zipslip-seg1@newsdemon.twin":        encodeYEnc("Evil.zip", slipZIP),
+		"inception-enc-rar@newsdemon.twin":   encodeYEnc("Inception.2010.Encrypted.rar", encRAR),
+		"inception-clean-rar@newsdemon.twin": encodeYEnc("Inception.2010.Clean.rar", cleanRAR),
 	}
 	srvTLS, err := selfSignedServerTLS()
 	if err != nil {
@@ -250,7 +247,7 @@ func main() {
 		os.Exit(1)
 	}
 	defer nntpLn.Close()
-	go func() { _ = usenet.ServeMockNNTP(nntpLn, "twinuser", "twinpass", articles) }()
+	go func() { _ = serveMockNNTP(nntpLn, "twinuser", "twinpass", articles) }()
 
 	mux := http.NewServeMux()
 	st.registerRoutes(mux)
@@ -473,6 +470,11 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 				s := raw.(map[string]any)
 				if int(s["tvdb_id"].(float64)) == id {
 					var eps []map[string]any
+					// Include a real-world Season 0 Special so ADV-10 verifies Season 0 defaults unmonitored.
+					eps = append(eps, map[string]any{
+						"id": id*1000 + 0, "seasonNumber": 0, "number": 1,
+						"name": "Behind the Scenes Special", "aired": "2022-01-01", "runtime": 25,
+					})
 					for _, eraw := range s["episodes"].([]any) {
 						ep := eraw.(map[string]any)
 						eps = append(eps, map[string]any{
@@ -481,10 +483,14 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 							"aired": ep["air_date"], "runtime": int(ep["runtime_minutes"].(float64)),
 						})
 					}
+					// Mirror real TVDB v4 nested data.series wire shape (ADV-10).
 					_ = json.NewEncoder(w).Encode(map[string]any{
 						"data": map[string]any{
-							"id": id, "name": s["title"], "firstAired": fmt.Sprintf("%d-01-01", int(s["year"].(float64))),
-							"averageRuntime": int(s["runtime_minutes"].(float64)), "episodes": eps,
+							"series": map[string]any{
+								"id": id, "name": s["title"], "firstAired": fmt.Sprintf("%d-01-01", int(s["year"].(float64))),
+								"averageRuntime": int(s["runtime_minutes"].(float64)),
+							},
+							"episodes": eps,
 						},
 					})
 					return
@@ -521,11 +527,18 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 			return
 		}
 		_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"><channel><item>
+<rss version="2.0"><channel>
+<item>
   <title>Dune.Part.Two.2024.1080p.BluRay.x264-GROUP</title>
   <guid>nzbgeek-dune2-1080p</guid>
-  <enclosure url="%s/indexers/nzb/nzbgeek-dune2-1080p.nzb" length="4200000000" type="application/x-nzb"/>
-</item></channel></rss>`, st.baseURL)
+  <enclosure url="%s/indexers/nzb/nzbgeek-dune2-1080p.nzb?apikey=CANARY-NZBGEEK-SECRET-999" length="4200000000" type="application/x-nzb"/>
+</item>
+<item>
+  <title>Vida.the.Vet.S01E05.Dune.Part.Two.1080p.WEB-DL</title>
+  <guid>nzbgeek-tv-mismatch-01</guid>
+  <enclosure url="%s/indexers/nzb/nzbgeek-dune2-1080p.nzb?apikey=CANARY-NZBGEEK-SECRET-999" length="1500000000" type="application/x-nzb"/>
+</item>
+</channel></rss>`, st.baseURL, st.baseURL)
 	})
 	mux.HandleFunc("/indexers/nzb/nzbgeek-dune2-1080p.nzb", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/x-nzb")

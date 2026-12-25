@@ -30,8 +30,11 @@ jobs:
       - name: Run Race-Detected Tests & Offline Twin E2E Suite
         run: go test -race -count=1 ./...
 
-      - name: Run Executable Black-Box Conformance Suite Against Stateful yarrr-twins
+      - name: Run Language-Agnostic Black-Box Conformance Suite Against Stateful yarrr-twins
         run: PYTHONDONTWRITEBYTECODE=1 python3 scripts/wo/run_conformance.py
 
-      - name: Run Holdout Adversarial Probes (CI-Only Tag)
+      - name: Run Language-Agnostic Black-Box Adversarial & Migration Holdouts
+        run: PYTHONDONTWRITEBYTECODE=1 python3 scripts/wo/run_holdouts.py
+
+      - name: Run Go Holdout Adversarial Probes (CI-Only Tag)
         run: go test -race -tags=holdout -count=1 ./cmd/yarrr/...
