@@ -1,59 +1,135 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-     width="578" height="160" viewBox="0 0 578 160" role="img" aria-labelledby="yarrr-title yarrr-desc">
+     width="640" height="180" viewBox="0 0 640 180" role="img" aria-labelledby="yarrr-title yarrr-desc">
   <title id="yarrr-title">Yarrr</title>
-  <desc id="yarrr-desc">A pirate skull in a mint bandana with a play button for an eye, beside the Yarrr wordmark.</desc>
+  <desc id="yarrr-desc">A tall ship under an amber sun beside the ivory Yarrr wordmark on a double-ruled teal bookplate.</desc>
   <defs>
-    <path id="yarrr-a" fill-rule="evenodd"
-          d="M138 25H164V100H138V92Q130 102 115 102C96 102 83 85 83 63S96 23 115 23Q130 23 138 33ZM124 45C104 45 104 80 124 80S144 45 124 45Z"/>
-    <!-- Each r flies a swallowtail pennant. -->
-    <g id="yarrr-r">
-      <path fill="#0bb88d" d="M175 100V105H201V77Q201 52 233 56V51L226.5 40L233 29V24H224L210 38L185 42Z"/>
-      <path d="M175 25H200V38Q207 22 233 24L225 37L233 51Q201 47 201 72V100H175Z"/>
-    </g>
+    <clipPath id="yarrr-porthole">
+      <circle cx="64" cy="64" r="62"/>
+    </clipPath>
   </defs>
 
-  <g transform="translate(9 1) rotate(-7 98 80)" stroke="#092030" stroke-width="7" stroke-linejoin="round">
-    <!-- Bandana knot and tails -->
-    <path fill="#0bb88d" d="M45 71C17 69 11 52 11 37C33 39 45 47 45 71Z"/>
-    <path fill="#39efb1" d="M42 73C35 94 23 100 1 97C7 80 20 70 42 73Z"/>
-    <path fill="#39efb1" d="M45 55C20 47 18 86 44 83Z"/>
-
-    <!-- Skull and eyepatch -->
-    <path fill="#fff9eb" d="M42 51H154V94C154 111 146 117 125 123V135Q125 146 114 146H82Q71 146 71 135V123C50 117 42 111 42 94Z"/>
-    <path fill="#b6e3d9" stroke="none"
-          d="M45.5 86C45.5 102 53 110 77 115V130Q77 137 84 137H121.4Q121 142.5 114 142.5H82Q74.5 142.5 74.5 135V123Q74.5 120.5 72 119.6C52 114 45.5 109 45.5 94Z"/>
-    <path stroke-width="6.5" stroke-linecap="round" d="M89 145V134M107 145V134"/>
-    <g fill="#092030" stroke="none">
-      <path d="M94 107Q98 101 102 107L106 115Q108 120 103 119L98 117 93 119Q88 120 90 115Z"/>
-      <path d="M42 62L66 77L120 40V51L68 88L42 73Z"/>
-      <path d="M52 81Q52 74 60 74H82Q90 74 90 81V88C90 114 52 114 52 88Z"/>
-      <circle cx="124" cy="88" r="19.5"/>
-      <path fill="#39efb1" d="M118 79Q118 76.5 120.5 78L134 86Q137 88 134 90L120.5 98Q118 99.5 118 97Z"/>
-    </g>
-
-    <!-- Bandana -->
-    <path fill="#39efb1" d="M38 67Q40 11 98 11Q151 11 158 65C122 53 78 54 38 67Z"/>
-    <path fill="#0bb88d" stroke="none" d="M42 62C53 54 72 47 93 46L83 50Q126 42 153 60C121 50 78 51 42 62Z"/>
-    <path fill="none" stroke="#caffe6" stroke-width="6" stroke-linecap="round" d="M59 35Q72 22 98 22"/>
+  <rect width="640" height="180" fill="#164c62"/>
+  <g fill="none" stroke="#c6dbe0" stroke-width="1">
+    <rect x="8.5" y="8.5" width="623" height="163"/>
+    <rect x="14.5" y="14.5" width="611" height="151" stroke-opacity="0.6"/>
   </g>
 
-  <g fill="#fff9eb" transform="translate(201 27) skewX(-9)">
-    <!-- Continuous outline for the wordmark -->
-    <path fill="#092030" d="
-      M0 -8H31Q36 -8 38 -3L48 18L58 -3Q60 -8 65 -8H96Q104 -8 104 0V5Q104 7 103 9L97 20
-      Q113 11 133 18Q135 17 138 17H200Q204 17 206 19Q216 14 232 16L237 17
-      H265Q269 17 271 19Q281 14 297 16L302 17H330Q334 17 336 19Q346 14 363 16
-      Q371 16 371 24V29Q371 31 370 33L366 39L370 47Q371 49 371 51V56Q371 65 362 64
-      Q339 61 339 77V105Q339 113 331 113H305Q297 113 297 105V64
-      Q274 61 274 77V105Q274 113 266 113H240Q232 113 232 105V64
-      Q209 61 209 77V105Q209 113 201 113H138Q135 113 133 112Q125 115 115 115
-      C92 115 75 96 75 69V62L69 72V105Q69 113 61 113H34Q26 113 26 105V71L-7 9Q-8 7 -8 5V0Q-8 -8 0 -8Z"/>
-    <path fill="#0bb88d" d="M0 0V5L34 69V105H61V69L96 5V0H65L48 37L31 0Z"/>
-    <path d="M0 0H31L48 37L65 0H96L61 64V100H34V64Z"/>
-    <use xlink:href="#yarrr-a" y="5" fill="#0bb88d"/>
-    <use xlink:href="#yarrr-a"/>
-    <use xlink:href="#yarrr-r"/>
-    <use xlink:href="#yarrr-r" x="65"/>
-    <use xlink:href="#yarrr-r" x="130"/>
+  <g transform="translate(55 26)">
+    <g clip-path="url(#yarrr-porthole)">
+      <!-- Ruled sky, thinning toward the horizon. -->
+      <path fill="#0f3747" d="M0 0H128V82H0Z"/>
+      <path fill="#23657e" d="M0 66L15 64L34 69L82 69L116 61L128 64V82H0Z"/>
+      <path fill="#c6dbe0" opacity="0.54" d="
+        M34 6L58 5.3L84 6L60 6.6Z M24 9L46 8.3L63 9L43 9.7Z M67 9L79 8.4L105 9L83 9.6Z
+        M18 12L48 11.4L79 12L50 12.7Z M83 12L99 11.4L114 12L92 12.6Z
+        M14 15L34 14.4L54 15L32 15.6Z M58 15L79 14.4L115 15L82 15.6Z
+        M11 18L27 17.4L35 18L26 18.6Z M54 18L73 17.4L90 18L68 18.6Z M94 18L104 17.6L116 18L105 18.5Z
+        M11 21L22 20.4L33 21L27 21.6Z M55 21L70 20.4L94 21L72 21.6Z
+        M6 24L35 23.5L69 24L41 24.5Z M71 24L78 23.6L91 24L79 24.5Z
+        M3 27L24 26.5L44 27L23 27.5Z M47 27L69 26.5L89 27L65 27.5Z
+        M0 30L41 29.5L85 30L36 30.5Z M110 30L118 29.5L128 30L116 30.6Z
+        M0 33L18 32.5L34 33L20 33.5Z M38 33L68 32.5L85 33L68 33.5Z M111 33L122 32.6L128 33L120 33.4Z
+        M0 36L40 35.5L87 36L37 36.5Z M111 36L118 35.6L128 36L121 36.5Z
+        M0 39L29 38.6L48 39L27 39.5Z M52 39L71 38.6L90 39L73 39.4Z M110 39L121 38.5L128 39L120 39.5Z
+        M0 42L19 41.6L33 42L14 42.5Z M38 42L70 41.6L92 42L64 42.4Z M107 42L119 41.6L128 42L118 42.4Z
+        M0 45L52 44.6L100 45L54 45.4Z M103 45L115 44.6L128 45L116 45.4Z
+        M0 48L31 47.6L53 48L25 48.4Z M58 48L91 47.6L128 48L88 48.4Z
+        M0 51L17 50.6L31 51L17 51.4Z M88 51L111 50.6L128 51L112 51.4Z
+        M0 54L23 53.6L48 54L26 54.4Z M92 54L103 53.6L116 54L102 54.4Z
+        M0 57L14 56.6L34 57L19 57.4Z M90 57L115 56.6L128 57L119 57.4Z
+        M0 60L12 59.6L23 60L10 60.4Z M99 60L114 59.7L128 60L111 60.4Z
+        M0 63L20 62.7L41 63L24 63.3Z M101 63L118 62.7L128 63L115 63.3Z
+        M0 70L16 69.6L32 70L13 70.4Z M101 68L114 67.6L128 68L116 68.4Z"/>
+      <g transform="translate(99 32.5) scale(.86)">
+        <path stroke="#f6ecd4" stroke-width=".85" fill="none" d="M0 -15V-10M0 10V15M-15 0H-10M10 0H15
+          M-10.6 -10.6L-7 -7M7 7L10.6 10.6M-9 9L-7 7M7 -7L9 -9
+          M-4.8 -11.6L-3.9 -9.4M4.8 11.6L3.9 9.4M-11.6 4.8L-9.4 3.9M11.6 -4.8L9.4 -3.9
+          M-11.6 -4.8L-9.4 -3.9M11.6 4.8L9.4 3.9M-4.8 11.6L-3.9 9.4M4.8 -11.6L3.9 -9.4"/>
+        <circle r="8" fill="#e0a458"/>
+      </g>
+
+      <!-- Horizon and distant water. -->
+      <path fill="#0f3747" d="M0 77H128V128H0Z"/>
+      <path fill="#f6ecd4" d="M0 76.5H12L15 77.5H0Z M112 76.5H128V77.5H109Z
+        M0 80L7 79.5L22 80L9 80.4Z M109 80L122 79.4L131 80L120 80.6Z
+        M0 83L14 82.4L37 83L17 83.5Z M92 83L105 82.5L114 83L106 83.5Z M117 83L125 82.6L130 83L124 83.5Z
+        M0 86L13 85.5L22 86L11 86.6Z M98 87L117 85.6L124 86L114 86.5Z
+        M5 90L25 89L49 90L24 90.5Z M101 90L110 88.5L122 89L111 89.5Z"/>
+
+      <!-- Masts, stays and a forked pennant. -->
+      <g fill="none" stroke="#f6ecd4">
+        <path stroke-width=".8" d="M15 79L26 37L53 29M26 37L40 85M16 50L26 40M43 27L52 21Q63 32 79 36
+          M52 21Q65 47 81 52M42 87L54 45L65 88M73 88L80 49L92 87M79 29L117 72L93 94M79 37L109 76"/>
+        <path stroke-width="1.7" d="M52 13L56 90M79 28L82 91M89 85L118 71.5"/>
+        <path stroke-width="1.35" d="M25.5 36L29 82"/>
+        <path stroke-width="1.1" d="M38 27L63 24M34 41L66 37M29 60L70 54M68 38L88 35M68 51L95 47M69 67L100 61M12 50L31 55"/>
+      </g>
+      <path fill="#f6ecd4" d="M52 14C46 12 42 19 32 17.5L38 20.5L31 24C42 24 46 18 52.3 19.5Z"/>
+      <path fill="#081d2b" d="M38 20.5Q44 19 49 15.5Q44 20 38 20.5Z"/>
+
+      <!-- Main and fore courses with their topsails, spanker and jib. -->
+      <g fill="#fffaf0" stroke="#0f3747" stroke-width="1" stroke-linejoin="round">
+        <path d="M40 27L61 24.5Q65 30 62 36Q53 33 39 39Q44 32 40 27Z"/>
+        <path d="M36 41L63 37.5Q68 45 65 52Q52 49 34 57Q40 48 36 41Z"/>
+        <path d="M32 60L66 54.5Q72 65 67 80Q52 71 32 81Q38 71 32 60Z"/>
+        <path d="M70 38L85 35.5Q90 41 88 46Q82 44 69 49Q73 43 70 38Z"/>
+        <path d="M69 51L92 47.5Q97 54 94 60Q82 58 69 64Q73 56 69 51Z"/>
+        <path d="M71 67L97 61.5Q102 69 99 78Q88 74 71 82Q75 74 71 67Z"/>
+        <path d="M14 51L28 55Q33 66 28 77Q21 73 12 74Q20 61 14 51Z"/>
+        <path d="M89 43L114 71.5Q109 70 103 74Q103 58 89 43Z"/>
+      </g>
+
+      <!-- Curved hatch marks in the lee of the sails. -->
+      <path fill="#164c62" d="M42 28Q45 31 42 36L46 35Q45 31 42 28Z M45 27.5Q49 30 48 35Q48 30 45 27.5Z
+        M38 42Q41 49 37 54L42 52Q42 46 38 42Z M41 41.5Q45 47 43 51.6L44.5 51Q45.5 46 41 41.5Z M44 41Q48 46 46.6 50L47.5 49.8Q48.5 45 44 41Z
+        M34.5 61Q40 70 35.5 77.5L41 75.5Q42 68 34.5 61Z M38 60.5Q45 67 42.5 75.5L44.5 75Q46 66 38 60.5Z
+        M42 60Q48 66 46.5 74.5L48 74Q49 66 42 60Z M46 59Q51 66 50 73L51 72.5Q52 66 46 59Z
+        M72 39Q74 42 72 46L75 45Q76 41 72 39Z M75 38.5Q77.5 41 77 44.5L78 44.2Q78 41 75 38.5Z
+        M71 52Q74 56 72 61.5L76 60Q77 55 71 52Z M74.5 51.5Q78 54 77.5 59.5L79 59Q79 54 74.5 51.5Z
+        M73.5 68Q77 73 74 79L78 77.3Q80 72 73.5 68Z M76.5 67Q81 70 80.5 76.5L82 76Q82 71 76.5 67Z
+        M80 66.5Q84 70 84 75.2L85 75Q85 70 80 66.5Z
+        M16.5 53Q21 62 15 72L19 71.5Q22.5 61 16.5 53Z M20 54.3Q23 60 20.5 71.5L22 71.6Q24 61 20 54.3Z M23 55Q25.5 61 24 71L25 71.5Q26 61 23 55Z
+        M99 56Q105 65 104.5 71.5L107 70.5Q106 63 99 56Z"/>
+
+      <!-- The raised quarterdeck, sheer and gunports. -->
+      <path fill="#081d2b" stroke="#f6ecd4" stroke-width="1.4" d="M15 78.5L30 80.5L34 84Q65 88 94 82L106 78Q100 95 86 100L34 102L20 91Z"/>
+      <path fill="#f6ecd4" d="M18 85Q54 94 103 83Q62 96 18 86.7Z M21 91Q61 102 99 89Q66 104 22 92.3Z
+        M18 80.5L20.5 81L21 84L19 83.5Z M22 81L24.8 81.5L25 84.5L22.5 84Z M26.5 81.8L29 82L29.5 85.5L27 85Z
+        M33 90H36V92H33Z M41 91H44V93H41Z M49 91.5H52V93.5H49Z M57 91.5H60V93.5H57Z M65 91.5H68V93.5H65Z M73 91H76V93H73Z M81 90H84V92H81Z M89 88.7H92V90.7H89Z"/>
+
+      <!-- Broken crests, spray and the ship's wake. -->
+      <path fill="#081d2b" d="M0 93Q15 89 30 98T59 99Q85 104 99 96T130 93V129H0Z"/>
+      <path fill="#2f6b82" d="M9 97Q23 94 36 102T65 104L47 108L27 106Z
+        M59 107Q77 106 95 97Q110 88 119 95L109 99Q86 112 59 107Z
+        M41 115Q48 110 62 112T98 110Q73 123 41 115Z"/>
+      <path fill="#f6ecd4" d="M4 95Q13 90 26 95T55 100Q41 105 24 98T4 95Z
+        M12 91Q21 91 30 95Q17 92 12 91Z M28 96Q37 98 44 98Q37 100 28 96Z
+        M50 102Q61 97 75 99Q84 100 95 96L91 96Q95 92 104 91.5L99 94.5Q111 89 123 93Q110 92 101 97Q85 104 74 101T50 102Z
+        M103 91L109 89.8L116 90L110 90.5Z M12 99Q26 97 37 104Q21 99 12 99Z
+        M19 103Q29 102 37 106Q26 103 19 103Z M38 108Q49 101 62 106T86 106Q75 112 59 108T38 108Z
+        M76 104L91 102.6L86 104Z M93 104Q104 98 116 98Q107 99 93 104Z
+        M27 111Q35 111 44 109L40 111Q33 112 27 111Z M41 115Q54 109 67 113T98 110Q83 118 65 115T41 115Z
+        M51 119Q62 116 79 120Q65 119 51 119Z M74 118L93 115Q81 119 74 118Z"/>
+    </g>
+    <circle cx="64" cy="64" r="62" fill="none" stroke="#f6ecd4" stroke-width="1.2"/>
+    <circle cx="64" cy="64" r="65.5" fill="none" stroke="#c6dbe0" stroke-opacity=".6"/>
+  </g>
+
+  <!-- Yarrr in Abril Fatface Regular, shaped at 1000 units per em. -->
+  <g fill="#fffaf0" transform="translate(209 134) scale(0.147 -0.147)">
+    <path d="M397,371L539,684L438,684L438,700L635,700L635,684L569,684L418,350L418,19L479,19L479,0L162,0L162,19L223,19
+      L223,331L53,684L6,684L6,700L326,700L326,684L261,684L397,371Z"/>
+    <path d="M791,235L820,235L820,312Q820,407 809.5,439.5Q799,472 769,472Q751,472 736.5,462.5Q722,453 722,436.5
+      Q722,420 728,403L753,403Q761,382 761,352.5Q761,323 736,301.5Q711,280 673,280Q587,280 587,363
+      Q587,486 796,486Q915,486 960.5,445.5Q1006,405 1006,297L1006,94Q1006,42 1035,42Q1069,42 1075,145L1090,144
+      Q1086,56 1057,23Q1028,-10 962,-10Q842,-10 824,64Q811,26 785,8Q759,-10 709,-10Q561,-10 561,111
+      Q561,182 617.5,208.5Q674,235 791,235ZM751,112Q751,60 756.5,45Q762,30 777.5,30Q793,30 806.5,55.5
+      Q820,81 820,126L820,219L813,219Q751,219 751,128L751,112Z"/>
+    <path id="yarrr-r" d="M1434,448Q1397,448 1369,400Q1341,352 1341,286L1341,18L1412,18L1412,0L1100,0L1100,18L1155,18L1155,458
+      L1100,458L1100,476L1341,476L1341,380Q1354,431 1391,458.5Q1428,486 1475,486Q1522,486 1551.5,459.5
+      Q1581,433 1581,384.5Q1581,336 1559,310Q1537,284 1491.5,284Q1446,284 1424.5,314Q1403,344 1419,397L1455,397
+      Q1480,448 1434,448Z"/>
+    <use xlink:href="#yarrr-r" x="495"/>
+    <use xlink:href="#yarrr-r" x="990"/>
   </g>
 </svg>

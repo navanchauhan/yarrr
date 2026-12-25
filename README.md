@@ -1,9 +1,7 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="Yarrr" width="520">
+  <img src="assets/logo.svg" alt="Yarrr" width="600">
 </p>
 
-An agent- and API-first, single-binary Go media stack that replaces **Sonarr, Radarr, qBittorrent, NZBGet, Bazarr, and Prowlarr** in one process — built and operated under the Work-Order Architecture (`.humans/` + `.spec/`).
+Yarrr is a self-hosted, single-binary Go media stack that replaces Sonarr, Radarr, qBittorrent, NZBGet, Bazarr, and Prowlarr. It manages TV shows, movies, and collections in SQLite, downloads over direct TLS Usenet or BitTorrent through fail-closed in-process WireGuard (AirVPN) with zero-duplication seeding, fetches metadata and subtitles, and syncs with Jellyfin and Trakt.
 
-- **Unified acquisition:** Native TLS Usenet (multi-part yEnc, pure-Go RAR4/RAR5 unpack, auto-failover) and native BitTorrent over fail-closed in-process WireGuard (AirVPN) with zero-duplication move-and-seed and foreign torrent adoption.
-- **Library & automation:** TV shows, movies, and collections via TMDB + TVDB (with True RSS Sync, release date watching, original-audio + English-subtitle policy, NFOs, and non-destructive in-place adoption with a 30-day recycle bin).
-- **Ecosystem & agent surfaces:** Jellyfin + Trakt sync, OpenSubtitles, embedded SQLite (WAL), HTTP/JSON API, CLI, and MCP with Pocket ID OAuth/OIDC.
+It has no web UI; everything runs through the HTTP API, CLI, and MCP (with Pocket ID OAuth). Product intent lives in [`.humans/`](.humans/) and the executable contracts, formal models, and local twins live in [`.spec/`](.spec/).
