@@ -111,6 +111,21 @@
         "source_files_untouched": true,
         "survives_restart_seeding": true
       }
+    },
+    {
+      "id": "PIPE-RSS-SYNC-01",
+      "description": "True RSS Sync fetches the latest indexer feed in 1 request per indexer (no per-item query params), matches locally in memory against monitored aired TV episodes (e.g. Severance S01E01) while rejecting spin-offs (ADV-12), and downloads end-to-end to completed library import + NFO + Jellyfin notify",
+      "input": {
+        "tvdb_id": 371980,
+        "rss_sync_endpoint": "/api/v1/watcher/rss-sync"
+      },
+      "expected": {
+        "indexers_polled_gte": 1,
+        "items_fetched_gte": 1,
+        "downloads_enqueued_gte": 1,
+        "terminal_download_status": "completed",
+        "library_file_exists": true
+      }
     }
   ]
 }

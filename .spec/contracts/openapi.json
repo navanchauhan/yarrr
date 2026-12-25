@@ -68,7 +68,10 @@
               "state": { "type": "string", "enum": ["disabled", "disconnected", "connecting", "up", "rotating"] },
               "bittorrent_allowed": { "type": "boolean" },
               "server": { "type": "string" },
-              "forwarded_port": { "type": "integer" }
+              "forwarded_port": { "type": "integer" },
+              "auto_heal_enabled": { "type": "boolean" },
+              "auto_heal_rotations": { "type": "integer", "minimum": 0 },
+              "last_health_check_at": { "type": "string" }
             }
           },
           "usenet": {
@@ -191,6 +194,18 @@
           "missing_checked": { "type": "integer", "minimum": 0 },
           "unreleased_skipped": { "type": "integer", "minimum": 0 },
           "cutoff_checked": { "type": "integer", "minimum": 0 },
+          "downloads_enqueued": { "type": "integer", "minimum": 0 },
+          "enqueued_release_ids": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "RSSSyncSummary": {
+        "type": "object",
+        "required": ["checked_at", "indexers_polled", "items_fetched", "matched_items", "downloads_enqueued"],
+        "properties": {
+          "checked_at": { "type": "string" },
+          "indexers_polled": { "type": "integer", "minimum": 0 },
+          "items_fetched": { "type": "integer", "minimum": 0 },
+          "matched_items": { "type": "integer", "minimum": 0 },
           "downloads_enqueued": { "type": "integer", "minimum": 0 },
           "enqueued_release_ids": { "type": "array", "items": { "type": "string" } }
         }
@@ -374,6 +389,15 @@
         "summary": "Trigger an immediate release-watcher pass (refresh upcoming release dates, search released missing items, and check auto-upgrade cutoffs)",
         "responses": {
           "200": { "description": "Watcher pass summary", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WatcherSummary" } } } }
+        }
+      }
+    },
+    "/api/v1/watcher/rss-sync": {
+      "post": {
+        "operationId": "triggerRSSSync",
+        "summary": "Execute a True RSS Sync pass (1 recent-feed fetch per enabled indexer, matched locally in memory against all monitored missing movies, aired episodes, and opt-in upgrades)",
+        "responses": {
+          "200": { "description": "RSS sync summary", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RSSSyncSummary" } } } }
         }
       }
     },

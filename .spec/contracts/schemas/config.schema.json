@@ -47,6 +47,8 @@
         "forwarded_port": { "type": "integer", "minimum": 0, "maximum": 65535 },
         "api_key_env": { "type": "string" },
         "auto_select_best_server": { "type": "boolean" },
+        "auto_heal": { "type": "boolean", "default": true },
+        "health_check_interval_seconds": { "type": "integer", "minimum": 10, "default": 60 },
         "preferred_countries": { "type": "array", "items": { "type": "string" } }
       }
     },
@@ -99,6 +101,8 @@
       "type": "object",
       "properties": {
         "enabled": { "type": "boolean", "default": true },
+        "rss_sync_enabled": { "type": "boolean", "default": true },
+        "rss_poll_interval_seconds": { "type": "integer", "minimum": 10, "default": 900 },
         "missing_poll_interval_seconds": { "type": "integer", "minimum": 10, "default": 900 },
         "metadata_refresh_interval_seconds": { "type": "integer", "minimum": 60, "default": 21600 },
         "recent_episode_window_days": { "type": "integer", "minimum": 1, "default": 14 },

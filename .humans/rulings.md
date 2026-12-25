@@ -29,3 +29,7 @@ Append-only log. Exactly 3 lines per ruling (`Context`, `Decision`, `Revisit tri
 - **RULING-07 (Language-Agnostic 100% Reproducibility Boundary):** Ensuring Yarrr can be cleanly reimplemented in another language/runtime (e.g., Python, Bun/Node, Rust) using only `.humans/` and `.spec/`.
   - Decision: Keep twins, black-box conformance, adversarial holdouts, golden DB migration fixtures, and resource benchmarks 100% decoupled from application source (zero `internal/` imports, pluggable `--sut-cmd`), with complete HTTP/MCP/CLI wire schemas and live-calibrated twin responses.
   - Revisit trigger: Only if a future protocol requires an in-process native hook that cannot be expressed over OS/network boundaries.
+
+- **RULING-08 (True RSS Sync & AirVPN Auto-Heal):** Scaling release monitoring across large libraries at constant indexer API cost and maintaining resilient AirVPN connectivity.
+  - Decision: Run True RSS Sync every 15 min (1 feed pull per enabled indexer, matched locally in memory against all monitored missing movies, aired episodes, and opt-in upgrades) alongside bounded targeted searches; run a periodic fail-closed AirVPN tunnel health monitor that auto-rotates via `SelectBestServer` on sustained tunnel degradation.
+  - Revisit trigger: Owner disables RSS sync or adds push-based indexer webhooks.

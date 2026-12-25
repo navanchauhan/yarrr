@@ -172,12 +172,13 @@
     },
     {
       "name": "yarrr_watcher_trigger",
-      "description": "Trigger an immediate release-watcher check across monitored missing items, or search-and-grab with failover for one media_item_id.",
+      "description": "Trigger an immediate True RSS Sync or release-watcher check across monitored missing items, or search-and-grab with failover for one media_item_id.",
       "read_only": false,
       "required_scope": "yarrr:write",
       "input_schema": {
         "type": "object",
         "properties": {
+          "mode": { "type": "string", "enum": ["rss_sync", "full"] },
           "media_item_id": { "type": "string" },
           "episode_id": { "type": "string" },
           "approve_upgrade": { "type": "boolean" }
