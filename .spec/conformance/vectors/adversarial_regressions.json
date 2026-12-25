@@ -49,6 +49,24 @@
       "description": "MCP yarrr_releases_search_and_grab enforces the exact same upgrade gate as HTTP API and honors grab_best=true by enqueueing and waking the worker",
       "input": { "grab_best": true, "existing_file_present": true, "approve_upgrade": false },
       "expected": { "mcp_blocks_unapproved_upgrade": true, "mcp_grabs_when_missing_or_approved": true }
+    },
+    {
+      "id": "ADV-09",
+      "description": "Pure-Go RAR4/RAR5 extraction accurately distinguishes genuinely encrypted RAR5 archives from unencrypted RAR5 headers containing arbitrary 0x04 bytes",
+      "input": { "clean_rar5_extractable": true, "encrypted_rar5_rejected": true },
+      "expected": { "clean_rar5_status": "extracted", "encrypted_rar5_error": "password_protected" }
+    },
+    {
+      "id": "ADV-10",
+      "description": "Live TVDB v4 nested data.series parsing, Season 0 Specials default unmonitored, TPB SxxExx episode query formatting, and 14-day TV watcher air-window quota guard",
+      "input": { "tvdb_nested_series": true, "season_zero_default_monitored": false, "recent_episode_window_days": 14, "max_searches_per_pass": 25 },
+      "expected": { "season_zero_monitored": false, "back_catalog_episodes_skipped_in_auto_watcher": true }
+    },
+    {
+      "id": "ADV-11",
+      "description": "Foreign torrent adoption rejects a 1-byte tampered library file via 100% SHA-1 piece verification, rolls back any temporary partfile, and never deletes foreign source files",
+      "input": { "tampered_byte_in_library": true, "verify_pieces": true },
+      "expected": { "adoption_rejected": true, "error_kind": "sha1_verification_failed", "foreign_source_untouched": true }
     }
   ]
 }

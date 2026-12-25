@@ -101,6 +101,9 @@
         "enabled": { "type": "boolean", "default": true },
         "missing_poll_interval_seconds": { "type": "integer", "minimum": 10, "default": 900 },
         "metadata_refresh_interval_seconds": { "type": "integer", "minimum": 60, "default": 21600 },
+        "recent_episode_window_days": { "type": "integer", "minimum": 1, "default": 14 },
+        "movie_search_cooldown_seconds": { "type": "integer", "minimum": 60, "default": 21600 },
+        "max_searches_per_pass": { "type": "integer", "minimum": 1, "maximum": 200, "default": 25 },
         "auto_failover": { "type": "boolean", "default": true },
         "max_failover_attempts": { "type": "integer", "minimum": 1, "maximum": 20, "default": 5 }
       }
