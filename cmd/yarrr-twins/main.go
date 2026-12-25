@@ -666,6 +666,11 @@ func (st *twinState) registerRoutes(mux *http.ServeMux) {
 				}},
 			})
 		case "/download":
+			// Mirror live OpenSubtitles REST API v1 behavior (ADV-13): omitting Accept returns 503.
+			if strings.TrimSpace(r.Header.Get("Accept")) == "" {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]string{"link": st.baseURL + "/opensubtitles/files/90001.srt"})
 		case "/files/90001.srt":
