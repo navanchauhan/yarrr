@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="578" height="160" viewBox="0 0 578 160" role="img" aria-labelledby="yarrr-title yarrr-desc">
+  <title id="yarrr-title">Yarrr</title>
+  <desc id="yarrr-desc">A pirate skull in a mint bandana with a play button for an eye, beside the Yarrr wordmark.</desc>
+  <defs>
+    <path id="yarrr-a" fill-rule="evenodd"
+          d="M138 25H164V100H138V92Q130 102 115 102C96 102 83 85 83 63S96 23 115 23Q130 23 138 33ZM124 45C104 45 104 80 124 80S144 45 124 45Z"/>
+    <!-- Each r flies a swallowtail pennant. -->
+    <g id="yarrr-r">
+      <path fill="#0bb88d" d="M175 100V105H201V77Q201 52 233 56V51L226.5 40L233 29V24H224L210 38L185 42Z"/>
+      <path d="M175 25H200V38Q207 22 233 24L225 37L233 51Q201 47 201 72V100H175Z"/>
+    </g>
+  </defs>
+
+  <g transform="translate(9 1) rotate(-7 98 80)" stroke="#092030" stroke-width="7" stroke-linejoin="round">
+    <!-- Bandana knot and tails -->
+    <path fill="#0bb88d" d="M45 71C17 69 11 52 11 37C33 39 45 47 45 71Z"/>
+    <path fill="#39efb1" d="M42 73C35 94 23 100 1 97C7 80 20 70 42 73Z"/>
+    <path fill="#39efb1" d="M45 55C20 47 18 86 44 83Z"/>
+
+    <!-- Skull and eyepatch -->
+    <path fill="#fff9eb" d="M42 51H154V94C154 111 146 117 125 123V135Q125 146 114 146H82Q71 146 71 135V123C50 117 42 111 42 94Z"/>
+    <path fill="#b6e3d9" stroke="none"
+          d="M45.5 86C45.5 102 53 110 77 115V130Q77 137 84 137H121.4Q121 142.5 114 142.5H82Q74.5 142.5 74.5 135V123Q74.5 120.5 72 119.6C52 114 45.5 109 45.5 94Z"/>
+    <path stroke-width="6.5" stroke-linecap="round" d="M89 145V134M107 145V134"/>
+    <g fill="#092030" stroke="none">
+      <path d="M94 107Q98 101 102 107L106 115Q108 120 103 119L98 117 93 119Q88 120 90 115Z"/>
+      <path d="M42 62L66 77L120 40V51L68 88L42 73Z"/>
+      <path d="M52 81Q52 74 60 74H82Q90 74 90 81V88C90 114 52 114 52 88Z"/>
+      <circle cx="124" cy="88" r="19.5"/>
+      <path fill="#39efb1" d="M118 79Q118 76.5 120.5 78L134 86Q137 88 134 90L120.5 98Q118 99.5 118 97Z"/>
+    </g>
+
+    <!-- Bandana -->
+    <path fill="#39efb1" d="M38 67Q40 11 98 11Q151 11 158 65C122 53 78 54 38 67Z"/>
+    <path fill="#0bb88d" stroke="none" d="M42 62C53 54 72 47 93 46L83 50Q126 42 153 60C121 50 78 51 42 62Z"/>
+    <path fill="none" stroke="#caffe6" stroke-width="6" stroke-linecap="round" d="M59 35Q72 22 98 22"/>
+  </g>
+
+  <g fill="#fff9eb" transform="translate(201 27) skewX(-9)">
+    <!-- Continuous outline for the wordmark -->
+    <path fill="#092030" d="
+      M0 -8H31Q36 -8 38 -3L48 18L58 -3Q60 -8 65 -8H96Q104 -8 104 0V5Q104 7 103 9L97 20
+      Q113 11 133 18Q135 17 138 17H200Q204 17 206 19Q216 14 232 16L237 17
+      H265Q269 17 271 19Q281 14 297 16L302 17H330Q334 17 336 19Q346 14 363 16
+      Q371 16 371 24V29Q371 31 370 33L366 39L370 47Q371 49 371 51V56Q371 65 362 64
+      Q339 61 339 77V105Q339 113 331 113H305Q297 113 297 105V64
+      Q274 61 274 77V105Q274 113 266 113H240Q232 113 232 105V64
+      Q209 61 209 77V105Q209 113 201 113H138Q135 113 133 112Q125 115 115 115
+      C92 115 75 96 75 69V62L69 72V105Q69 113 61 113H34Q26 113 26 105V71L-7 9Q-8 7 -8 5V0Q-8 -8 0 -8Z"/>
+    <path fill="#0bb88d" d="M0 0V5L34 69V105H61V69L96 5V0H65L48 37L31 0Z"/>
+    <path d="M0 0H31L48 37L65 0H96L61 64V100H34V64Z"/>
+    <use xlink:href="#yarrr-a" y="5" fill="#0bb88d"/>
+    <use xlink:href="#yarrr-a"/>
+    <use xlink:href="#yarrr-r"/>
+    <use xlink:href="#yarrr-r" x="65"/>
+    <use xlink:href="#yarrr-r" x="130"/>
+  </g>
+</svg>
