@@ -163,6 +163,18 @@
         "spa_native_accepted": true,
         "eng_spanish_reason": "foreign_language"
       }
+    },
+    {
+      "id": "ADV-22",
+      "description": "Daemon startup crash-recovery MUST transition any orphaned mid-flight downloads (fetching_metadata, downloading, verifying, unpacking, importing) back to queued (clearing stale progress_pct/error fields) so unclean restarts never strand active download slots, while preserving seeding, completed, failed, blocklisted, and paused_vpn_down states",
+      "input": {
+        "orphaned_statuses": ["fetching_metadata", "downloading", "verifying", "unpacking", "importing"],
+        "preserved_statuses": ["seeding", "completed", "failed", "blocklisted", "paused_vpn_down"]
+      },
+      "expected": {
+        "orphaned_requeued_to": "queued",
+        "preserved_unchanged": true
+      }
     }
   ]
 }
