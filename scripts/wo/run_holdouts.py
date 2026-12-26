@@ -255,6 +255,32 @@ def main():
                 assert canary not in h_raw and canary not in m_raw and canary not in d_raw, "Canary secret leaked in HTTP response!"
                 assert canary.encode("utf-8") not in db_raw, "Canary secret persisted in SQLite DB!"
 
+            # 8. ADV-22: Unclean crash/restart MUST recover orphaned mid-flight downloads back to queued
+            yarrr_proc.kill()
+            yarrr_proc.wait(timeout=5)
+            conn2 = sqlite3.connect(str(db_path))
+            conn2.execute(
+                "INSERT INTO downloads (id, media_item_id, episode_id, indexer_id, protocol, release_id, release_title, info_hash, status, progress_pct, download_url) "
+                "VALUES ('dl-adv22-orphan', NULL, NULL, NULL, 'usenet', 'rel-adv22-orphan', 'Orphan.Crash.Test.1080p', '', 'downloading', 55.0, '')"
+            )
+            conn2.execute(
+                "INSERT INTO downloads (id, media_item_id, episode_id, indexer_id, protocol, release_id, release_title, info_hash, status, progress_pct, download_url) "
+                "VALUES ('dl-adv22-done', NULL, NULL, NULL, 'usenet', 'rel-adv22-done', 'Completed.Stay.Done.1080p', '', 'completed', 100.0, '')"
+            )
+            conn2.commit()
+            conn2.close()
+            yarrr_proc = subprocess.Popen(
+                [*sut_argv, "serve", f"--config={cfg_path}", "--twin-mode"],
+                cwd=REPO_ROOT, env=run_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            )
+            wait_ready(f"{yarrr_url}/healthz")
+            c_dl, dl_body, _ = http_json("GET", f"{yarrr_url}/api/v1/downloads", headers=hdrs)
+            assert c_dl == 200, f"ADV-22 GET /api/v1/downloads failed: {c_dl} {dl_body}"
+            dl_by_id = {d["id"]: d for d in dl_body.get("downloads", [])}
+            assert dl_by_id["dl-adv22-orphan"]["status"] == "queued", f"ADV-22 orphan not requeued: {dl_by_id.get('dl-adv22-orphan')}"
+            assert dl_by_id["dl-adv22-orphan"]["progress_pct"] == 0, f"ADV-22 orphan progress not reset: {dl_by_id.get('dl-adv22-orphan')}"
+            assert dl_by_id["dl-adv22-done"]["status"] == "completed", f"ADV-22 completed job mutated: {dl_by_id.get('dl-adv22-done')}"
+
             print(json.dumps({
                 "status": "PASS",
                 "sut_cmd": " ".join(sut_argv),
@@ -265,7 +291,8 @@ def main():
                     "ADV-06 (trailers/extras/samples never adopted as movie files)",
                     "ADV-08 (MCP yarrr_releases_search_and_grab enforces upgrade gate)",
                     "ADV-11 (foreign torrent 1-byte tamper rejected 409 sha1_verification_failed)",
-                    "INV-4 (zero canary API key / WG private key leakage in HTTP or SQLite)"
+                    "INV-4 (zero canary API key / WG private key leakage in HTTP or SQLite)",
+                    "ADV-22 (SIGKILL crash-recovery requeues orphaned mid-flight downloads without mutating completed jobs)"
                 ],
             }, indent=2))
         finally:
