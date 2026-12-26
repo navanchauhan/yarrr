@@ -204,7 +204,22 @@ func (c *Client) closeNNTP(nc *nntpConn) {
 	<-c.semaphore()
 }
 
-func (nc *nntpConn) fetchBody(msgID string) ([]byte, error) {
+const maxPooledArticleBuf = 4 << 20 // 4 MiB cap so oversized articles aren't retained in pool
+
+type nntpWorkerBufs struct {
+	raw bytes.Buffer
+	dec []byte
+}
+
+var nntpBufPool = sync.Pool{
+	New: func() any {
+		return &nntpWorkerBufs{
+			dec: make([]byte, 0, 512<<10),
+		}
+	},
+}
+
+func (nc *nntpConn) fetchBodyInto(msgID string, buf *bytes.Buffer) ([]byte, error) {
 	if !strings.HasPrefix(msgID, "<") {
 		msgID = "<" + msgID + ">"
 	}
@@ -217,7 +232,11 @@ func (nc *nntpConn) fetchBody(msgID string) ([]byte, error) {
 	if _, _, err := nc.tp.ReadCodeLine(222); err != nil {
 		return nil, fmt.Errorf("nntp BODY %s: %w", msgID, err)
 	}
-	return nc.tp.ReadDotBytes()
+	buf.Reset()
+	if _, err := buf.ReadFrom(nc.tp.DotReader()); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 // DownloadNZB downloads all segments using up to Server.MaxConnections concurrent TLS NNTP workers
@@ -321,21 +340,31 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 			}
 			defer c.closeNNTP(nc)
 
+			bufs := nntpBufPool.Get().(*nntpWorkerBufs)
+			defer func() {
+				if bufs.raw.Cap() <= maxPooledArticleBuf && cap(bufs.dec) <= maxPooledArticleBuf {
+					bufs.raw.Reset()
+					bufs.dec = bufs.dec[:0]
+					nntpBufPool.Put(bufs)
+				}
+			}()
+
 			for j := range jobCh {
 				if dlCtx.Err() != nil {
 					setErr(dlCtx.Err())
 					return
 				}
-				body, err := nc.fetchBody(j.msgID)
+				body, err := nc.fetchBodyInto(j.msgID, &bufs.raw)
 				if err != nil {
 					setErr(err)
 					return
 				}
-				part, err := DecodeYEnc(body)
+				part, err := DecodeYEncInto(body, bufs.dec)
 				if err != nil {
 					setErr(err)
 					return
 				}
+				bufs.dec = part.Data[:0]
 				a := assemblies[j.fileIdx]
 				a.mu.Lock()
 				if a.name == "" {
@@ -374,7 +403,9 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 						return
 					}
 				} else {
-					a.seqParts[j.segIdx] = part.Data
+					cp := make([]byte, len(part.Data))
+					copy(cp, part.Data)
+					a.seqParts[j.segIdx] = cp
 				}
 				a.mu.Unlock()
 			}

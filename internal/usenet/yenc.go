@@ -77,13 +77,34 @@ func EncodeYEncPart(name string, fullPayload []byte, partNum, totalParts int, be
 
 // DecodeYEnc decodes a single-part or multi-part yEnc NNTP article body and validates CRC32 when present.
 func DecodeYEnc(raw []byte) (*YEncPart, error) {
-	lines := bytes.Split(raw, []byte("\n"))
+	return DecodeYEncInto(raw, nil)
+}
+
+// DecodeYEncInto decodes a single-part or multi-part yEnc NNTP article body directly into dst
+// (reusing its backing array when large enough) and scans lines in-place with zero intermediate
+// slice allocations to minimize GC churn under high concurrent NNTP throughput.
+func DecodeYEncInto(raw []byte, dst []byte) (*YEncPart, error) {
 	part := &YEncPart{}
 	inBody := false
-	var decoded bytes.Buffer
+	if cap(dst) < len(raw) {
+		dst = make([]byte, 0, len(raw))
+	} else {
+		dst = dst[:0]
+	}
 
-	for _, ln := range lines {
-		ln = bytes.TrimSuffix(ln, []byte("\r"))
+	rem := raw
+	for len(rem) > 0 {
+		var ln []byte
+		if idx := bytes.IndexByte(rem, '\n'); idx >= 0 {
+			ln = rem[:idx]
+			rem = rem[idx+1:]
+		} else {
+			ln = rem
+			rem = nil
+		}
+		if len(ln) > 0 && ln[len(ln)-1] == '\r' {
+			ln = ln[:len(ln)-1]
+		}
 		if bytes.HasPrefix(ln, []byte("=ybegin ")) {
 			inBody = true
 			parseYEncHeader(string(ln[8:]), part)
@@ -107,14 +128,14 @@ func DecodeYEnc(raw []byte) (*YEncPart, error) {
 				i++
 				b = byte((int(ln[i]) - 64 + 256) % 256)
 			}
-			decoded.WriteByte(byte((int(b) - 42 + 256) % 256))
+			dst = append(dst, byte((int(b)-42+256)%256))
 		}
 	}
 
 	if part.Name == "" {
 		return nil, errors.New("missing =ybegin header")
 	}
-	part.Data = decoded.Bytes()
+	part.Data = dst
 	// ADV-14: On multi-part yEnc segments, pcrc32 validates this segment while crc32 on the
 	// final part is the WHOLE-FILE CRC32 (never compare whole-file crc32 against a single segment).
 	if part.HasPartCRC {
