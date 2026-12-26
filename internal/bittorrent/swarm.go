@@ -74,19 +74,14 @@ func (s *SwarmRelocatingStorage) RegisterPreMappedFromMaps(infoHashHex string, p
 			partfileOffset: m.PartfileOffset,
 		}
 	}
-	completed := make(map[int]bool, numPieces)
-	if markAllComplete {
-		for p := 0; p < numPieces; p++ {
-			completed[p] = true
-		}
-	}
 	ts := &swarmTorrentStore{
 		infoHashHex:  ihHex,
 		pieceLength:  pieceLength,
 		totalLength:  totalLength,
 		partfilePath: partfilePath,
 		spans:        spans,
-		completed:    completed,
+		numPieces:    numPieces,
+		allComplete:  markAllComplete,
 	}
 	s.mu.Lock()
 	s.preloaded[ihHex] = ts
@@ -104,13 +99,64 @@ type swarmSpan struct {
 }
 
 type swarmTorrentStore struct {
-	mu           sync.RWMutex
-	infoHashHex  string
-	pieceLength  int64
-	totalLength  int64
-	partfilePath string
-	spans        []swarmSpan
-	completed    map[int]bool
+	mu            sync.RWMutex
+	infoHashHex   string
+	pieceLength   int64
+	totalLength   int64
+	partfilePath  string
+	spans         []swarmSpan
+	numPieces     int
+	allComplete   bool
+	completedBits []uint64
+}
+
+func (ts *swarmTorrentStore) isPieceComplete(idx int) bool {
+	if idx < 0 {
+		return false
+	}
+	if ts.allComplete {
+		return ts.numPieces == 0 || idx < ts.numPieces
+	}
+	word := idx >> 6
+	if word >= len(ts.completedBits) {
+		return false
+	}
+	return (ts.completedBits[word] & (uint64(1) << uint(idx&63))) != 0
+}
+
+func (ts *swarmTorrentStore) setPieceComplete(idx int) {
+	if idx < 0 || ts.allComplete {
+		return
+	}
+	word := idx >> 6
+	if word >= len(ts.completedBits) {
+		grown := make([]uint64, word+1)
+		copy(grown, ts.completedBits)
+		ts.completedBits = grown
+	}
+	ts.completedBits[word] |= uint64(1) << uint(idx&63)
+}
+
+func (ts *swarmTorrentStore) clearPieceComplete(idx int) {
+	if idx < 0 {
+		return
+	}
+	if ts.allComplete {
+		n := ts.numPieces
+		if idx >= n {
+			n = idx + 1
+		}
+		words := (n + 63) >> 6
+		ts.completedBits = make([]uint64, words)
+		for i := 0; i < ts.numPieces; i++ {
+			ts.completedBits[i>>6] |= uint64(1) << uint(i&63)
+		}
+		ts.allComplete = false
+	}
+	word := idx >> 6
+	if word < len(ts.completedBits) {
+		ts.completedBits[word] &^= uint64(1) << uint(idx&63)
+	}
 }
 
 func (s *SwarmRelocatingStorage) OpenTorrent(_ context.Context, info *metainfo.Info, infoHash metainfo.Hash) (storage.TorrentImpl, error) {
@@ -152,7 +198,7 @@ func (s *SwarmRelocatingStorage) OpenTorrent(_ context.Context, info *metainfo.I
 		pieceLength: info.PieceLength,
 		totalLength: off,
 		spans:       spans,
-		completed:   make(map[int]bool),
+		numPieces:   info.NumPieces(),
 	}
 	s.mu.Lock()
 	s.torrents[ihHex] = ts
@@ -262,21 +308,21 @@ func (p *swarmPieceImpl) WriteAt(b []byte, off int64) (int, error) {
 
 func (p *swarmPieceImpl) MarkComplete() error {
 	p.ts.mu.Lock()
-	p.ts.completed[p.piece.Index()] = true
+	p.ts.setPieceComplete(p.piece.Index())
 	p.ts.mu.Unlock()
 	return nil
 }
 
 func (p *swarmPieceImpl) MarkNotComplete() error {
 	p.ts.mu.Lock()
-	delete(p.ts.completed, p.piece.Index())
+	p.ts.clearPieceComplete(p.piece.Index())
 	p.ts.mu.Unlock()
 	return nil
 }
 
 func (p *swarmPieceImpl) Completion() storage.Completion {
 	p.ts.mu.RLock()
-	ok := p.ts.completed[p.piece.Index()]
+	ok := p.ts.isPieceComplete(p.piece.Index())
 	p.ts.mu.RUnlock()
 	return storage.Completion{Complete: ok, Ok: true}
 }
@@ -441,6 +487,14 @@ func NewSwarmClient(ctx context.Context, transport airvpn.BitTorrentTransport, o
 	cfg.DisableUTP = opts.DisableDHT
 	cfg.NoDHT = opts.DisableDHT
 	cfg.DisableIPv6 = true
+	// Tune connection and peer watermarks so hundreds of concurrent zero-dup seeds stay
+	// well within the standing/performance.md memory envelope without lock contention.
+	cfg.EstablishedConnsPerTorrent = 16
+	cfg.HalfOpenConnsPerTorrent = 4
+	cfg.TotalHalfOpenConns = 24
+	cfg.TorrentPeersHighWater = 40
+	cfg.TorrentPeersLowWater = 15
+	cfg.DropMutuallyCompletePeers = true
 
 	cl, err := torrent.NewClient(cfg)
 	if err != nil {

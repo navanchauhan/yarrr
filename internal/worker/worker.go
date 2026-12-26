@@ -155,7 +155,45 @@ func (w *Worker) ensureSwarm(ctx context.Context) (*bittorrent.SwarmClient, erro
 	return sc, nil
 }
 
+// RecoverOrphanedDownloads implements ADV-22: on daemon startup, any non-seeding job left in
+// a mid-flight execution state by a prior crash/restart has no owning goroutine and must be
+// requeued so download slots are never permanently stranded.
+func (w *Worker) RecoverOrphanedDownloads(ctx context.Context) int {
+	if w.deps.Store == nil {
+		return 0
+	}
+	dls, err := w.deps.Store.ListDownloads(ctx)
+	if err != nil {
+		return 0
+	}
+	recovered := 0
+	for _, dl := range dls {
+		switch dl.Status {
+		case domain.DownloadFetchingMetadata,
+			domain.DownloadDownloading,
+			domain.DownloadVerifying,
+			domain.DownloadUnpacking,
+			domain.DownloadImporting:
+			prev := dl.Status
+			dl.Status = domain.DownloadQueued
+			dl.ProgressPct = 0
+			dl.BytesDone = 0
+			dl.ErrorCode = ""
+			dl.ErrorMessage = ""
+			if _, err := w.deps.Store.UpsertDownload(ctx, dl); err == nil {
+				recovered++
+				_, _ = w.deps.Store.EmitEvent(ctx, "download.recovered_orphan", "download", dl.ID, map[string]any{
+					"previous_status": prev,
+					"protocol":        dl.Protocol,
+				})
+			}
+		}
+	}
+	return recovered
+}
+
 func (w *Worker) Start(ctx context.Context) {
+	w.RecoverOrphanedDownloads(ctx)
 	w.RestoreSeedingTorrents(ctx)
 	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
