@@ -1,0 +1,28 @@
+{
+  "charter": "charter/spec/v0",
+  "id": "yarrr-adv23-recovery",
+  "intent": "Ensure Yarrr reliably reconciles ghost blocklisted downloads, aborts wedged NNTP sockets with bounded exponential backoff and terminal escalation, preserves AirVPN fail-closed and slow-progressing jobs, and persists durable worker leases and heartbeats.",
+  "behaviors": [
+    {
+      "id": "progress_and_idle_no_false_positive",
+      "observable": "Normal idle operation creates zero spurious downloads or recoveries, and a slow-but-progressing multi-segment download completes with recovery_attempts=0 and remains completed across restart.",
+      "check": "progress_and_idle_no_false_positive"
+    }
+  ],
+  "checks": [
+    {
+      "id": "progress_and_idle_no_false_positive",
+      "argv": [
+        "python3",
+        "{oracle}/holdout_adv23.py",
+        "--binary",
+        "{build}/yarrr",
+        "--check",
+        "progress_and_idle_no_false_positive"
+      ],
+      "files": [],
+      "timeout_s": 120
+    }
+  ],
+  "open_questions": []
+}

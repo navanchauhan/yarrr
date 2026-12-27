@@ -1,0 +1,64 @@
+{
+  "base_commit": "df01aff2e07ef2696bf2584e78474176145d9efa",
+  "base_tree": "sha256:eb72272e0620cfa3d34368d088830e984e6d9bc72463cfc3a9061f84c53cec4f",
+  "build": {
+    "artifact": "sha256:13b9f11661b160a1d1776e943fe5da636f862b040b2aa5ecd71c99b6f79191d4",
+    "detail": "exit code 0",
+    "status": "passed"
+  },
+  "candidate_commit": "cc7e90cd7329223a93c939a3a5613f2aac3da53b",
+  "candidate_tree": "sha256:8ad88203c83d22afdae62aa420cde94c0fc3307633345747f2f23eba1486a314",
+  "changed": {
+    "cmd/yarrr/main.go": "modified",
+    "internal/api/server.go": "modified",
+    "internal/domain/types.go": "modified",
+    "internal/store/store.go": "modified",
+    "internal/usenet/nntp.go": "modified",
+    "internal/usenet/usenet_test.go": "modified",
+    "internal/worker/worker.go": "modified",
+    "internal/worker/worker_test.go": "modified"
+  },
+  "charter": "charter/receipt/v0",
+  "checks": [
+    {
+      "detail": "exit code 0",
+      "id": "progress_and_idle_no_false_positive",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "ghost_blocklist_reconcile",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "bounded_escalation_no_retry_storm",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "nntp_wedged_no_progress_and_recovery",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "vpn_fail_closed_and_bt_lease",
+      "status": "passed"
+    }
+  ],
+  "claim": "sha256:d8ddd433f64f8782cf531f6a3b78dbf0ef84ba12b7c438ea6e1d1495121befb2",
+  "claimed": "done",
+  "ignored": [],
+  "isolation": {
+    "extra_reads": [],
+    "mode": "local",
+    "note": "Fresh temporary copy per check and a reduced environment. Not isolated: checks can use the network and read or change any file this user can."
+  },
+  "oracle": {
+    "commit": "",
+    "tree": "sha256:fc5397973155a6f260e5ca8818b8eb8146e3712d948c5a0cbac1abe46cbd73af"
+  },
+  "order": "sha256:06394a8e49aef39d3665eb198b35787f616546d74810194f5a121700cb3ba74f",
+  "verdict": "accepted",
+  "violations": []
+}

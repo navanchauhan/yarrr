@@ -1,0 +1,24 @@
+{
+  "added": [
+    "bounded_escalation_no_retry_storm",
+    "ghost_blocklist_reconcile",
+    "nntp_wedged_no_progress_and_recovery",
+    "vpn_fail_closed_and_bt_lease"
+  ],
+  "changed": {
+    ".spec/conformance/vectors/adversarial_regressions.json": "modified",
+    ".spec/contracts/openapi.json": "modified",
+    ".spec/contracts/schema.sql": "modified"
+  },
+  "charter": "charter/ratchet/v0",
+  "exceptions": {},
+  "from_commit": "09488ee15b4eeceeb841c1d9acc274eb2b8b0752",
+  "from_tree": "sha256:a0020af17ce0da6c0222df3b8e4fda2f9280e779b72312ed97c77b0598fa2221",
+  "new_spec": "sha256:cfc87172a422613fbf4d6eb3432f44f6ec73324f8632ed7a3e6b49689cbde9e8",
+  "scope": [
+    ".spec/**"
+  ],
+  "to_commit": "df01aff2e07ef2696bf2584e78474176145d9efa",
+  "to_oracle_tree": "sha256:fc5397973155a6f260e5ca8818b8eb8146e3712d948c5a0cbac1abe46cbd73af",
+  "to_tree": "sha256:eb72272e0620cfa3d34368d088830e984e6d9bc72463cfc3a9061f84c53cec4f"
+}

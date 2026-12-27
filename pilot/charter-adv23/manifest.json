@@ -1,12 +1,41 @@
 {
-  "schema": "charter-brownfield-pilot/v1",
+  "schema": "charter-brownfield-pilot/v2",
   "pilot_id": "yarrr-adv23-recovery-replay",
   "target_repository": "yarrr",
+  "charter_cli": {
+    "repository": "charter",
+    "branch": "main",
+    "commit": "aac3de34722a8c96a2ce92a5e6635a305a50d3e2"
+  },
+  "trust_boundary": {
+    "status": "unsandboxed_local_rehearsal_not_for_release",
+    "isolation_mode_used": "local",
+    "sandbox_probe": {
+      "read_work": "allowed",
+      "write_scratch": "allowed",
+      "write_work": "blocked",
+      "read_outside": "blocked",
+      "write_outside": "blocked",
+      "network": "blocked",
+      "sandbox_offline_build_verified": true,
+      "sandbox_check_blocked_reason": "macOS sandbox-exec blocks loopback TCP (network: blocked) and denies /opt/homebrew/etc (openssl req config) required by synthetic localhost TLS NNTP/HTTP/BitTorrent fixtures."
+    },
+    "signed": false,
+    "signing_custody_note": "Same local user account cannot provide independent verifier signing custody; receipts are unsigned and release is disabled (--release off).",
+    "release_allowed": false
+  },
   "pinned_snapshots": {
     "baseline_commit": "09488ee15b4eeceeb841c1d9acc274eb2b8b0752",
-    "spec_ratchet_commit": "df01aff",
-    "impl_only_commit": "cc7e90c",
+    "spec_ratchet_commit": "df01aff2e07ef2696bf2584e78474176145d9efa",
+    "impl_wo0047_commit": "a32ce4c18b5d1f2d4647c98338172b842c1c8833",
+    "impl_only_commit": "cc7e90cd7329223a93c939a3a5613f2aac3da53b",
     "fixed_commit": "b10df51547a0ae943576fcfbd258697c8efefb25"
+  },
+  "staged_replay_mapping": {
+    "stage_0_adopt_baseline": "09488ee15b4eeceeb841c1d9acc274eb2b8b0752",
+    "stage_1_spec_ratchet": "09488ee15b4eeceeb841c1d9acc274eb2b8b0752..df01aff2e07ef2696bf2584e78474176145d9efa (scope: .spec/**)",
+    "stage_2_impl_order": "df01aff2e07ef2696bf2584e78474176145d9efa..cc7e90cd7329223a93c939a3a5613f2aac3da53b (edit: cmd/yarrr/main.go, internal/**)",
+    "stage_3_post_impl_repo_holdout_note": "cc7e90cd7329223a93c939a3a5613f2aac3da53b..b10df51547a0ae943576fcfbd258697c8efefb25 modifies only scripts/wo/run_holdouts.py; rejected as outside edit scope under the Stage 2 impl order (NC3) and independently verified via charter adopt on b10df51547a0ae943576fcfbd258697c8efefb25."
   },
   "extracted_contracts": {
     "humans_sources": [
@@ -21,27 +50,32 @@
     ],
     "observable_behaviors": [
       {
+        "id": "progress_and_idle_no_false_positive",
+        "stage": "baseline_and_adv23",
+        "observable": "Normal idle operation creates zero spurious downloads or recoveries, and a slow-but-progressing multi-segment download completes with recovery_attempts=0 and remains completed across restart.",
+        "oracle_check": "progress_and_idle_no_false_positive"
+      },
+      {
         "id": "ghost_blocklist_reconcile",
+        "stage": "ratcheted_in_df01aff",
         "observable": "An active downloading row whose release is already blocklisted heals idempotently on reconciliation to status=blocklisted preserving error_code, and /healthz surfaces recovery.ghost_blocklists_reconciled >= 1.",
         "oracle_check": "ghost_blocklist_reconcile"
       },
       {
         "id": "bounded_escalation_no_retry_storm",
+        "stage": "ratcheted_in_df01aff",
         "observable": "Downloads track durable lease, heartbeat, recovery_attempts, and next_retry_at state; once recovery_attempts reaches the max budget, the job escalates to terminal status=failed with error_code=recovery_budget_exhausted and /healthz recovery.escalated_terminal >= 1.",
         "oracle_check": "bounded_escalation_no_retry_storm"
       },
       {
         "id": "nntp_wedged_no_progress_and_recovery",
+        "stage": "ratcheted_in_df01aff",
         "observable": "A silently wedged TLS NNTP socket aborts within bounded timeout, enters queued backoff (recovery_attempts >= 1, next_retry_at set), and automatically recovers to status=completed with 0 leaked NNTP connections once the server responds.",
         "oracle_check": "nntp_wedged_no_progress_and_recovery"
       },
       {
-        "id": "progress_and_idle_no_false_positive",
-        "observable": "Normal idle operation creates zero spurious downloads or recoveries, and a slow-but-progressing multi-segment download completes with recovery_attempts=0 and remains completed across daemon restart.",
-        "oracle_check": "progress_and_idle_no_false_positive"
-      },
-      {
         "id": "vpn_fail_closed_and_bt_lease",
+        "stage": "ratcheted_in_df01aff",
         "observable": "When AirVPN is enabled and disconnected, BitTorrent stays fail-closed in paused_vpn_down (recovery_attempts=0) across restarts; when AirVPN is up, an active no-peer BitTorrent job stays inside its stall window while persisting durable worker_lease_id, heartbeat_at, and /healthz recovery.active_leases >= 1.",
         "oracle_check": "vpn_fail_closed_and_bt_lease"
       }
@@ -50,11 +84,25 @@
   "external_oracle": {
     "path": "pilot/charter-adv23/oracle/holdout_adv23.py",
     "sha256": "sha256:978ad886fae9a5e3c8987028de45b81de3064cb9be2734ee9337f90733b98964",
+    "charter_oracle_tree_digest": "sha256:fc5397973155a6f260e5ca8818b8eb8146e3712d948c5a0cbac1abe46cbd73af",
     "candidate_source_imports": false,
     "candidate_test_reliance": false,
     "fixtures": "synthetic_only_localhost_ephemeral"
   },
+  "charter_artifacts": {
+    "spec_baseline": "pilot/charter-adv23/spec-baseline.charter-v0.json",
+    "spec_adv23": "pilot/charter-adv23/spec-adv23.charter-v0.json",
+    "build_template": "pilot/charter-adv23/build.charter-v0.template.json",
+    "claim_cc7e90c": "pilot/charter-adv23/claim-cc7e90c.charter-v0.json",
+    "discover_inventory": "pilot/charter-adv23/evidence/discover_09488ee.json",
+    "ratchet_record": "pilot/charter-adv23/evidence/ratchet_09488ee_to_df01aff.json",
+    "receipt_cc7e90c": "pilot/charter-adv23/evidence/receipt_cc7e90c_local_rehearsal.json",
+    "rehearsal_evidence": "pilot/charter-adv23/evidence/charter_aac3de34_rehearsal.json"
+  },
   "scope_boundaries": {
+    "spec_ratchet_scope": [
+      ".spec/**"
+    ],
     "implementation_edit_scope": [
       "cmd/yarrr/main.go",
       "internal/**"
@@ -66,33 +114,45 @@
       "pilot/**"
     ]
   },
-  "charter_v0_compatibility_gaps": [
-    {
-      "id": "GAP-1-EXTERNAL-ORACLE",
-      "summary": "Charter v0 requires every check file listed in spec.checks[].files to be a plain relative path inside --base; external read-only oracle directories outside candidate source are rejected (exit 2).",
-      "needed_interface": "First-class external read-only oracle mount (--oracle-dir) pinned by digest outside --base/--candidate."
-    },
-    {
-      "id": "GAP-2-BUILD-CACHE-ISOLATION",
-      "summary": "workspace.run_check resets HOME to an empty tmpdir and strips GOMODCACHE/GOCACHE, causing offline Go builds (GOPROXY=off) inside checks to fail unless dependencies are vendored or an explicit read-only cache/build-adapter is provided.",
-      "needed_interface": "Declarative build adapter or read-only toolchain cache mount (--ro-cache) producing a content-addressed binary passed to external black-box checks."
-    },
-    {
-      "id": "GAP-3-MULTISTAGE-BROWNFIELD-REPLAY",
-      "summary": "A brownfield fix spanning spec-ratchet (df01aff) + implementation (a32ce4c, cc7e90c) + repo-holdout (b10df51) cannot be checked in one implementation-only Charter order without rejecting .spec/ and scripts/wo/ edits.",
-      "needed_interface": "Multi-stage / paired-commit brownfield replay mode separating spec-pin stage from implementation-scope stage."
-    },
-    {
-      "id": "GAP-4-SANDBOX-AND-SIGNING",
-      "summary": "Charter v0 checks run in local mode without an OS/network sandbox; gate release requires signed receipts and --signers, which local unsigned replay does not yet establish.",
-      "needed_interface": "Isolated sandbox runner + verifier signing key infrastructure for release-gated receipts."
-    }
-  ],
+  "charter_aac3de34_gap_status": {
+    "resolved_since_5da4362": [
+      "GAP-1-EXTERNAL-ORACLE: Resolved via --oracle TREE pinned by digest outside --base/--candidate and {oracle} substitution.",
+      "GAP-2-BUILD-ADAPTER: Partially resolved via --build BUILD producing content-addressed {build} artifact (verified offline deterministic build under --isolation sandbox --allow-read <GOMODCACHE>).",
+      "GAP-3-STAGED-RATCHET: Resolved for clean spec-vs-impl history via charter adopt + charter ratchet + charter order --after RATCHET + charter replay + REPOSITORY@COMMIT."
+    ],
+    "remaining_capability_gaps": [
+      {
+        "id": "GAP-A-LOOPBACK-SANDBOX",
+        "summary": "macOS sandbox-exec blocks loopback TCP (charter probe: network: blocked) and denies /opt/homebrew/etc, preventing black-box localhost HTTP/TLS-NNTP/BitTorrent daemon checks from running inside Charter's default sandbox.",
+        "needed_interface": "Loopback-isolated disposable VM/network-namespace runner (no external network, synthetic loopback allowed) or Unix-domain socket test harness support."
+      },
+      {
+        "id": "GAP-B-PORTABLE-CACHE-DECLARATION",
+        "summary": "Charter strips GOMODCACHE/GOCACHE/GOROOT and sets HOME to an empty tmpdir, while --allow-read is rejected in --isolation local. Callers must inject host-specific GOROOT/GOMODCACHE paths into a runtime build.json, preventing orders/adoptions from being directly portable across machines without regenerating build.json.",
+        "needed_interface": "Portable named toolchain/cache placeholder (e.g. {cache:gomod}) bound by host policy rather than embedded absolute paths in build.argv."
+      },
+      {
+        "id": "GAP-C-INDEPENDENT-SIGNING-CUSTODY",
+        "summary": "Single-user local runs lack independent verifier key custody; receipts stay unsigned and release remains off.",
+        "needed_interface": "Separate verifier host/account holding the signing key and running isolated verification before gate release."
+      },
+      {
+        "id": "GAP-D-REPO-HOLDOUT-STAGE",
+        "summary": "Commits adding repo-resident holdout scripts after implementation (cc7e90c..b10df51 touching scripts/wo/run_holdouts.py) fall outside an impl-only edit scope and require either a dedicated follow-on stage or keeping holdouts strictly in the external oracle tree.",
+        "needed_interface": "Keep black-box holdouts in the external oracle tree, or model repo-resident check additions as a separate ratchet stage."
+      }
+    ]
+  },
   "observed_evidence": {
-    "baseline_binary_sha256": "sha256:9d141906d9d7df180ff12b3338f2a7ebc815ddcff219e4cd06c94440ac4f1624",
-    "baseline_verdict": "failed (1/5 passed, 4/5 behavioral failures)",
-    "candidate_binary_sha256": "sha256:140e51eab4500559c13a0caa75163bd8f14eb4106b32d0ab8333ee1045c12b5c",
-    "candidate_verdict": "passed (5/5 passed)",
-    "charter_v0_negative_controls_rejected": 7
+    "baseline_build_artifact": "sha256:4a32fecd72f6a4b46b0395d5006d8e9cafa776033003e7c5302fa0abb8e974e7",
+    "fixed_build_artifact": "sha256:13b9f11661b160a1d1776e943fe5da636f862b040b2aa5ecd71c99b6f79191d4",
+    "adopt_baseline_09488ee": "holds (1/1 baseline check passed)",
+    "order_adv23_baseline_on_df01aff": "1/5 passed (progress_and_idle_no_false_positive), 4/5 behavioral failures (all 4 new ADV-23 checks failed)",
+    "check_cc7e90c": "accepted (5/5 passed, 0 violations)",
+    "replay_cc7e90c": "reproduced (identical build artifact sha256:13b9f116... and 5/5 checks passed)",
+    "adopt_final_b10df51": "holds (5/5 passed, identical build artifact sha256:13b9f116...)",
+    "gate_review_local": "review permitted (unsigned, local mode)",
+    "gate_release": "refused (release is off in this order)",
+    "negative_controls_refused_or_rejected": 10
   }
 }

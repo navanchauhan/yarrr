@@ -1,0 +1,15 @@
+{
+  "charter": "charter/claim/v0",
+  "order": "sha256:06394a8e49aef39d3665eb198b35787f616546d74810194f5a121700cb3ba74f",
+  "result": "done",
+  "changed_paths": [
+    "cmd/yarrr/main.go",
+    "internal/api/server.go",
+    "internal/domain/types.go",
+    "internal/store/store.go",
+    "internal/usenet/nntp.go",
+    "internal/usenet/usenet_test.go",
+    "internal/worker/worker.go",
+    "internal/worker/worker_test.go"
+  ]
+}

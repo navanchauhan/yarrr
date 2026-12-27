@@ -1,0 +1,9 @@
+{
+  "charter": "charter/build/v0",
+  "argv": [
+    "/bin/sh",
+    "-c",
+    "CGO_ENABLED=0 GOPROXY=off GOTOOLCHAIN=local GOROOT=\"<GOROOT>\" GOMODCACHE=\"<GOMODCACHE>\" \"<GOROOT>/bin/go\" build -trimpath -buildvcs=false -ldflags=\"-s -w\" -o \"$CHARTER_OUT/yarrr\" ./cmd/yarrr"
+  ],
+  "timeout_s": 300
+}

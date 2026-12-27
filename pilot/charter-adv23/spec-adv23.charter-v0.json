@@ -1,0 +1,100 @@
+{
+  "charter": "charter/spec/v0",
+  "id": "yarrr-adv23-recovery",
+  "intent": "Ensure Yarrr reliably reconciles ghost blocklisted downloads, aborts wedged NNTP sockets with bounded exponential backoff and terminal escalation, preserves AirVPN fail-closed and slow-progressing jobs, and persists durable worker leases and heartbeats.",
+  "behaviors": [
+    {
+      "id": "progress_and_idle_no_false_positive",
+      "observable": "Normal idle operation creates zero spurious downloads or recoveries, and a slow-but-progressing multi-segment download completes with recovery_attempts=0 and remains completed across restart.",
+      "check": "progress_and_idle_no_false_positive"
+    },
+    {
+      "id": "ghost_blocklist_reconcile",
+      "observable": "An active downloading row whose release is already blocklisted heals idempotently on reconciliation to status=blocklisted preserving error_code, and /healthz surfaces recovery.ghost_blocklists_reconciled >= 1.",
+      "check": "ghost_blocklist_reconcile"
+    },
+    {
+      "id": "bounded_escalation_no_retry_storm",
+      "observable": "Downloads track durable lease, heartbeat, recovery_attempts, and next_retry_at state; once recovery_attempts reaches the max budget, the job escalates to terminal status=failed with error_code=recovery_budget_exhausted and /healthz recovery.escalated_terminal >= 1.",
+      "check": "bounded_escalation_no_retry_storm"
+    },
+    {
+      "id": "nntp_wedged_no_progress_and_recovery",
+      "observable": "A silently wedged TLS NNTP socket aborts within bounded timeout, enters queued backoff (recovery_attempts >= 1, next_retry_at set), and automatically recovers to status=completed with 0 leaked NNTP connections once the server responds.",
+      "check": "nntp_wedged_no_progress_and_recovery"
+    },
+    {
+      "id": "vpn_fail_closed_and_bt_lease",
+      "observable": "When AirVPN is enabled and disconnected, BitTorrent stays fail-closed in paused_vpn_down (recovery_attempts=0) across restarts; when AirVPN is up, an active no-peer BitTorrent job stays inside its stall window while persisting durable worker_lease_id, heartbeat_at, and /healthz recovery.active_leases >= 1.",
+      "check": "vpn_fail_closed_and_bt_lease"
+    }
+  ],
+  "checks": [
+    {
+      "id": "progress_and_idle_no_false_positive",
+      "argv": [
+        "python3",
+        "{oracle}/holdout_adv23.py",
+        "--binary",
+        "{build}/yarrr",
+        "--check",
+        "progress_and_idle_no_false_positive"
+      ],
+      "files": [],
+      "timeout_s": 120
+    },
+    {
+      "id": "ghost_blocklist_reconcile",
+      "argv": [
+        "python3",
+        "{oracle}/holdout_adv23.py",
+        "--binary",
+        "{build}/yarrr",
+        "--check",
+        "ghost_blocklist_reconcile"
+      ],
+      "files": [],
+      "timeout_s": 120
+    },
+    {
+      "id": "bounded_escalation_no_retry_storm",
+      "argv": [
+        "python3",
+        "{oracle}/holdout_adv23.py",
+        "--binary",
+        "{build}/yarrr",
+        "--check",
+        "bounded_escalation_no_retry_storm"
+      ],
+      "files": [],
+      "timeout_s": 120
+    },
+    {
+      "id": "nntp_wedged_no_progress_and_recovery",
+      "argv": [
+        "python3",
+        "{oracle}/holdout_adv23.py",
+        "--binary",
+        "{build}/yarrr",
+        "--check",
+        "nntp_wedged_no_progress_and_recovery"
+      ],
+      "files": [],
+      "timeout_s": 180
+    },
+    {
+      "id": "vpn_fail_closed_and_bt_lease",
+      "argv": [
+        "python3",
+        "{oracle}/holdout_adv23.py",
+        "--binary",
+        "{build}/yarrr",
+        "--check",
+        "vpn_fail_closed_and_bt_lease"
+      ],
+      "files": [],
+      "timeout_s": 120
+    }
+  ],
+  "open_questions": []
+}

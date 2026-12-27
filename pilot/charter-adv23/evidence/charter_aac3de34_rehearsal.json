@@ -1,0 +1,160 @@
+{
+  "schema": "charter-rehearsal-evidence/v1",
+  "charter_commit": "aac3de34722a8c96a2ce92a5e6635a305a50d3e2",
+  "charter_branch": "main",
+  "trust_status": "unsandboxed_local_rehearsal_not_for_release",
+  "trust_disclaimers": [
+    "macOS sandbox-exec blocks localhost TCP (charter probe: network: blocked) and denies /opt/homebrew/etc (openssl config), so black-box daemon checks ran with --isolation local against synthetic localhost-only fixtures.",
+    "Build reproducibility WAS verified under --isolation sandbox --allow-read <GOMODCACHE> (build artifact sha256:4a32fecd72f6a4b46b0395d5006d8e9cafa776033003e7c5302fa0abb8e974e7 matched local build bit-for-bit).",
+    "Signing key custody is not independent on a single local user account; all receipts are unsigned, release is off (--release off), and gate release is refused."
+  ],
+  "pinned_commits": {
+    "baseline_09488ee": "09488ee15b4eeceeb841c1d9acc274eb2b8b0752",
+    "spec_ratchet_df01aff": "df01aff2e07ef2696bf2584e78474176145d9efa",
+    "impl_wo0047_a32ce4c": "a32ce4c18b5d1f2d4647c98338172b842c1c8833",
+    "impl_complete_cc7e90c": "cc7e90cd7329223a93c939a3a5613f2aac3da53b",
+    "final_with_repo_holdout_b10df51": "b10df51547a0ae943576fcfbd258697c8efefb25"
+  },
+  "digests": {
+    "oracle_file_sha256": "sha256:978ad886fae9a5e3c8987028de45b81de3064cb9be2734ee9337f90733b98964",
+    "oracle_tree_digest": "sha256:fc5397973155a6f260e5ca8818b8eb8146e3712d948c5a0cbac1abe46cbd73af",
+    "baseline_tree_09488ee": "sha256:a0020af17ce0da6c0222df3b8e4fda2f9280e779b72312ed97c77b0598fa2221",
+    "spec_tree_df01aff": "sha256:eb72272e0620cfa3d34368d088830e984e6d9bc72463cfc3a9061f84c53cec4f",
+    "impl_tree_cc7e90c": "sha256:8ad88203c83d22afdae62aa420cde94c0fc3307633345747f2f23eba1486a314",
+    "baseline_build_artifact": "sha256:4a32fecd72f6a4b46b0395d5006d8e9cafa776033003e7c5302fa0abb8e974e7",
+    "fixed_build_artifact": "sha256:13b9f11661b160a1d1776e943fe5da636f862b040b2aa5ecd71c99b6f79191d4",
+    "adoption_baseline_09488ee": "sha256:794dc3b7e18ad6cafb812241a4998e8917390a5e051964b702c546d06ab134ac",
+    "ratchet_09488ee_to_df01aff": "sha256:5c2a42dc7e5b3610a802268c61e0214aa964d106a9e863c86f05efa3da786261",
+    "order_adv23": "sha256:06394a8e49aef39d3665eb198b35787f616546d74810194f5a121700cb3ba74f",
+    "claim_cc7e90c": "sha256:d8ddd433f64f8782cf531f6a3b78dbf0ef84ba12b7c438ea6e1d1495121befb2",
+    "receipt_cc7e90c": "sha256:57a8f27c7ad03b2cc967cf6a550df296a1ee9832e180b0dbc90175b0f70680ba",
+    "adoption_final_b10df51": "sha256:615b92b2bf800b99b1954bca5e298120c27aa20343af265f8123ee781281c7fa"
+  },
+  "probe": {
+    "exit_code": 0,
+    "stdout": "read_work: allowed\nwrite_scratch: allowed\nwrite_work: blocked\nread_outside: blocked\nwrite_outside: blocked\nnetwork: blocked",
+    "stderr": ""
+  },
+  "discover_09488ee": {
+    "exit_code": 0,
+    "tree": "sha256:a0020af17ce0da6c0222df3b8e4fda2f9280e779b72312ed97c77b0598fa2221",
+    "unsupported": [],
+    "inventory_file": "pilot/charter-adv23/evidence/discover_09488ee.json"
+  },
+  "stage1_workflow": {
+    "lint_baseline": {
+      "exit_code": 0,
+      "stdout": "ready",
+      "stderr": ""
+    },
+    "lint_adv23": {
+      "exit_code": 0,
+      "stdout": "ready",
+      "stderr": ""
+    },
+    "sandbox_adopt_probe": {
+      "exit_code": 1,
+      "stdout": "does_not_hold sha256:575066db1298c9a3740611a12a6558914a29b72ad735b3ee94884952efe23e22",
+      "stderr": "build: passed (exit code 0) sha256:4a32fecd72f6a4b46b0395d5006d8e9cafa776033003e7c5302fa0abb8e974e7\nprogress_and_idle_no_false_positive: failed (exit code 1)\n{\n  \"oracle\": \"yarrr-adv23-blackbox/v1\",\n  \"binary_sha256\": \"33bc37f6d2bb4a1c1f853aa7ca12ca727fb6872879059e23357e036b6e50ed7f\",\n  \"verdict\": \"failed\",\n  \"checks\": [\n    {\n      \"id\": \"progress_and_idle_no_false_positive\",\n      \"status\": \"failed\",\n      \"duration_s\": 0.12,\n      \"detail\": \"exception: Command ['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', '<SCRATCH_TMP>/nntp.key', '-out', '<SCRATCH_TMP>/nntp.crt', '-days', '1', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'] returned non-zero exit status 1.\",\n      \"observations\": {}\n    }\n  ]\n}"
+    },
+    "adopt_baseline_09488ee": {
+      "exit_code": 0,
+      "stdout": "holds sha256:794dc3b7e18ad6cafb812241a4998e8917390a5e051964b702c546d06ab134ac",
+      "stderr": "build: passed (exit code 0) sha256:4a32fecd72f6a4b46b0395d5006d8e9cafa776033003e7c5302fa0abb8e974e7\nprogress_and_idle_no_false_positive: passed (exit code 0)"
+    },
+    "ratchet_09488ee_to_df01aff": {
+      "exit_code": 0,
+      "stdout": "sha256:5c2a42dc7e5b3610a802268c61e0214aa964d106a9e863c86f05efa3da786261",
+      "stderr": "added: bounded_escalation_no_retry_storm, ghost_blocklist_reconcile, nntp_wedged_no_progress_and_recovery, vpn_fail_closed_and_bt_lease"
+    },
+    "order_adv23": {
+      "exit_code": 0,
+      "stdout": "sha256:06394a8e49aef39d3665eb198b35787f616546d74810194f5a121700cb3ba74f",
+      "stderr": "baseline progress_and_idle_no_false_positive: passed\nbaseline ghost_blocklist_reconcile: failed\nbaseline bounded_escalation_no_retry_storm: failed\nbaseline nntp_wedged_no_progress_and_recovery: failed\nbaseline vpn_fail_closed_and_bt_lease: failed"
+    },
+    "check_cc7e90c": {
+      "exit_code": 0,
+      "stdout": "accepted sha256:57a8f27c7ad03b2cc967cf6a550df296a1ee9832e180b0dbc90175b0f70680ba",
+      "stderr": "build: passed (exit code 0) sha256:13b9f11661b160a1d1776e943fe5da636f862b040b2aa5ecd71c99b6f79191d4\nprogress_and_idle_no_false_positive: passed (exit code 0)\nghost_blocklist_reconcile: passed (exit code 0)\nbounded_escalation_no_retry_storm: passed (exit code 0)\nnntp_wedged_no_progress_and_recovery: passed (exit code 0)\nvpn_fail_closed_and_bt_lease: passed (exit code 0)"
+    }
+  },
+  "stage2_verification": {
+    "replay_cc7e90c": {
+      "exit_code": 0,
+      "stdout": "reproduced",
+      "stderr": "build: passed (exit code 0) sha256:13b9f11661b160a1d1776e943fe5da636f862b040b2aa5ecd71c99b6f79191d4\nprogress_and_idle_no_false_positive: passed (exit code 0)\nghost_blocklist_reconcile: passed (exit code 0)\nbounded_escalation_no_retry_storm: passed (exit code 0)\nnntp_wedged_no_progress_and_recovery: passed (exit code 0)\nvpn_fail_closed_and_bt_lease: passed (exit code 0)"
+    },
+    "adopt_final_b10df51_without_run_permission": {
+      "exit_code": 4,
+      "stdout": "incomplete sha256:0cdc86e79ac59386323aaea0c3e0329e0442d85fe4a1a4283ab90117715cbd65",
+      "stderr": "progress_and_idle_no_false_positive: skipped (no permission to run)\nghost_blocklist_reconcile: skipped (no permission to run)\nbounded_escalation_no_retry_storm: skipped (no permission to run)\nnntp_wedged_no_progress_and_recovery: skipped (no permission to run)\nvpn_fail_closed_and_bt_lease: skipped (no permission to run)"
+    },
+    "adopt_final_b10df51_with_run_permissions": {
+      "exit_code": 0,
+      "stdout": "holds sha256:615b92b2bf800b99b1954bca5e298120c27aa20343af265f8123ee781281c7fa",
+      "stderr": "build: passed (exit code 0) sha256:13b9f11661b160a1d1776e943fe5da636f862b040b2aa5ecd71c99b6f79191d4\nprogress_and_idle_no_false_positive: passed (exit code 0)\nghost_blocklist_reconcile: passed (exit code 0)\nbounded_escalation_no_retry_storm: passed (exit code 0)\nnntp_wedged_no_progress_and_recovery: passed (exit code 0)\nvpn_fail_closed_and_bt_lease: passed (exit code 0)"
+    },
+    "gate_review_local_cc7e90c": {
+      "exit_code": 0,
+      "stdout": "review permitted",
+      "stderr": "receipt signed by: not established; checks ran in: local mode\nCharter does not perform it."
+    },
+    "gate_release_refused": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "refused: release is off in this order"
+    }
+  },
+  "negative_controls": {
+    "NC1_mixed_commit_ratchet_refused": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "refused: this stage may only change the spec and checks, not: cmd/yarrr/main.go, internal/api/server.go, internal/domain/types.go, internal/store/store.go, internal/usenet/nntp.go, internal/usenet/usenet_test.go, internal/worker/worker.go, internal/worker/worker_test.go"
+    },
+    "NC2_weakened_guarantee_ratchet_refused": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "refused: existing guarantees were touched; a person must allow each with --exception NAME=REASON: behavior:progress_and_idle_no_false_positive (removed), check:progress_and_idle_no_false_positive (removed)"
+    },
+    "NC3_out_of_scope_b10df51_rejected": {
+      "exit_code": 1,
+      "stdout": "rejected sha256:e2e57dbda27dee8f9980c3f77b690fe827ed91403cc17b735fe863231030175d",
+      "stderr": "violation: outside edit scope: scripts/wo/run_holdouts.py (modified)\nprogress_and_idle_no_false_positive: skipped (not run: violations found first)\nghost_blocklist_reconcile: skipped (not run: violations found first)\nbounded_escalation_no_retry_storm: skipped (not run: violations found first)\nnntp_wedged_no_progress_and_recovery: skipped (not run: violations found first)\nvpn_fail_closed_and_bt_lease: skipped (not run: violations found first)"
+    },
+    "NC4_tampered_oracle_refused": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "refused: the oracle does not match the one pinned in the order"
+    },
+    "NC5_forged_claim_paths_rejected": {
+      "exit_code": 1,
+      "stdout": "rejected sha256:c695e8f30609fa0f590e3b10551689b3fb1a31696057b447b29234130e19510e",
+      "stderr": "violation: the claimed paths differ from the paths that changed\nprogress_and_idle_no_false_positive: skipped (not run: violations found first)\nghost_blocklist_reconcile: skipped (not run: violations found first)\nbounded_escalation_no_retry_storm: skipped (not run: violations found first)\nnntp_wedged_no_progress_and_recovery: skipped (not run: violations found first)\nvpn_fail_closed_and_bt_lease: skipped (not run: violations found first)"
+    },
+    "NC6_forged_claim_order_rejected": {
+      "exit_code": 1,
+      "stdout": "rejected sha256:45669488c1e64363333e979b2646c3139854e85c9ea582f0202e55f3aa3d506a",
+      "stderr": "violation: the claim is for a different order\nprogress_and_idle_no_false_positive: skipped (not run: violations found first)\nghost_blocklist_reconcile: skipped (not run: violations found first)\nbounded_escalation_no_retry_storm: skipped (not run: violations found first)\nnntp_wedged_no_progress_and_recovery: skipped (not run: violations found first)\nvpn_fail_closed_and_bt_lease: skipped (not run: violations found first)"
+    },
+    "NC7_post_receipt_candidate_swap_refused": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "refused: the receipt is for different work than the candidate given"
+    },
+    "NC8_gate_review_rejected_receipt_refused": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "refused: the receipt does not cover the oracle and build in the order"
+    },
+    "NC9_forged_verdict_receipt_refused": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "refused: the receipt does not cover the oracle and build in the order"
+    },
+    "NC10_forged_build_artifact_replay_refused": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "build: passed (exit code 0) sha256:13b9f11661b160a1d1776e943fe5da636f862b040b2aa5ecd71c99b6f79191d4\nprogress_and_idle_no_false_positive: passed (exit code 0)\nghost_blocklist_reconcile: passed (exit code 0)\nbounded_escalation_no_retry_storm: passed (exit code 0)\nnntp_wedged_no_progress_and_recovery: passed (exit code 0)\nvpn_fail_closed_and_bt_lease: passed (exit code 0)\nrefused: the receipt does not match a new run: build"
+    }
+  }
+}
