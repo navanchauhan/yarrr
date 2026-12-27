@@ -1,0 +1,182 @@
+{
+  "schema_version": "1.0.0",
+  "round": 5,
+  "evaluation_type": "authorized_transferred_binary_functional_conformance",
+  "independent_source_rebuild": false,
+  "native_performance_measurement": false,
+  "accepted": false,
+  "tower_eligible": false,
+  "production_allowed": false,
+  "frozen_contract_refs": {
+    "v1_archive_sha256": "87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3",
+    "v1_order_sha256": "1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af",
+    "v2_archive_sha256": "cfe4022ea13543f03ee4170b6856598eb7bff4c7e8e0465252f25b11a03b9c8f",
+    "v2_order_sha256": "64258d90bb633b2daab66af7b3a81bbf4cc0391f193c44b890de0ccd38d59685",
+    "v2_ratchet_sha256": "b6fce912889651522b054bf17d0a4c604c0a819dd115a1a3d8b6c6560332ed00",
+    "prior_contracts_and_results_mutated": false
+  },
+  "candidate_provenance": {
+    "branch": "pilot/charter-blood-candidate",
+    "source_commit": "ccc07d4c13a927f99a09e67e2fa542b66a5de7a0",
+    "source_tree": "153dfd1fe2861cc128b184addf088cdb76618d83",
+    "source_archive_sha256_reported": "3aed060514e3b19ce6d99bbac3ed4d79c94a35b3122d27c48f3e617bcfb3129f",
+    "source_file_count": 45,
+    "source_manifest_sha256": "7da31e4958f7489f174239896251f3fe83864c318f1d8ea730e6e8c5e4e7a112",
+    "source_manifest_verified": "PASS (45/45 source files matched GitHub commit bit-for-bit)",
+    "transferred_archive_bytes": 849613,
+    "transferred_archive_sha256": "7583e3f01984679fc3a2d08aaf568f908d4372b093955c42b9c6a5ebe3fd66e7",
+    "archive_safety_audit": {
+      "regular_files": 46,
+      "symlinks_or_hardlinks": 0,
+      "traversal_or_absolute_paths": 0,
+      "setuid_setgid_or_special_nodes": 0
+    },
+    "entrypoint_wrapper": {
+      "path": "program/run",
+      "size_bytes": 92,
+      "sha256": "1131c6db6688e9a81c184b4b9bf7a24a04ad0640a9aa7d5c9c1fb47ea33df46f"
+    },
+    "elf_binary": {
+      "path": "program/yarrr",
+      "elf_class": "ELF64",
+      "is_x86_64": true,
+      "e_type": "ET_DYN",
+      "size_bytes": 1539848,
+      "sha256": "fc4d1a8c8f31e0a77ad3e76ae5f25183010a9bf8745dbbd550622c5c56f226ab",
+      "max_glibc_version": "GLIBC_2.34",
+      "openssl_versions_referenced": [
+        "OPENSSL_3.0.0"
+      ],
+      "offline_ldd_resolved": [
+        "libcrypto.so.3 => /lib/x86_64-linux-gnu/libcrypto.so.3",
+        "libssl.so.3 => /lib/x86_64-linux-gnu/libssl.so.3",
+        "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+        "/lib64/ld-linux-x86-64.so.2"
+      ],
+      "generic_isa_execution_probe": {
+        "command": "program/run version",
+        "returncode": 0,
+        "stdout": "yarrr 0.5.0 (blood-v1-reconstruction)",
+        "rosetta_cpu_flags": "sse4_2 (no avx, no avx2, no bmi2)",
+        "sigill_observed": false
+      }
+    }
+  },
+  "verifier_runtime": {
+    "image": "yarrr-blood-judge-x64:bookworm-libarchive-v1",
+    "image_id": "sha256:d8cae9562ced93370cc91a188acb91130325a3ae1168dfb5b98f09b825d08b09",
+    "platform": "linux/amd64",
+    "container_libarchive_rar5_store_probe": "PASS (libarchive.so.13 extracted synthetic Store RAR5 containing 0x04 payload bytes cleanly)",
+    "isolation_flags": [
+      "--rm",
+      "--platform=linux/amd64",
+      "--network=none",
+      "--read-only",
+      "--tmpfs /tmp:rw,noexec,nosuid,nodev,size=512m",
+      "--cap-drop=ALL",
+      "--security-opt=no-new-privileges:true",
+      "--user 65534:65534",
+      "--cpus=1",
+      "--memory=1024m",
+      "--memory-swap=1024m",
+      "--pids-limit=256"
+    ],
+    "emulation_disclaimer": "Executed under RosettaLinux x86_64 emulation for functional conformance ONLY. Never cite emulated timings as native performance."
+  },
+  "negative_control_v2": {
+    "target": "broken stub entrypoint (exit 1)",
+    "overall_status": "FAIL",
+    "passed": 0,
+    "total": 7,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": "failed",
+      "check_02_catalog_naming_profiles_adv": "failed",
+      "check_03_usenet_unpack_failover_adv": "failed",
+      "check_04_bt_airvpn_recycle_subtitles_sync": "failed",
+      "check_05_crash_recovery_adv22_adv23": "failed",
+      "check_06_storage_wal_fk_clock_rollback": "failed",
+      "check_07_v2_cli_envelopes_hydration_lease": "failed"
+    }
+  },
+  "official_v2_suite_results": {
+    "overall_status": "FAIL",
+    "passed": 4,
+    "failed": 3,
+    "total": 7,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": {
+        "status": "passed",
+        "observed_progress": "Full pass (unchanged from Round 4)."
+      },
+      "check_02_catalog_naming_profiles_adv": {
+        "status": "failed",
+        "observed_progress": "Passed default profile/indexers, ADV-06, ADOPT-01, RENAME-01, NAME-01, ADV-05, PROF-01/04, and ADV-07.",
+        "public_contract_delta": "Newznab movie query protocol + ADV-12: when searching releases for a tracked movie with a `tmdb_id`, Newznab requests used generic `t=search&q=...` instead of Newznab movie mode (`t=movie&tmdbid=<id>&q=<title>`), causing movie-typed candidates (including sequel-trap candidates expected to be rejected as `title_mismatch`/`year_mismatch`) to be missed."
+      },
+      "check_03_usenet_unpack_failover_adv": {
+        "status": "failed",
+        "observed_progress": "Passed ID-only movie & series hydration, PIPE-USENET-01, ADV-01 archive traversal blocking, wanted/missing & watcher summary, and failover blocklisting of dead-430 (`nntp_missing_article`), encrypted RAR5 (`password_protected`), and corrupt yEnc (`par2_unrepairable`).",
+        "public_contract_delta": "PIPE-FAILOVER-RAR-01 / ADV-09: after blocklisting three permanent failures (missing article 430, encrypted RAR5, corrupt yEnc), the 4th ranked clean unencrypted RAR5 candidate containing 0x04 payload bytes still did not reach `status='completed'` within 30s (container libarchive.so.13 independently verified to extract Store RAR5 with 0x04 bytes cleanly)."
+      },
+      "check_04_bt_airvpn_recycle_subtitles_sync": {
+        "status": "failed",
+        "observed_progress": "NEW PASS in Round 5: passed ADV-02 vacate-then-restore (in addition to VPN-03, collection add, PIPE-BT-01 move-and-seed with `zero_duplication_relocated=true`, unapproved 409, approved upgrade recycle, and 409 restore_collision).",
+        "public_contract_delta": "ADV-11 foreign torrent adoption: `POST /api/v1/torrents/adopt` with `torrent_path`, `dry_run=false`, and `verify_pieces=true` (without supplying `source_dir`/`source_dirs`) returned HTTP 400 `validation_error` instead of matching the torrent's media file against indexed library `media_files`, verifying SHA-1 pieces, and returning HTTP 409 `sha1_verification_failed` on piece tamper."
+      },
+      "check_05_crash_recovery_adv22_adv23": {
+        "status": "passed",
+        "observed_progress": "Full pass (unchanged from Round 4)."
+      },
+      "check_06_storage_wal_fk_clock_rollback": {
+        "status": "passed",
+        "observed_progress": "Full pass (unchanged from Round 4)."
+      },
+      "check_07_v2_cli_envelopes_hydration_lease": {
+        "status": "passed",
+        "observed_progress": "Full pass (unchanged from Round 4)."
+      }
+    }
+  },
+  "official_v1_suite_results": {
+    "overall_status": "FAIL",
+    "passed": 3,
+    "failed": 3,
+    "total": 6,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": "passed",
+      "check_02_catalog_naming_profiles_adv": "failed",
+      "check_03_usenet_unpack_failover_adv": "failed",
+      "check_04_bt_airvpn_recycle_subtitles_sync": "failed",
+      "check_05_crash_recovery_adv22_adv23": "passed",
+      "check_06_storage_wal_fk_clock_rollback": "passed"
+    },
+    "note": "Identical group-level outcomes and public contract deltas as checks 01-06 of the official v2 suite."
+  },
+  "concrete_public_interface_corrections": [
+    {
+      "priority": 1,
+      "unblocks_groups": [
+        "check_02_catalog_naming_profiles_adv",
+        "check_03_usenet_unpack_failover_adv"
+      ],
+      "area": "Standard Newznab movie & TV query modes (`POST /api/v1/releases/search`, watcher search)",
+      "required_behavior": "Per `contracts/synthetic_twins_protocol.md`, query Newznab with `t=movie&tmdbid=<id>&q=<title>` when searching a movie with `tmdb_id`, and `t=tvsearch&tvdbid=<id>` (plus `season`/`ep` for episode searches) when searching a TV series with `tvdb_id`, rather than always issuing `t=search&q=...`."
+    },
+    {
+      "priority": 2,
+      "unblocks_groups": [
+        "check_03_usenet_unpack_failover_adv"
+      ],
+      "area": "Multi-candidate failover to 4th+ candidate & fallback resolution + clean RAR5 import (`PIPE-FAILOVER-RAR-01`, `ADV-09`, `PROF-03`)",
+      "required_behavior": "After blocklisting 3 consecutive permanent Usenet failures (`nntp_missing_article`, `password_protected`, `par2_unrepairable`), ensure failover search/ranking includes eligible remaining candidates (including fallback-resolution candidates when all primary candidates are blocklisted, per `PROF-03`) and completes extraction/import of clean unencrypted Store RAR5 archives containing 0x04 payload bytes."
+    },
+    {
+      "priority": 3,
+      "unblocks_groups": [
+        "check_04_bt_airvpn_recycle_subtitles_sync"
+      ],
+      "area": "Foreign torrent adoption with optional `source_dir`/`source_dirs` (`POST /api/v1/torrents/adopt`, `ADV-11`, `PIPE-ADOPT-SEED-01`)",
+      "required_behavior": "Do not require `source_dir`/`source_dirs` when adopting a `.torrent` whose media file already exists in indexed `media_files`. Match torrent media files against indexed library `media_files` (zero duplication), use optional `source_dirs`/`source_dir` only for non-media companion files, verify 100% SHA-1 piece hashes, and return HTTP 409 `sha1_verification_failed` (leaving `.torrent` and library files untouched) on any mismatch."
+    }
+  ]
+}
