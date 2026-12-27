@@ -255,7 +255,8 @@ def main():
                 assert canary not in h_raw and canary not in m_raw and canary not in d_raw, "Canary secret leaked in HTTP response!"
                 assert canary.encode("utf-8") not in db_raw, "Canary secret persisted in SQLite DB!"
 
-            # 8. ADV-22: Unclean crash/restart MUST recover orphaned mid-flight downloads back to queued
+            # 8. ADV-22 & ADV-23: Unclean SIGKILL crash/restart recovery, ghost blocklist healing,
+            #    bounded escalation, paused_vpn_down preservation, and /healthz recovery counters
             yarrr_proc.kill()
             yarrr_proc.wait(timeout=5)
             conn2 = sqlite3.connect(str(db_path))
@@ -267,6 +268,25 @@ def main():
                 "INSERT INTO downloads (id, media_item_id, episode_id, indexer_id, protocol, release_id, release_title, info_hash, status, progress_pct, download_url) "
                 "VALUES ('dl-adv22-done', NULL, NULL, NULL, 'usenet', 'rel-adv22-done', 'Completed.Stay.Done.1080p', '', 'completed', 100.0, '')"
             )
+            # ADV-23 ghost downloading row matching existing blocklist entry (exact run92 repro)
+            conn2.execute(
+                "INSERT INTO downloads (id, media_item_id, episode_id, indexer_id, protocol, release_id, release_title, info_hash, status, progress_pct, download_url) "
+                "VALUES ('dl-adv23-ghost', NULL, NULL, NULL, 'usenet', 'rel-adv23-ghost', 'Ghost.Blocklist.Test.1080p', '', 'downloading', 0.0, '')"
+            )
+            conn2.execute(
+                "INSERT INTO blocklist (id, media_item_id, episode_id, protocol, release_id, info_hash, release_title, reason) "
+                "VALUES ('bl-adv23-ghost', NULL, NULL, 'usenet', 'rel-adv23-ghost', '', 'Ghost.Blocklist.Test.1080p', 'nntp_missing_article')"
+            )
+            # ADV-23 bounded recovery exhaustion -> terminal failed (no retry storm)
+            conn2.execute(
+                "INSERT INTO downloads (id, media_item_id, episode_id, indexer_id, protocol, release_id, release_title, info_hash, status, progress_pct, recovery_attempts, download_url) "
+                "VALUES ('dl-adv23-exhausted', NULL, NULL, NULL, 'usenet', 'rel-adv23-exhausted', 'Exhausted.Recovery.Test.1080p', '', 'downloading', 0.0, 3, '')"
+            )
+            # ADV-23 paused_vpn_down MUST remain untouched across restart
+            conn2.execute(
+                "INSERT INTO downloads (id, media_item_id, episode_id, indexer_id, protocol, release_id, release_title, info_hash, status, progress_pct, download_url) "
+                "VALUES ('dl-adv23-paused', NULL, NULL, NULL, 'bittorrent', 'rel-adv23-paused', 'Paused.VPN.Test.1080p', '', 'paused_vpn_down', 0.0, '')"
+            )
             conn2.commit()
             conn2.close()
             yarrr_proc = subprocess.Popen(
@@ -274,12 +294,23 @@ def main():
                 cwd=REPO_ROOT, env=run_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             )
             wait_ready(f"{yarrr_url}/healthz")
+            c_hz, hz_body, _ = http_json("GET", f"{yarrr_url}/healthz")
+            assert c_hz == 200
+            rec = hz_body.get("recovery") or {}
+            assert rec.get("ghost_blocklists_reconciled", 0) >= 1, f"ADV-23 ghost counter missing: {hz_body}"
+            assert rec.get("escalated_terminal", 0) >= 1, f"ADV-23 escalation counter missing: {hz_body}"
+            assert rec.get("stale_reconciled", 0) >= 1, f"ADV-23 stale counter missing: {hz_body}"
+
             c_dl, dl_body, _ = http_json("GET", f"{yarrr_url}/api/v1/downloads", headers=hdrs)
             assert c_dl == 200, f"ADV-22 GET /api/v1/downloads failed: {c_dl} {dl_body}"
             dl_by_id = {d["id"]: d for d in dl_body.get("downloads", [])}
             assert dl_by_id["dl-adv22-orphan"]["status"] == "queued", f"ADV-22 orphan not requeued: {dl_by_id.get('dl-adv22-orphan')}"
             assert dl_by_id["dl-adv22-orphan"]["progress_pct"] == 0, f"ADV-22 orphan progress not reset: {dl_by_id.get('dl-adv22-orphan')}"
             assert dl_by_id["dl-adv22-done"]["status"] == "completed", f"ADV-22 completed job mutated: {dl_by_id.get('dl-adv22-done')}"
+            assert dl_by_id["dl-adv23-ghost"]["status"] == "blocklisted" and dl_by_id["dl-adv23-ghost"].get("error_code") == "nntp_missing_article", f"ADV-23 ghost not healed: {dl_by_id.get('dl-adv23-ghost')}"
+            assert dl_by_id["dl-adv23-exhausted"]["status"] == "failed" and dl_by_id["dl-adv23-exhausted"].get("error_code") == "recovery_budget_exhausted", f"ADV-23 exhausted job not escalated: {dl_by_id.get('dl-adv23-exhausted')}"
+            assert dl_by_id["dl-adv23-paused"]["recovery_attempts"] == 0, f"ADV-23 paused_vpn_down must not be charged a recovery attempt: {dl_by_id.get('dl-adv23-paused')}"
+            assert dl_by_id["dl-adv23-paused"]["status"] in ("paused_vpn_down", "queued"), f"ADV-23 paused_vpn_down unexpected status: {dl_by_id.get('dl-adv23-paused')}"
 
             print(json.dumps({
                 "status": "PASS",
@@ -292,7 +323,8 @@ def main():
                     "ADV-08 (MCP yarrr_releases_search_and_grab enforces upgrade gate)",
                     "ADV-11 (foreign torrent 1-byte tamper rejected 409 sha1_verification_failed)",
                     "INV-4 (zero canary API key / WG private key leakage in HTTP or SQLite)",
-                    "ADV-22 (SIGKILL crash-recovery requeues orphaned mid-flight downloads without mutating completed jobs)"
+                    "ADV-22 (SIGKILL crash-recovery requeues orphaned mid-flight downloads without mutating completed jobs)",
+                    "ADV-23 (ghost blocklist healing, bounded recovery escalation, paused_vpn_down preservation, /healthz recovery counters)"
                 ],
             }, indent=2))
         finally:
