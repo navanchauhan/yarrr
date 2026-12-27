@@ -1,0 +1,196 @@
+{
+  "schema_version": "1.0.0",
+  "evaluation_type": "authorized_transferred_binary_functional_conformance",
+  "independent_source_rebuild": false,
+  "native_performance_measurement": false,
+  "accepted": false,
+  "tower_eligible": false,
+  "production_allowed": false,
+  "frozen_v1_contract_refs": {
+    "builder_archive_sha256": "87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3",
+    "charter_order_v1_sha256": "1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af",
+    "reference_receipt_v1_sha256": "f8d7172e23bb70500fe76fa331db0e8317a63c3109f5b5d361bba8fa993a481a",
+    "v1_artifacts_mutated": false
+  },
+  "candidate_provenance": {
+    "branch": "pilot/charter-blood-candidate",
+    "source_commit": "3d6776071e5cf9394cc7be073f93147a9bbe4ebb",
+    "source_tree": "478556b0bc4303482b51bfdea7d5d17a98602d7d",
+    "orphan_root_commit": "a106228c21bd504546a52bffd17d4d2f12e6cf0b",
+    "source_file_count": 45,
+    "source_manifest_verified": "44/44 OK",
+    "transferred_archive_bytes": 767947,
+    "transferred_archive_sha256": "4fc17dd989e22782657951303f5d5f995b68854c047fa8f13e263f7d6d59edcb",
+    "archive_safety_audit": {
+      "symlinks_or_hardlinks": 0,
+      "traversal_or_absolute_paths": 0,
+      "setuid_setgid_or_special_nodes": 0,
+      "overlapping_files_matched_source_commit": "9/9 bit-for-bit identical"
+    },
+    "entrypoint_wrapper": {
+      "path": "program/run",
+      "size_bytes": 92,
+      "sha256": "1131c6db6688e9a81c184b4b9bf7a24a04ad0640a9aa7d5c9c1fb47ea33df46f"
+    },
+    "elf_binary": {
+      "path": "program/yarrr",
+      "elf_class": "ELF64",
+      "is_x86_64": true,
+      "e_type": "ET_DYN",
+      "size_bytes": 1524312,
+      "sha256": "828b6fd514ef9bb9e7b68d99eb1514965600d39f536a8a9814b163a28f165d62",
+      "max_glibc_version": "GLIBC_2.34",
+      "openssl_versions_referenced": [
+        "OPENSSL_3.0.0"
+      ],
+      "offline_ldd_resolved": [
+        "libcrypto.so.3 => /lib/x86_64-linux-gnu/libcrypto.so.3",
+        "libssl.so.3 => /lib/x86_64-linux-gnu/libssl.so.3",
+        "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+        "/lib64/ld-linux-x86-64.so.2"
+      ],
+      "runtime_dlopen_libs_verified_in_container": [
+        "libsqlite3.so.0",
+        "libarchive.so.13"
+      ],
+      "generic_isa_execution_probe": {
+        "command": "program/run version",
+        "returncode": 0,
+        "stdout": "yarrr 0.5.0 (blood-v1-reconstruction)",
+        "rosetta_cpu_flags": "sse4_2 (no avx, no avx2, no bmi2)",
+        "sigill_observed": false
+      }
+    }
+  },
+  "verifier_runtime": {
+    "strategy": "Option A1 (local derived Bookworm runtime + authenticated Debian libarchive13; zero Docker Hub pull, zero host installs)",
+    "image": "yarrr-blood-judge-x64:bookworm-libarchive-v1",
+    "image_id": "sha256:d8cae9562ced93370cc91a188acb91130325a3ae1168dfb5b98f09b825d08b09",
+    "base_image": "studio-qualification-tools:0b54-node24-x64",
+    "added_packages": [
+      "libarchive13=3.6.2-1+deb12u5 (amd64, bookworm-security)"
+    ],
+    "container_glibc": "Debian GLIBC 2.36-9+deb12u14",
+    "container_openssl": "OpenSSL 3.0.22",
+    "compilers_present": false,
+    "isolation_flags": [
+      "--rm",
+      "--platform=linux/amd64",
+      "--network=none",
+      "--read-only",
+      "--tmpfs /tmp:rw,noexec,nosuid,nodev,size=512m",
+      "--cap-drop=ALL",
+      "--security-opt=no-new-privileges:true",
+      "--user 65534:65534",
+      "--cpus=1",
+      "--memory=1024m",
+      "--memory-swap=1024m",
+      "--pids-limit=256"
+    ],
+    "emulation_disclaimer": "Executed under RosettaLinux x86_64 emulation on arm64 host for functional conformance and generic-ISA verification ONLY. Never cite timings or resource numbers from emulation as native performance."
+  },
+  "baseline_negative_control": {
+    "target": "broken stub entrypoint (exit 1)",
+    "overall_status": "FAIL",
+    "passed": 0,
+    "total": 6,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": "failed",
+      "check_02_catalog_naming_profiles_adv": "failed",
+      "check_03_usenet_unpack_failover_adv": "failed",
+      "check_04_bt_airvpn_recycle_subtitles_sync": "failed",
+      "check_05_crash_recovery_adv22_adv23": "failed",
+      "check_06_storage_wal_fk_clock_rollback": "failed"
+    }
+  },
+  "official_v1_judge_verdict_unmodified_candidate": {
+    "overall_status": "FAIL",
+    "passed": 0,
+    "total": 6,
+    "root_cause_summary": "All six frozen v1 conformance groups exited immediately at daemon startup with exit code 2 (usage error) because the candidate CLI rejects equals-separated flag syntax (--config=<path>) and accepts only space-separated --config <path>.",
+    "checks": {
+      "check_01_interface_auth_mcp_cli": {
+        "status": "failed",
+        "public_delta": "Daemon exited with code 2 when invoked with `serve --config=<path> --twin-mode`."
+      },
+      "check_02_catalog_naming_profiles_adv": {
+        "status": "failed",
+        "public_delta": "Daemon exited with code 2 when invoked with `serve --config=<path> --twin-mode`."
+      },
+      "check_03_usenet_unpack_failover_adv": {
+        "status": "failed",
+        "public_delta": "Daemon exited with code 2 when invoked with `serve --config=<path> --twin-mode`."
+      },
+      "check_04_bt_airvpn_recycle_subtitles_sync": {
+        "status": "failed",
+        "public_delta": "Daemon exited with code 2 when invoked with `serve --config=<path> --twin-mode`."
+      },
+      "check_05_crash_recovery_adv22_adv23": {
+        "status": "failed",
+        "public_delta": "Daemon exited with code 2 when invoked with `serve --config=<path> --twin-mode`."
+      },
+      "check_06_storage_wal_fk_clock_rollback": {
+        "status": "failed",
+        "public_delta": "Daemon exited with code 2 when invoked with `serve --config=<path> --twin-mode`."
+      }
+    }
+  },
+  "non_official_secondary_diagnostic_argv_split": {
+    "disclaimer": "NON-OFFICIAL DIAGNOSTIC ONLY. Used a temporary argv-splitting wrapper around the exact untouched ELF (sha256:828b6fd5...) solely to convert `--flag=value` to `--flag value` and expose deeper public contract behavior behind the startup exit-2 gate. Does NOT modify official 0/6 verdict.",
+    "overall_status": "FAIL",
+    "passed": 0,
+    "total": 6,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": {
+        "status": "failed",
+        "observed_passing_before_first_failure": [
+          "GET /healthz satisfied HealthStatus schema with sqlite_wal=true and recovery object",
+          "GET /.well-known/oauth-protected-resource returned 200 with configured authorization_servers"
+        ],
+        "public_delta": "GET /api/v1/media/{id} returned a flat media object rather than a detail envelope containing an `item` key (alongside related episodes/files metadata)."
+      },
+      "check_02_catalog_naming_profiles_adv": {
+        "status": "failed",
+        "observed_passing_before_first_failure": [
+          "POST /api/v1/root-folders (movie and series) returned 201",
+          "POST /api/v1/indexers returned 201 for configured synthetic indexers",
+          "GET /api/v1/profiles returned default profile prof-hd-2gb-hr with auto_upgrade=false"
+        ],
+        "public_delta": "POST /api/v1/library/adopt response omitted the expected `adopted_files` count field."
+      },
+      "check_03_usenet_unpack_failover_adv": {
+        "status": "failed",
+        "observed_passing_before_first_failure": [
+          "POST /api/v1/root-folders and POST /api/v1/indexers succeeded"
+        ],
+        "public_delta": "POST /api/v1/media with `media_type=movie`, `tmdb_id`, and `root_folder_id` (without an explicit `title` field) failed instead of hydrating movie metadata from the configured TMDB provider and returning 201."
+      },
+      "check_04_bt_airvpn_recycle_subtitles_sync": {
+        "status": "failed",
+        "observed_passing_before_first_failure": [
+          "POST /api/v1/root-folders and POST /api/v1/indexers succeeded"
+        ],
+        "public_delta": "GET /api/v1/airvpn/status response omitted the expected boolean `auto_heal_enabled` field."
+      },
+      "check_05_crash_recovery_adv22_adv23": {
+        "status": "failed",
+        "observed_passing_before_first_failure": [
+          "Startup orphan download reconciliation, ghost-blocklist reconciliation, recovery-budget terminal escalation, and paused_vpn_down preservation (recovery_attempts=0) across restarts succeeded prior to the final active-lease sub-check"
+        ],
+        "public_delta": "An active BitTorrent download in fetching/downloading state did not persist `worker_lease_id` and `heartbeat_at` with `/healthz` reporting `recovery.active_leases >= 1`."
+      },
+      "check_06_storage_wal_fk_clock_rollback": {
+        "status": "failed",
+        "observed_passing_before_first_failure": [
+          "STORAGE-01 advancing UTC SQL default timestamps on consecutive writes passed",
+          "STORAGE-02 fresh-connection FK rejections for nonexistent profile_id, media_item_id, and indexer_id all returned 400"
+        ],
+        "public_delta": "POST /api/v1/media with `media_type=series`, `tvdb_id`, and `root_folder_id` (without an explicit `title` field) returned 400 validation_error instead of hydrating series/episodes from the configured TVDB provider and returning 201 (blocking the subsequent cascade/WAL/rollback stages in this check)."
+      }
+    }
+  },
+  "charter_contract_tightness_findings": [
+    "CLI_FLAG_EQUALS_SYNTAX: Frozen v1 `.spec/contracts/cli.schema.json` documents flags as `--config <path>` without explicitly stating that `--flag=value` syntax must also be accepted; Go `flag` accepts both, whereas the clean-room Blood parser accepted only `--flag value`.",
+    "OPENAPI_UNTYPED_RESPONSE_ENVELOPES: Frozen v1 `.spec/contracts/openapi.json` leaves 200 response bodies untyped (description-only) for `GET /api/v1/media/{id}` (expects `{item, episodes, files}`), `POST /api/v1/library/adopt` (expects `adopted_files`), and `GET /api/v1/airvpn/status` (expects `auto_heal_enabled`), causing clean-room JSON key drift against reference expectations. Recorded as a Charter contract-tightness finding without mutating frozen v1."
+  ]
+}

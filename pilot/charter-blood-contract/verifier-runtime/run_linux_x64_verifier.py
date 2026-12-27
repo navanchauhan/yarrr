@@ -55,6 +55,7 @@ def inspect_elf_x64(path: Path) -> dict:
     ei_data = raw[5]   # 1 == little-endian
     e_type, e_machine = struct.unpack("<HH", raw[16:20]) if ei_data == 1 else (0, 0)
     glibc_vers = sorted(set(m.decode("ascii") for m in re.findall(rb"GLIBC_\d+\.\d+(?:\.\d+)?", raw)))
+    openssl_vers = sorted(set(m.decode("ascii") for m in re.findall(rb"OPENSSL_\d+\.\d+(?:\.\d+)?", raw)))
     interp_matches = re.findall(rb"/lib(?:64)?/ld-[^\x00]{1,64}", raw)
     return {
         "is_elf": True,
@@ -67,6 +68,7 @@ def inspect_elf_x64(path: Path) -> dict:
         "interpreters_referenced": [m.decode("ascii", "replace") for m in sorted(set(interp_matches))],
         "glibc_versions_referenced": glibc_vers,
         "max_glibc_version": max(glibc_vers, key=lambda s: [int(x) for x in s.split("_")[1].split(".")]) if glibc_vers else None,
+        "openssl_versions_referenced": openssl_vers,
         "static_or_no_glibc_symvers": len(glibc_vers) == 0,
     }
 
@@ -360,14 +362,56 @@ print(json.dumps(res, indent=2))
         return report
 
 
-def run_judge(repo: Path, image: str, candidate_program_dir: Path, check: str, cpus: str, memory: str, timeout_s: int, out_path: Path) -> int:
+def run_judge(
+    repo: Path,
+    image: str,
+    candidate_program_dir: Path,
+    check: str,
+    cpus: str,
+    memory: str,
+    timeout_s: int,
+    out_path: Path,
+    allow_stub: bool = False,
+    provenance_note: str = "",
+) -> int:
     img_meta = check_image_cached(image)
     prog = candidate_program_dir / "run"
     if not prog.is_file():
         raise FileNotFoundError(f"Candidate executable missing: {prog}")
+    elf_target = prog
     elf_info = inspect_elf_x64(prog)
-    if not elf_info.get("is_elf") or not elf_info.get("is_x86_64"):
+    wrapper_info = None
+    if not elf_info.get("is_elf"):
+        alt = candidate_program_dir / "yarrr"
+        if alt.is_file():
+            alt_info = inspect_elf_x64(alt)
+            if alt_info.get("is_elf") and alt_info.get("is_x86_64"):
+                wrapper_info = {
+                    "entrypoint": "program/run",
+                    "sha256": "sha256:" + hashlib.sha256(prog.read_bytes()).hexdigest(),
+                    "size_bytes": prog.stat().st_size,
+                    "target_elf": "program/yarrr",
+                }
+                elf_target = alt
+                elf_info = alt_info
+    if (not allow_stub) and (not elf_info.get("is_elf") or not elf_info.get("is_x86_64")):
         raise RuntimeError(f"Candidate is not a Linux x86_64 ELF binary: {elf_info}")
+
+    # Offline ldd probe inside the exact --network=none judge container
+    ldd_output = None
+    if elf_info.get("is_elf"):
+        cont_elf = "/candidate/program/" + elf_target.name
+        ldd_cmd = docker_base_cmd(
+            image,
+            mounts=[(candidate_program_dir, "/candidate/program", "ro")],
+            cpus="1", memory="256m", pids_limit=64, tmpfs_size="64m",
+        ) + ["ldd", cont_elf]
+        ldd_proc = subprocess.run(ldd_cmd, capture_output=True, text=True, timeout=20, check=False)
+        ldd_output = {
+            "returncode": ldd_proc.returncode,
+            "lines": [ln.strip() for ln in ldd_proc.stdout.splitlines() if ln.strip()],
+            "stderr": ldd_proc.stderr.strip(),
+        }
 
     oracle_dir = repo / "pilot/charter-blood-contract/oracle"
     spec_dir = repo / ".spec"
@@ -406,8 +450,11 @@ def run_judge(repo: Path, image: str, candidate_program_dir: Path, check: str, c
         "schema_version": "1.0.0",
         "mode": "linux_x64_disposable_container_judge",
         "emulation_disclaimer": "RosettaLinux x86_64 emulation — functional verification ONLY, not native performance.",
+        "provenance_note": provenance_note or None,
         "container_image": img_meta,
+        "entrypoint_wrapper": wrapper_info,
         "candidate_elf": elf_info,
+        "offline_ldd_probe": ldd_output,
         "overall_status": "PASS" if all_ok else "FAIL",
         "checks": results,
     }
@@ -427,6 +474,8 @@ def main() -> int:
     ap.add_argument("--cpus", default="1")
     ap.add_argument("--memory", default="1024m")
     ap.add_argument("--timeout-s", type=int, default=300)
+    ap.add_argument("--allow-stub", action="store_true")
+    ap.add_argument("--provenance-note", default="")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -435,7 +484,18 @@ def main() -> int:
     if args.mode == "smoke":
         run_smoke(repo, args.image, out_path)
         return 0
-    return run_judge(repo, args.image, Path(args.candidate_program_dir).resolve(), args.check, args.cpus, args.memory, args.timeout_s, out_path)
+    return run_judge(
+        repo,
+        args.image,
+        Path(args.candidate_program_dir).resolve(),
+        args.check,
+        args.cpus,
+        args.memory,
+        args.timeout_s,
+        out_path,
+        allow_stub=args.allow_stub,
+        provenance_note=args.provenance_note,
+    )
 
 
 if __name__ == "__main__":
