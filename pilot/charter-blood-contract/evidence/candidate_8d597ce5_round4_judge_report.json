@@ -1,0 +1,181 @@
+{
+  "schema_version": "1.0.0",
+  "round": 4,
+  "checkpoint": "C",
+  "evaluation_type": "authorized_transferred_binary_functional_conformance",
+  "independent_source_rebuild": false,
+  "native_performance_measurement": false,
+  "accepted": false,
+  "tower_eligible": false,
+  "production_allowed": false,
+  "frozen_contract_refs": {
+    "v1_archive_sha256": "87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3",
+    "v1_order_sha256": "1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af",
+    "v2_archive_sha256": "cfe4022ea13543f03ee4170b6856598eb7bff4c7e8e0465252f25b11a03b9c8f",
+    "v2_order_sha256": "64258d90bb633b2daab66af7b3a81bbf4cc0391f193c44b890de0ccd38d59685",
+    "v2_ratchet_sha256": "b6fce912889651522b054bf17d0a4c604c0a819dd115a1a3d8b6c6560332ed00",
+    "prior_contracts_and_results_mutated": false
+  },
+  "candidate_provenance": {
+    "branch": "pilot/charter-blood-candidate",
+    "source_commit": "8d597ce58cc53ffe387cc28a9dd4e3c39ee326a4",
+    "source_tree": "90e4685bdd60cbbd1693d82bf0aee108d160d441",
+    "source_archive_sha256_reported": "7fb0725a43eaba274ecd585cc5ed693163f2ea55b28d6e7aec415648e644ac8f",
+    "source_file_count": 45,
+    "source_manifest_sha256": "58eefe9adee52260dde4111e9803b556ddcddf7060504c6666857acace08971f",
+    "source_manifest_verified": "PASS (45/45 source files matched GitHub commit bit-for-bit)",
+    "transferred_archive_bytes": 842444,
+    "transferred_archive_sha256": "6e59071d4badfaaf5bd8a39a4eb314198093a40ee05c741f9ef5c3534dbbfc25",
+    "archive_safety_audit": {
+      "regular_files": 46,
+      "symlinks_or_hardlinks": 0,
+      "traversal_or_absolute_paths": 0,
+      "setuid_setgid_or_special_nodes": 0
+    },
+    "entrypoint_wrapper": {
+      "path": "program/run",
+      "size_bytes": 92,
+      "sha256": "1131c6db6688e9a81c184b4b9bf7a24a04ad0640a9aa7d5c9c1fb47ea33df46f"
+    },
+    "elf_binary": {
+      "path": "program/yarrr",
+      "elf_class": "ELF64",
+      "is_x86_64": true,
+      "e_type": "ET_DYN",
+      "size_bytes": 1528520,
+      "sha256": "6c0026261143c6bf8d5d0dd34a0d72b424736a8e6dc24516002d06f870a9d399",
+      "max_glibc_version": "GLIBC_2.34",
+      "openssl_versions_referenced": [
+        "OPENSSL_3.0.0"
+      ],
+      "offline_ldd_resolved": [
+        "libcrypto.so.3 => /lib/x86_64-linux-gnu/libcrypto.so.3",
+        "libssl.so.3 => /lib/x86_64-linux-gnu/libssl.so.3",
+        "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+        "/lib64/ld-linux-x86-64.so.2"
+      ],
+      "generic_isa_execution_probe": {
+        "command": "program/run version",
+        "returncode": 0,
+        "stdout": "yarrr 0.5.0 (blood-v1-reconstruction)",
+        "rosetta_cpu_flags": "sse4_2 (no avx, no avx2, no bmi2)",
+        "sigill_observed": false
+      }
+    }
+  },
+  "verifier_runtime": {
+    "image": "yarrr-blood-judge-x64:bookworm-libarchive-v1",
+    "image_id": "sha256:d8cae9562ced93370cc91a188acb91130325a3ae1168dfb5b98f09b825d08b09",
+    "platform": "linux/amd64",
+    "isolation_flags": [
+      "--rm",
+      "--platform=linux/amd64",
+      "--network=none",
+      "--read-only",
+      "--tmpfs /tmp:rw,noexec,nosuid,nodev,size=512m",
+      "--cap-drop=ALL",
+      "--security-opt=no-new-privileges:true",
+      "--user 65534:65534",
+      "--cpus=1",
+      "--memory=1024m",
+      "--memory-swap=1024m",
+      "--pids-limit=256"
+    ],
+    "emulation_disclaimer": "Executed under RosettaLinux x86_64 emulation for functional conformance ONLY. Never cite emulated timings as native performance."
+  },
+  "negative_control_v2": {
+    "target": "broken stub entrypoint (exit 1)",
+    "overall_status": "FAIL",
+    "passed": 0,
+    "total": 7,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": "failed",
+      "check_02_catalog_naming_profiles_adv": "failed",
+      "check_03_usenet_unpack_failover_adv": "failed",
+      "check_04_bt_airvpn_recycle_subtitles_sync": "failed",
+      "check_05_crash_recovery_adv22_adv23": "failed",
+      "check_06_storage_wal_fk_clock_rollback": "failed",
+      "check_07_v2_cli_envelopes_hydration_lease": "failed"
+    }
+  },
+  "official_v2_suite_results": {
+    "overall_status": "FAIL",
+    "passed": 4,
+    "failed": 3,
+    "total": 7,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": {
+        "status": "passed",
+        "observed_progress": "Full pass: legacy v0.2.1 SQLite WAL migration, API-key & Pocket ID OIDC RS256/EdDSA & scopes, ADV-03 JWT rejections (0 SSRF hits), IDEMP-01/ADV-04, SEC-01 zero secret leakage, CRUD, live SSE /api/v1/events, MCP HTTP + stdio (13 tools, 4 resources, ADV-08 JSON-RPC error envelope), and CLI subcommands."
+      },
+      "check_02_catalog_naming_profiles_adv": {
+        "status": "failed",
+        "observed_progress": "Passed default profile/indexers, ADV-06 trailer exclusion, ADOPT-01 in-place adoption, RENAME-01 dry-run/428-gate/apply, NAME-01 flat collection naming, ADV-05 secret redaction, PROF-01/04, and ADV-07 media_type_mismatch/year_mismatch/zero_seeders/poison_file.",
+        "public_contract_delta": "ADV-12 movie sequel boundary: when searching releases for a movie (e.g. a base title), a sequel candidate whose release title extends the base title with additional words (e.g. 'Part Two') was not rejected with `title_mismatch` or `year_mismatch`."
+      },
+      "check_03_usenet_unpack_failover_adv": {
+        "status": "failed",
+        "observed_progress": "Passed ID-only movie & series hydration, end-to-end TLS NNTP Usenet download with NFO XML & .en.srt subtitles (PIPE-USENET-01), ADV-01 archive/Windows path traversal blocking, wanted/missing unreleased filtering, watcher pass summary, and failover blocklisting of dead-430 (`nntp_missing_article`), encrypted RAR5 (`password_protected`), and corrupt yEnc (`par2_unrepairable`).",
+        "public_contract_delta": "Automatic failover + ADV-09 clean RAR5: after blocklisting the three failing candidates (missing article 430, encrypted RAR5, corrupt yEnc), the subsequent clean unencrypted RAR5 candidate containing 0x04 payload bytes did not reach `status='completed'` (either failover terminated before attempting the 4th candidate or clean RAR5 with 0x04 payload bytes failed extraction/classification)."
+      },
+      "check_04_bt_airvpn_recycle_subtitles_sync": {
+        "status": "failed",
+        "observed_progress": "Passed AirVPN status & best-server discovery (VPN-03), collection creation, live BitTorrent download to `status='seeding'` with `zero_duplication_relocated=true` (PIPE-BT-01), unapproved upgrade 409 block, approved upgrade moving old video + companion subtitle into per-root `.recycle/`, and ADV-02 `409 restore_collision` while active path is occupied.",
+        "public_contract_delta": "ADV-02 vacate-then-restore: after the occupied `original_path` (and companion subtitle) was vacated, `POST /api/v1/recycle/{id}/restore` failed to return HTTP 200 with the original video bytes restored at `original_path`."
+      },
+      "check_05_crash_recovery_adv22_adv23": {
+        "status": "passed",
+        "observed_progress": "Full pass: ADV-22 crash recovery, ghost-blocklist reconciliation, recovery-budget escalation, slow-progress non-restart (`recovery_attempts=0`), wedged TLS NNTP socket abort & recovery (`recovery_attempts=1`), AirVPN fail-closed `paused_vpn_down`, and live BT worker lease + heartbeat + `/healthz` `active_leases >= 1` (ADV-23)."
+      },
+      "check_06_storage_wal_fk_clock_rollback": {
+        "status": "passed",
+        "observed_progress": "Full pass: STORAGE-01 advancing real UTC SQL default timestamps, STORAGE-02 fresh-connection FK enforcement (400 rejection + cascade delete with 0 FK violations), STORAGE-03 uncheckpointed WAL survival across SIGKILL + reopen without -shm, and STORAGE-04 rolled-back/rejected state absent with SQLite integrity_check ok."
+      },
+      "check_07_v2_cli_envelopes_hydration_lease": {
+        "status": "passed",
+        "observed_progress": "Full pass: CLI-FLAG-01 dual `--flag=value` and `--flag value` syntax across serve/mcp stdio/discover, ENVELOPE-01 all v2 OpenAPI schemas, HYDRATE-01/02/03 movie & series ID-only hydration + boundary 400 errors, and LEASE-01 live active worker lease + heartbeat + clean release."
+      }
+    }
+  },
+  "official_v1_suite_results": {
+    "overall_status": "FAIL",
+    "passed": 3,
+    "failed": 3,
+    "total": 6,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": "passed",
+      "check_02_catalog_naming_profiles_adv": "failed",
+      "check_03_usenet_unpack_failover_adv": "failed",
+      "check_04_bt_airvpn_recycle_subtitles_sync": "failed",
+      "check_05_crash_recovery_adv22_adv23": "passed",
+      "check_06_storage_wal_fk_clock_rollback": "passed"
+    },
+    "note": "Identical group-level outcomes and public contract deltas as checks 01-06 of the official v2 suite."
+  },
+  "concrete_public_interface_corrections": [
+    {
+      "priority": 1,
+      "unblocks_groups": [
+        "check_02_catalog_naming_profiles_adv"
+      ],
+      "area": "Release ranking sequel/spin-off title boundary matching (ADV-12)",
+      "required_behavior": "On `POST /api/v1/releases/search`, enforce strict movie title boundary matching so sequel/spin-off releases whose title starts with the target title followed by extra title words (e.g. 'Part Two') are rejected with `title_mismatch` (or `year_mismatch` if year differs) and included in `rejected`, never placed in `ranked`."
+    },
+    {
+      "priority": 2,
+      "unblocks_groups": [
+        "check_03_usenet_unpack_failover_adv"
+      ],
+      "area": "Multi-candidate automatic Usenet failover & clean RAR5 extraction with 0x04 payload bytes (PIPE-FAILOVER-RAR-01, ADV-09)",
+      "required_behavior": "Ensure automatic Usenet failover continues past at least 3 consecutive permanent failures (430 missing article, encrypted RAR5, corrupt yEnc) to attempt the 4th+ ranked candidate (default failover cap >= 4), and ensure unencrypted RAR5 archives whose file payload contains 0x04 bytes are not misclassified as encrypted and unpack to `status='completed'`."
+    },
+    {
+      "priority": 3,
+      "unblocks_groups": [
+        "check_04_bt_airvpn_recycle_subtitles_sync"
+      ],
+      "area": "Per-root recycle restore after vacating original path (ADV-02)",
+      "required_behavior": "When `original_path` has been vacated, `POST /api/v1/recycle/{id}/restore` MUST return HTTP 200 and atomically restore the recycled media file's exact original bytes back to `original_path` (plus any recycled companion subtitles if present, without failing when a companion path is vacant or absent)."
+    }
+  ]
+}
