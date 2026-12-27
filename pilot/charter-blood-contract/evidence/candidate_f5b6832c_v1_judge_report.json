@@ -1,0 +1,158 @@
+{
+  "schema_version": "1.0.0",
+  "evaluation_type": "authorized_transferred_binary_functional_conformance",
+  "independent_source_rebuild": false,
+  "native_performance_measurement": false,
+  "accepted": false,
+  "tower_eligible": false,
+  "production_allowed": false,
+  "frozen_v1_contract_refs": {
+    "verifier_base_commit": "def51959af6e374d622e1f3429cb58dd5562e14b",
+    "builder_archive_sha256": "87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3",
+    "charter_order_v1_sha256": "1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af",
+    "reference_receipt_v1_sha256": "f8d7172e23bb70500fe76fa331db0e8317a63c3109f5b5d361bba8fa993a481a",
+    "oracle_judge_py_sha256": "2b07d2738ba91950751a081979190f84a58d9bff4ad92bbc4d9fde9b06aadb93",
+    "oracle_check_storage_wal_py_sha256": "bc701b244f5bfe773f19702952336126af1af3e659a834d79ba8aa3961896c36",
+    "oracle_twins_py_sha256": "c1e7a9e054f14fc37cfe1c5a68c6af9698de0002f9b9ff16ff5409463a8bc4bf",
+    "v1_artifacts_mutated": false
+  },
+  "candidate_provenance": {
+    "branch": "pilot/charter-blood-candidate",
+    "source_commit": "f5b6832c68e7170020693f57b8d5ad6704b75fb9",
+    "source_tree": "aa9b89d87d6d63e9542255c3f8d1f269151abab2",
+    "prior_candidate_commit": "3d6776071e5cf9394cc7be073f93147a9bbe4ebb",
+    "fast_forward_from_prior": true,
+    "orphan_root_commit": "a106228c21bd504546a52bffd17d4d2f12e6cf0b",
+    "source_file_count": 45,
+    "source_manifest_sha256": "ed4d48dfb6839b5c2b95acb4332bce707176c3a1536c0da44a39e04038bdf226",
+    "source_manifest_verified": "44/44 OK (only SOURCE-MANIFEST.sha256 itself unlisted)",
+    "transferred_archive_bytes": 757684,
+    "transferred_archive_sha256": "15ba5f1b899d4f6868de7bd5232d5de8d70cbff8ad9f19f06c0c06615fa04e0a",
+    "archive_safety_audit": {
+      "member_count": 4,
+      "symlinks_or_hardlinks": 0,
+      "traversal_or_absolute_paths": 0,
+      "setuid_setgid_or_special_nodes": 0,
+      "overlapping_files_matched_source_commit": "3/3 bit-for-bit identical (PROVENANCE.md, SOURCE-MANIFEST.sha256, program/run)"
+    },
+    "entrypoint_wrapper": {
+      "path": "program/run",
+      "size_bytes": 92,
+      "sha256": "1131c6db6688e9a81c184b4b9bf7a24a04ad0640a9aa7d5c9c1fb47ea33df46f"
+    },
+    "elf_binary": {
+      "path": "program/yarrr",
+      "elf_class": "ELF64",
+      "is_x86_64": true,
+      "e_type": "ET_DYN",
+      "size_bytes": 1531144,
+      "sha256": "18b6fcfe889451761ce9b22a53232364c8a9b77fd3217125039b215d859fa1fc",
+      "max_glibc_version": "GLIBC_2.34",
+      "openssl_versions_referenced": [
+        "OPENSSL_3.0.0"
+      ],
+      "offline_ldd_resolved": [
+        "libcrypto.so.3 => /lib/x86_64-linux-gnu/libcrypto.so.3",
+        "libssl.so.3 => /lib/x86_64-linux-gnu/libssl.so.3",
+        "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+        "/lib64/ld-linux-x86-64.so.2"
+      ],
+      "runtime_dlopen_libs_present_in_container": [
+        "libsqlite3.so.0",
+        "libarchive.so.13"
+      ],
+      "generic_isa_execution_probe": {
+        "command": "program/run version",
+        "returncode": 0,
+        "stdout": "yarrr 0.5.0 (blood-v1-reconstruction)",
+        "sigill_observed": false
+      }
+    }
+  },
+  "verifier_runtime": {
+    "image": "yarrr-blood-judge-x64:bookworm-libarchive-v1",
+    "image_id": "sha256:d8cae9562ced93370cc91a188acb91130325a3ae1168dfb5b98f09b825d08b09",
+    "platform": "linux/amd64",
+    "isolation_flags": [
+      "--rm",
+      "--platform=linux/amd64",
+      "--network=none",
+      "--read-only",
+      "--tmpfs /tmp:rw,noexec,nosuid,nodev,size=512m",
+      "--cap-drop=ALL",
+      "--security-opt=no-new-privileges:true",
+      "--user 65534:65534",
+      "--cpus=1",
+      "--memory=1024m",
+      "--memory-swap=1024m",
+      "--pids-limit=256"
+    ],
+    "emulation_disclaimer": "Executed under RosettaLinux x86_64 emulation on arm64 host for functional conformance and generic-ISA verification ONLY. Never cite timings or resource numbers from emulation as native performance. No independent source rebuild was performed from transferred ELF."
+  },
+  "official_v1_judge_verdict_unmodified_candidate": {
+    "overall_status": "FAIL",
+    "passed": 0,
+    "total": 6,
+    "summary": "Round 2 resolved the prior equals-separated CLI flag startup failure (`--config=<path>`) and progressed past several prior secondary-diagnostic failure gates (`GET /api/v1/media/{id}`, `POST /api/v1/library/adopt` adopted_files, `GET /api/v1/airvpn/status` auto_heal_enabled, and `POST /api/v1/media` movie TMDB hydration), but all six official frozen v1 conformance groups still failed on deeper public contract checks.",
+    "checks": {
+      "check_01_interface_auth_mcp_cli": {
+        "status": "failed",
+        "observed_passing_before_first_failure": [
+          "Daemon started cleanly under `serve --config=<path> --twin-mode`",
+          "GET /healthz satisfied HealthStatus schema with sqlite_wal=true and recovery object",
+          "GET /.well-known/oauth-protected-resource returned configured authorization_servers",
+          "API key enforcement (401), Pocket ID OIDC scope enforcement (yarrr:read GET 200 / POST 403), and JWT negative controls (alg:none + jku SSRF trap, HS256, expired, future nbf, malformed -> 401 with zero jku requests) passed",
+          "Idempotency-Key length bounds (400), identical replay with X-Idempotency-Replayed: true, and cross-path reuse conflict (409) passed",
+          "GET /api/v1/events SSE stream emitted `: connected`",
+          "GET /api/v1/discover/search returned results and POST /api/v1/media (movie with tmdb_id) returned 201 satisfying MediaItem schema"
+        ],
+        "first_public_contract_failure": "When a media item was created via POST /api/v1/media, the SSE stream `/api/v1/events` emitted `event: catalog.changed` (not in the frozen DomainEvent event_type enum, and carrying `created_at` rather than `timestamp`) instead of `event: media.added`."
+      },
+      "check_02_catalog_naming_profiles_adv": {
+        "status": "failed",
+        "observed_passing_before_first_failure": [
+          "POST /api/v1/root-folders (movie and series) and POST /api/v1/indexers returned 201",
+          "GET /api/v1/profiles returned default profile prof-hd-2gb-hr with auto_upgrade=false",
+          "POST /api/v1/library/adopt excluded trailer/sample files (adopted_files=0) and adopted an eligible movie file untouched (adopted_files=1)"
+        ],
+        "first_public_contract_failure": "GET /api/v1/media response did not contain the expected top-level `items` array field."
+      },
+      "check_03_usenet_unpack_failover_adv": {
+        "status": "failed",
+        "observed_passing_before_first_failure": [
+          "POST /api/v1/root-folders (movie and series) and POST /api/v1/indexers returned 201",
+          "POST /api/v1/media for three movies using `media_type=movie`, `tmdb_id`, and `root_folder_id` (without explicit `title`) returned 201 with expected released and announced/unreleased availability status"
+        ],
+        "first_public_contract_failure": "POST /api/v1/media with `media_type=series`, `tvdb_id`, and `root_folder_id` (without explicit `title`) did not return 201 (failing to hydrate series metadata from the configured TVDB provider)."
+      },
+      "check_04_bt_airvpn_recycle_subtitles_sync": {
+        "status": "failed",
+        "observed_passing_before_first_failure": [
+          "POST /api/v1/root-folders (movie and series) and POST /api/v1/indexers returned 201",
+          "GET /api/v1/airvpn/status returned 200 with boolean `auto_heal_enabled`"
+        ],
+        "first_public_contract_failure": "POST /api/v1/airvpn/select-best-server response did not contain the expected `best_server` object field."
+      },
+      "check_05_crash_recovery_adv22_adv23": {
+        "status": "failed",
+        "observed_passing_before_first_failure": [
+          "Startup orphan download reconciliation, pre-existing ghost-blocklist reconciliation, wedged Usenet backoff with terminal `recovery_budget_exhausted` escalation, and AirVPN fail-closed degraded startup (`bittorrent_allowed=false`) with `paused_vpn_down` preservation (`recovery_attempts=0`) all passed"
+        ],
+        "first_public_contract_failure": "After restarting with AirVPN available (`--twin-mode`), the resumed active BitTorrent download in `fetching_metadata`/`downloading` state did not persist `worker_lease_id` and `heartbeat_at` alongside `/healthz` reporting `recovery.active_leases >= 1`."
+      },
+      "check_06_storage_wal_fk_clock_rollback": {
+        "status": "failed",
+        "observed_passing_before_first_failure": [
+          "STORAGE-01 advancing UTC SQL default timestamps on consecutive writes passed",
+          "STORAGE-02 fresh-connection FK rejections for nonexistent profile_id, media_item_id, and indexer_id all returned 400"
+        ],
+        "first_public_contract_failure": "POST /api/v1/media with `media_type=series`, `tvdb_id`, and `root_folder_id` (without explicit `title`) returned `400 validation_error` instead of hydrating series/episodes from the configured TVDB provider and returning 201, blocking the subsequent ON DELETE CASCADE, uncheckpointed WAL durability (STORAGE-03), and transaction rollback (STORAGE-04) stages."
+      }
+    }
+  },
+  "public_contract_ambiguities_observed_without_mutating_v1": [
+    "OPENAPI_UNTYPED_LIST_MEDIA: Frozen v1 `.spec/contracts/openapi.json` leaves `GET /api/v1/media` 200 response untyped (description-only `Media list`), whereas the frozen v1 oracle expects a top-level `items` array key.",
+    "OPENAPI_UNTYPED_AIRVPN_SELECT_BEST_SERVER: Frozen v1 `.spec/contracts/openapi.json` leaves `POST /api/v1/airvpn/select-best-server` 200 response untyped (description-only `Selected server`), and `.spec/conformance/vectors/airvpn_killswitch.json` (`VPN-03`) names `selected_server` rather than `best_server.public_name`, whereas the frozen v1 oracle expects `best_server.public_name` and `forwarded_port`.",
+    "OPENAPI_OMITTED_ADD_MEDIA_REQUEST_BODY: Frozen v1 `.spec/contracts/openapi.json` omits an explicit `requestBody` schema on `POST /api/v1/media` stating that `title` is optional and hydrated from TMDB (`tmdb_id`) for movies and TVDB (`tvdb_id`) for series (though public vectors and the operation summary imply provider-backed add by TMDB/TVDB ID, and round2 implemented TMDB hydration without TVDB hydration)."
+  ]
+}
