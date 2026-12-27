@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0.0",
+  "id": "WO-BLD-03",
+  "phase": "synthetic_provider_native_protocols",
+  "title": "Synthetic Provider Integrations & Native Usenet, BitTorrent, AirVPN, Recycle, Subtitles & Sync",
+  "depends_on": ["WO-BLD-02"],
+  "actor_boundary": {
+    "actor": "independent_builder",
+    "builder_input": "frozen_builder_package_only",
+    "builder_edit_scope": ["program/**"],
+    "forbidden_paths": [".humans/**", ".spec/**", "contracts/**", "oracle/**"]
+  },
+  "scope_requirements": [
+    "Native Usenet engine: direct TLS NNTP (`:563`, `route_usenet_via_vpn=false` default), global `MaxConnections` semaphore, single & multi-part yEnc (`pcrc32` + `crc32`, `ADV-14`), obfuscated multi-file NZB quoted-subject filename deduplication (`ADV-16`), safe ZIP & RAR4/RAR5 extraction rejecting POSIX zip-slip, Windows backslash traversal (`ADV-01`), symlinks, poison files, and encrypted RAR5 while extracting clean RAR5 containing `0x04` payload bytes (`ADV-09`), PAR2/corrupt failover (`nntp_missing_article`, `password_protected`, `par2_unrepairable`) without blocklisting transient NNTP 502 errors (`ADV-17`), release watcher & True RSS Sync.",
+    "Native BitTorrent + AirVPN engine: fail-closed WireGuard kill-switch (loopback backend in `--twin-mode`, `VPN-01..03`), AirVPN API best-server/forwarded-port discovery + auto-heal, BEP-3 tracker/peer wire download, zero-duplication move-and-seed into Jellyfin folder (`PIPE-BT-01`), foreign qBittorrent `.torrent`/`.fastresume` dry-run & apply adoption with `.partfile` compaction, 100% SHA-1 piece verification, 1-byte tamper rejection (`ADV-11`), zero deletion of foreign source files, and restart-persistent seeding (`PIPE-ADOPT-SEED-01`).",
+    "Verified upgrade replacement moving old video + companion subtitles together to per-root `.recycle/` (`UPG-01`, `UPG-02`), `GET /api/v1/recycle`, `POST /api/v1/recycle/{id}/restore` refusing occupied `original_path` (`409 restore_collision`, `ADV-02`) and restoring cleanly once vacated.",
+    "OpenSubtitles REST API v1 client strictly sending `Accept: application/json` on `/login`, `/subtitles`, `/download` and honoring `/login` `base_url` (`ADV-13`, `SUB-01`); Jellyfin media-update & refresh sync (`JF-01`); Trakt idempotent watchlist & custom-list sync (`TRK-01`).",
+    "Meet external OS-level benchmarks: read API p95 <= 50 ms, active RSS <= 1024 MB."
+  ],
+  "external_judge_checks": [
+    "check_03_usenet_unpack_failover_adv",
+    "check_04_bt_airvpn_recycle_subtitles_sync"
+  ],
+  "known_gaps_without_weakening": [
+    "BLOOD-GAP-04-RAR4-RAR5-PAR2: No first-party RAR4/RAR5 or PAR2 Blood package; builder must implement pure-Blood or FFI decoder meeting ADV-01 and ADV-09.",
+    "BLOOD-GAP-05-BITTORRENT-AND-WIREGUARD: No first-party BitTorrent client or userspace WireGuard netstack in Blood v0.0.25; builder must implement BEP-3 peer wire + span storage + fail-closed VPN transport.",
+    "BLOOD-GAP-06-NNTP-YENC: No first-party NNTP/yEnc Blood package; builder must implement direct TLS NNTP and yEnc validating pcrc32 and crc32."
+  ]
+}

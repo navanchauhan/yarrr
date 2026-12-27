@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0.0",
+  "campaign_id": "yarrr-blood-campaign-1227",
+  "campaign_url": "https://exemplar.navan.dev/d/yarrrbloodcampaign1227",
+  "live_toolchain_installed": false,
+  "baseline_go_reference": {
+    "repository": "yarrr",
+    "commit_sha": "b10df51547a0ae943576fcfbd258697c8efefb25",
+    "version": "0.5.0",
+    "branch_isolated": "pilot/charter-blood-contract",
+    "master_untouched": true
+  },
+  "charter_verifier_pin": {
+    "repository": "charter",
+    "commit_sha": "80f3a519feccaecebd454916d1248a8d78b14ccf",
+    "prior_pilot_commit_sha": "d0f143711c7a4c8060ab2543f61321848a1c43d7"
+  },
+  "blood_toolchain_pin": {
+    "repository": "https://github.com/anomalyco/blood",
+    "release_tag": "v0.0.25",
+    "release_commit_sha": "427981f4d5a53da52eaa1f70b75170bd23c2de46",
+    "published_at_utc": "2026-12-27T06:47:00Z",
+    "sha256sums_url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/SHA256SUMS.txt",
+    "sha256sums_digest": "sha256:d7dd09e1e62810dd0f5e1f4718a248fb5ba74f5f84a6119ba427ac52635c12f9",
+    "artifacts": {
+      "blood-0.0.25-linux-x86_64.tar.gz": {
+        "size_bytes": 140098080,
+        "sha256": "0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84",
+        "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz",
+        "target_profile": "linux-x64",
+        "llvm_triple": "x86_64-unknown-linux-gnu"
+      },
+      "blood-0.0.25-linux-arm64.tar.gz": {
+        "size_bytes": 138045866,
+        "sha256": "68a0dd09f4386ee8a39c4120857e015fc94afa1830ca98341bb7a0fb294b2249",
+        "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-arm64.tar.gz",
+        "target_profile": "linux-arm64",
+        "llvm_triple": "aarch64-unknown-linux-gnu"
+      },
+      "blood-0.0.25-macos-arm64.tar.gz": {
+        "size_bytes": 136220119,
+        "sha256": "d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566",
+        "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-macos-arm64.tar.gz",
+        "target_profile": "macos-arm64",
+        "llvm_triple": "aarch64-apple-darwin"
+      },
+      "blood-0.0.25-windows-x86_64.zip": {
+        "size_bytes": 123827721,
+        "sha256": "5a1b0c39c73243f5371d05e60f9f9880255f1d8e3b5069a86c4c77f4bf81b914",
+        "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-windows-x86_64.zip",
+        "target_profile": "windows-x64",
+        "llvm_triple": "x86_64-pc-windows-msvc"
+      },
+      "UPGRADE.md": {
+        "size_bytes": 2345,
+        "sha256": "e27a21eb6a7d4a70166361d9e279723ab1d937bdebb50fae3d56ec487ebba78c",
+        "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/UPGRADE.md"
+      },
+      "api-diff.txt": {
+        "size_bytes": 42,
+        "sha256": "473cb3baf2f74785f944a80adedfd0ad52503e3d3a95dcf73db1f6bf545d41ae",
+        "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/api-diff.txt"
+      },
+      "api-sigs.tar.gz": {
+        "size_bytes": 406740,
+        "sha256": "883caa2f849d8f7f03694a097e93ef65e1ef83fe80e18307e02a44de76405721",
+        "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/api-sigs.tar.gz"
+      }
+    }
+  },
+  "tower_target_pin": {
+    "hostname": "Tower",
+    "os": "Linux",
+    "arch": "x86_64",
+    "glibc_version": "2.43",
+    "glibc_meets_blood_floor_2_27": true,
+    "detected_cpu_isa_flags": [
+      "sse4_2",
+      "avx"
+    ],
+    "has_avx2": false,
+    "has_bmi2": false,
+    "blood_target_flag": "linux-x64",
+    "blood_llvm_triple": "x86_64-unknown-linux-gnu",
+    "mandatory_cpu_env": "BLOOD_CPU=generic",
+    "critical_finding": "Tower CPU supports SSE4.2 and AVX but lacks AVX2 and BMI2 (pre-Haswell). Default Blood linux-x64 builds target Intel Haswell/AMD Zen (AVX2) and risk SIGILL on Tower unless compiled with BLOOD_CPU=generic. Additionally, the prebuilt blood-0.0.25-linux-x86_64 compiler binary itself should be compiled/executed on a Haswell+/macOS-arm64 builder host targeting linux-x64 with BLOOD_CPU=generic (with glibc sysroot or musl static triple x86_64-unknown-linux-musl) rather than assuming the prebuilt compiler runs natively on Tower."
+  },
+  "blood_ecosystem_gaps_without_spec_weakening": [
+    {
+      "id": "BLOOD-GAP-01-UNAUDITED-CRYPTO-TLS",
+      "severity": "critical_production_blocker",
+      "upstream_notice": "Blood v0.0.25 release notes and SECURITY.md explicitly state std.crypto, pkg/tls, and pkg/jwt are early pre-alpha and unaudited; do not use in production.",
+      "impact": "Permitted for offline synthetic conformance and read-only Tower shadow parity with zero credentials; prohibits production cutover or live credential handling until audited or delegated to audited crypto/TLS via FFI."
+    },
+    {
+      "id": "BLOOD-GAP-02-JWT-RS256",
+      "severity": "high",
+      "detail": "Blood v0.0.25 pkg/jwt supports HS256/HS384/HS512 and EdDSA (Ed25519), not RS256. Pocket ID OIDC JWKS validation requires RS256 and/or EdDSA verification while rejecting alg:none, jku SSRF, HS256 confusion, expired exp, and future nbf (ADV-03).",
+      "mitigation_without_weakening": "Builder must implement RS256 verification (via std.bigint/RSA-PKCS1v1.5 or audited C FFI) alongside EdDSA without weakening AUTH-02 or ADV-03."
+    },
+    {
+      "id": "BLOOD-GAP-03-SQLITE-WAL-COMPAT",
+      "severity": "high",
+      "detail": "Blood ships pure-Blood pkg/bsqlite (SQLite 3 reader/WAL writer). Full DDL compatibility with schema.sql (CHECK constraints, partial indexes, FOREIGN KEY enforcement, ALTER TABLE online migrations of legacy_v021.sqlite.sql, concurrent reader/writer WAL semantics) must be verified in WO-BLD-02; if bsqlite lacks required SQL features, link standard libsqlite3 via FFI while preserving exact WAL/schema compatibility.",
+      "mitigation_without_weakening": "No schema relaxation, no CHECK/FK drops, and lossless migration of legacy_v021.sqlite.sql remains mandatory."
+    },
+    {
+      "id": "BLOOD-GAP-04-RAR4-RAR5-PAR2",
+      "severity": "high",
+      "detail": "Blood v0.0.25 provides pkg/zip and pkg/tar, but no RAR4/RAR5 extractor or PAR2 repair package.",
+      "mitigation_without_weakening": "Builder must implement pure-Blood RAR4/RAR5 (or FFI decoder) and PAR2 verification that satisfy ADV-01 (backslash traversal), ADV-09 (clean RAR5 with 0x04 payload bytes vs encrypted RAR5), and PIPE-FAILOVER-RAR-01."
+    },
+    {
+      "id": "BLOOD-GAP-05-BITTORRENT-AND-WIREGUARD",
+      "severity": "high",
+      "detail": "Blood v0.0.25 has pkg/noise but no native BitTorrent client or userspace WireGuard netstack.",
+      "mitigation_without_weakening": "Builder must implement BitTorrent v1 peer wire, bencode, 100% SHA-1 piece verification, zero-duplication multi-file span storage, .partfile compaction, and fail-closed AirVPN transport isolation (Hard Invariant #1, VPN-01..03, PIPE-BT-01, PIPE-ADOPT-SEED-01, ADV-11). Offline twin mode uses loopback VPN backend; live mode requires fail-closed WireGuard tunnel."
+    },
+    {
+      "id": "BLOOD-GAP-06-NNTP-YENC",
+      "severity": "medium",
+      "detail": "Blood v0.0.25 has no NNTP or yEnc package.",
+      "mitigation_without_weakening": "Builder must implement direct TLS NNTP client with global MaxConnections semaphore, socket deadlines, monotonic no-progress watchdog, single/multi-part yEnc decoder validating both pcrc32 and crc32 (ADV-14), obfuscated filename dedup (ADV-16), and corrupt-vs-transient classification (ADV-17)."
+    },
+    {
+      "id": "BLOOD-GAP-07-MCP-PROTOCOL-VERSION",
+      "severity": "low",
+      "detail": "Blood pkg/mcp defaults to 2026-07-28/2025-11-25/2025-06-18 while Yarrr's MCP contract specifies 2025-03-26 JSON-RPC 2.0 over Streamable HTTP /mcp and stdio.",
+      "mitigation_without_weakening": "Builder must support Yarrr's exact JSON-RPC 2.0 /mcp and stdio handshake, 13 tools, 4 resources, and OAuth/API-key auth scopes without breaking existing MCP clients."
+    }
+  ]
+}

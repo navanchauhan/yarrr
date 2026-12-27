@@ -1,0 +1,53 @@
+{
+  "charter": "charter/reconstruction/v0",
+  "id": "yarrr-blood-rebuild-v0",
+  "given": [
+    ".humans/**",
+    ".spec/**",
+    "contracts/**",
+    "toolchain.blood-v0.0.25.json"
+  ],
+  "withheld": [
+    "judge/spec.charter-v0.json",
+    "judge/README.md"
+  ],
+  "reference": [
+    "reference/cmd/**",
+    "reference/internal/**"
+  ],
+  "interface": {
+    "api": [
+      "Executable program/run implementing CLI (.spec/contracts/cli.schema.json), HTTP/JSON REST API (.spec/contracts/openapi.json, 29 paths / 36 operations), Streamable HTTP /mcp and stdio MCP server (.spec/contracts/mcp.schema.json, 13 tools, 4 resources), and SSE /api/v1/events.",
+      "Supports `program/run serve --config <path> [--twin-mode]`, `program/run mcp stdio --config <path> [--twin-mode]`, `program/run version`, and thin HTTP CLI subcommands."
+    ],
+    "data": [
+      "Embedded SQLite database in WAL mode matching .spec/contracts/schema.sql with foreign keys and CHECK constraints enforced.",
+      "Reads and writes Jellyfin-compatible XML .nfo files (.spec/contracts/schemas/nfo.schema.json), .en.srt subtitles, per-root .recycle/ entries, and BitTorrent .partfile companion spans with zero video duplication."
+    ],
+    "ui": [
+      "None in v1: agent- and API-first service with JSON HTTP responses, SSE event stream, JSON-RPC 2.0 MCP responses, and CLI stdout/stderr output only."
+    ],
+    "errors": [
+      "HTTP errors return structured ErrorEnvelope JSON ({error: {code, message, retryable}}) with exact OpenAPI status codes (400, 401, 403, 404, 409, 428, 500, 502, 503); CLI exits 0 on success, 1 on runtime/HTTP>=400, 2 on usage/unknown flag."
+    ]
+  },
+  "visual_evidence": [
+    {
+      "file": ".spec/contracts/openapi.json",
+      "shows": "Complete HTTP wire contract, response schemas, and ErrorEnvelope definitions (no graphical UI exists in v1)."
+    }
+  ],
+  "compatibility": [
+    "100% black-box parity with deployed Yarrr Go baseline b10df51547a0ae943576fcfbd258697c8efefb25 across all 29 OpenAPI paths, 13 MCP tools, 4 MCP resources, CLI commands, Jellyfin naming/NFO layouts, HD 2GB/hr profile defaults, AirVPN fail-closed kill-switch, and ADV-01 through ADV-23.",
+    "Tower Linux x86_64 pre-Haswell CPU compatibility (glibc 2.43, SSE4.2/AVX without AVX2/BMI2) requiring --target linux-x64 with BLOOD_CPU=generic."
+  ],
+  "migrations": [
+    "Must open legacy v0.2.1 SQLite databases (.spec/conformance/fixtures/legacy_v021.sqlite.sql) online in WAL mode without data loss, adding ADV-23 recovery/lease columns and upgrading blocklist CHECK constraints."
+  ],
+  "non_goals": [
+    "Graphical web UI, books/music implementations, media transcoding/playback, default codec/HDR/audio scoring rules, non-OpenSubtitles subtitle providers, enabling LimeTorrents by default, multi-user RBAC, or production cutover prior to crypto/TLS audit and independent verifier signing."
+  ],
+  "open_decisions": [
+    "Internal Blood package layout, module architecture, concurrency primitives, and whether to use pure-Blood pkg/bsqlite or C FFI libsqlite3 and pure-Blood vs FFI decoders for RAR4/RAR5/PAR2/WireGuard/RS256, provided every contract invariant and black-box check holds."
+  ]
+}

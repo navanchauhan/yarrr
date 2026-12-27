@@ -1,0 +1,139 @@
+{
+  "schema_version": "1.0.0",
+  "campaign_id": "yarrr-blood-campaign-1227",
+  "role": "original_aware_spec_extractor_and_external_judge",
+  "trust_disclosure": "LOCAL UNSIGNED REHEARSAL ONLY (--isolation local, --release off). Do NOT claim trusted assurance without independent signer custody/isolation and Blood crypto/TLS audit.",
+  "pins": {
+    "baseline_go_commit": "b10df51547a0ae943576fcfbd258697c8efefb25",
+    "baseline_go_binary_sha256": "sha256:67e55328a860368e78db4f4d877238a9542de25072a7e397906a37083d1b6846",
+    "charter_commit": "80f3a519feccaecebd454916d1248a8d78b14ccf",
+    "prior_pilot_commit": "d0f143711c7a4c8060ab2543f61321848a1c43d7",
+    "blood_release": "v0.0.25",
+    "oracle_tree_digest": "sha256:5548520c585b9b7f70d364e3810e2cb2e709153398777690d3a0d100cd277781",
+    "order_digest": "sha256:4c542eabbc5ffcb83ffe785d6ced0885b3ebc0e4fbe73c158acf0fc503119d15",
+    "receipt_digest": "sha256:52b9151b32cff85b800c46b95adcac4b8563cd9ef985fc285366c232056efc8a",
+    "builder_package_archive_sha256": "sha256:a28896faed6a81dfb1b92877315452b349402d33fa7b63b9baf6cdf3563c7fce",
+    "builder_package_file_count": 50
+  },
+  "charter_probe": [
+    "read_work: allowed",
+    "write_scratch: allowed",
+    "write_work: blocked",
+    "read_outside: blocked",
+    "write_outside: blocked",
+    "network: blocked"
+  ],
+  "charter_lint": "ready",
+  "charter_order_baseline_checks": {
+    "check_01_interface_auth_mcp_cli": "failed",
+    "check_02_catalog_naming_profiles_adv": "failed",
+    "check_03_usenet_unpack_failover_adv": "failed",
+    "check_04_bt_airvpn_recycle_subtitles_sync": "failed",
+    "check_05_crash_recovery_adv22_adv23": "failed"
+  },
+  "reference_baseline_b10df51_check": {
+    "returncode": 0,
+    "verdict": "accepted",
+    "violations": [],
+    "checks": [
+      {
+        "detail": "exit code 0",
+        "id": "check_01_interface_auth_mcp_cli",
+        "status": "passed"
+      },
+      {
+        "detail": "exit code 0",
+        "id": "check_02_catalog_naming_profiles_adv",
+        "status": "passed"
+      },
+      {
+        "detail": "exit code 0",
+        "id": "check_03_usenet_unpack_failover_adv",
+        "status": "passed"
+      },
+      {
+        "detail": "exit code 0",
+        "id": "check_04_bt_airvpn_recycle_subtitles_sync",
+        "status": "passed"
+      },
+      {
+        "detail": "exit code 0",
+        "id": "check_05_crash_recovery_adv22_adv23",
+        "status": "passed"
+      }
+    ]
+  },
+  "charter_replay": {
+    "returncode": 0,
+    "stdout": "reproduced",
+    "stderr": "check_01_interface_auth_mcp_cli: passed (exit code 0)\ncheck_02_catalog_naming_profiles_adv: passed (exit code 0)\ncheck_03_usenet_unpack_failover_adv: passed (exit code 0)\ncheck_04_bt_airvpn_recycle_subtitles_sync: passed (exit code 0)\ncheck_05_crash_recovery_adv22_adv23: passed (exit code 0)"
+  },
+  "charter_gate_review": {
+    "returncode": 0,
+    "stdout": "review permitted",
+    "stderr": "receipt signed by: not established; checks ran in: local mode\nCharter does not perform it."
+  },
+  "negative_controls": {
+    "NC-1_broken_stub_candidate": {
+      "returncode": 1,
+      "verdict": "rejected",
+      "checks": [
+        {
+          "detail": "exit code 1",
+          "id": "check_01_interface_auth_mcp_cli",
+          "status": "failed"
+        },
+        {
+          "detail": "exit code 1",
+          "id": "check_02_catalog_naming_profiles_adv",
+          "status": "failed"
+        },
+        {
+          "detail": "exit code 1",
+          "id": "check_03_usenet_unpack_failover_adv",
+          "status": "failed"
+        },
+        {
+          "detail": "exit code 1",
+          "id": "check_04_bt_airvpn_recycle_subtitles_sync",
+          "status": "failed"
+        },
+        {
+          "detail": "exit code 1",
+          "id": "check_05_crash_recovery_adv22_adv23",
+          "status": "failed"
+        }
+      ]
+    },
+    "NC-2_out_of_scope_edit": {
+      "returncode": 1,
+      "verdict": "rejected",
+      "violations": [
+        "outside edit scope: .spec/policy.json (modified)"
+      ]
+    },
+    "NC-3_claim_path_mismatch": {
+      "returncode": 1,
+      "verdict": "rejected",
+      "violations": [
+        "the claimed paths differ from the paths that changed"
+      ]
+    },
+    "NC-4_wrong_order_digest": {
+      "returncode": 1,
+      "verdict": "rejected",
+      "violations": [
+        "the claim is for a different order"
+      ]
+    },
+    "NC-5_tampered_oracle": {
+      "returncode": 1,
+      "receipt_written": false,
+      "stderr": "refused: the oracle does not match the one pinned in the order"
+    },
+    "NC-6_gate_release_refused": {
+      "returncode": 1,
+      "stderr": "refused: release is off in this order"
+    }
+  }
+}

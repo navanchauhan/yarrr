@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0.0",
+  "id": "WO-BLD-05",
+  "phase": "readonly_tower_shadow_parity",
+  "title": "Isolated Read-Only Tower Shadow Parity (Gated Behind 100% Offline Conformance)",
+  "depends_on": ["WO-BLD-04"],
+  "actor_boundary": {
+    "actor": "external_judge_operator",
+    "precondition": "Accepted Charter receipt covering 100% of offline checks 01..05 (WO-BLD-04) BEFORE any Tower shadow execution.",
+    "edit_scope": [],
+    "forbidden_actions": [
+      "production_cutover",
+      "production_service_restart_or_redeploy",
+      "production_db_mount_or_copy",
+      "live_media_write_or_rename",
+      "real_downloads_or_seeding",
+      "vpn_interface_mutation",
+      "live_credentials_injection",
+      "logging_real_titles_or_paths"
+    ]
+  },
+  "execution_profile": {
+    "target_host": "Tower (Linux x86_64, glibc 2.43, pre-Haswell SSE4.2/AVX, no AVX2/BMI2)",
+    "binary_build_flags": "BLOOD_CPU=generic --target linux-x64",
+    "storage": "separate ephemeral temp directory with fresh SQLite WAL DB",
+    "library_mount": "strictly read-only (:ro) bind mount",
+    "network": "--network=none or loopback-only netns with zero egress",
+    "credentials": "none (empty env; airvpn enabled & disconnected -> fail-closed; watcher disabled; usenet servers empty)",
+    "resource_limits": "memory <= 1024MB, CPU quota, PID cap, no-new-privileges"
+  },
+  "aggregate_comparison_metrics_only": [
+    "adopted_movies_count (Blood shadow == Go b10df51 shadow)",
+    "adopted_series_count (Blood shadow == Go b10df51 shadow)",
+    "adopted_episodes_linked_count (Blood shadow == Go b10df51 shadow)",
+    "adopted_media_files_count (Blood shadow == Go b10df51 shadow)",
+    "ignored_trailers_samples_count (Blood shadow == Go b10df51 shadow)",
+    "files_renamed == 0 (mandatory)",
+    "adopt_duration_ms, read_api_p95_ms <= 50ms, peak_rss_mb <= 1024MB, open_fds",
+    "host_media_tree_mutations == 0"
+  ],
+  "known_gaps_without_weakening": [
+    "BLOOD-GAP-01-UNAUDITED-CRYPTO-TLS: Even after passing read-only shadow parity, Blood v0.0.25 unaudited crypto/TLS prohibits production cutover or live credentials.",
+    "TOWER-NO-AVX2-GENERIC-CPU: Pre-Haswell Tower CPU mandates BLOOD_CPU=generic."
+  ]
+}

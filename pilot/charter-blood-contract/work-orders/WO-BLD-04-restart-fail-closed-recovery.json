@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0.0",
+  "id": "WO-BLD-04",
+  "phase": "restart_fail_closed_recovery",
+  "title": "Unclean Restart Recovery, Durable Leases, Monotonic Watchdog & AirVPN Fail-Closed Hardening",
+  "depends_on": ["WO-BLD-03"],
+  "actor_boundary": {
+    "actor": "independent_builder",
+    "builder_input": "frozen_builder_package_only",
+    "builder_edit_scope": ["program/**"],
+    "forbidden_paths": [".humans/**", ".spec/**", "contracts/**", "oracle/**"]
+  },
+  "scope_requirements": [
+    "Startup crash-recovery after unclean SIGKILL requeues orphaned mid-flight downloads (`fetching_metadata`, `downloading`, `verifying`, `unpacking`, `importing`) to `queued` (`progress_pct=0`), preserving `seeding`, `completed`, `failed`, `blocklisted`, and `paused_vpn_down` (`ADV-22`).",
+    "Atomic SQLite blocklist transitions updating `downloads.status`, inserting into `blocklist`, and emitting `download.blocklisted_fallthrough` in one transaction (`ADV-23`).",
+    "Startup and periodic reconciliation heals pre-existing ghost `downloading` rows matching `blocklist` to `status='blocklisted'` preserving `error_code`, incrementing `/healthz` `recovery.ghost_blocklists_reconciled`.",
+    "Durable `worker_lease_id`, `heartbeat_at`, `bytes_done`, `last_progress_at`, `recovery_attempts`, `next_retry_at` with monotonic elapsed watchdog: slow-but-progressing downloads complete with `recovery_attempts=0`; wedged NNTP sockets abort on bounded deadline, enter exponential backoff, and recover cleanly with 0 leaked connections; exhausted attempts (`>= 3`) escalate to terminal `failed` with `error_code='recovery_budget_exhausted'` and `/healthz` `recovery.escalated_terminal >= 1`.",
+    "AirVPN fail-closed preservation: disconnected AirVPN keeps BitTorrent in `paused_vpn_down` (`recovery_attempts=0`) across restarts; active no-peer BitTorrent with VPN up persists `worker_lease_id`, `heartbeat_at`, and `/healthz` `recovery.active_leases >= 1`."
+  ],
+  "external_judge_checks": [
+    "check_05_crash_recovery_adv22_adv23",
+    "check_01_interface_auth_mcp_cli",
+    "check_02_catalog_naming_profiles_adv",
+    "check_03_usenet_unpack_failover_adv",
+    "check_04_bt_airvpn_recycle_subtitles_sync"
+  ],
+  "known_gaps_without_weakening": [
+    "CHARTER-GAP-A-LOOPBACK-SANDBOX: macOS sandbox-exec blocks loopback TCP; local rehearsal uses `--isolation local` against loopback-only twins. Full VM network isolation (`--isolation vm`) requires a static Linux arm64 guest kernel/init and static Linux binary + oracle."
+  ]
+}

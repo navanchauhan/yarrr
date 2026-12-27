@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "id": "WO-BLD-01",
+  "phase": "baseline_toolchain",
+  "title": "Baseline Freeze, Blood v0.0.25 Toolchain Pin, Spec-Only Export & Builder Scaffold",
+  "depends_on": [],
+  "actor_boundary": {
+    "spec_extractor_owns": [
+      "Frozen baseline reference b10df51547a0ae943576fcfbd258697c8efefb25",
+      "Charter CLI pin 80f3a519feccaecebd454916d1248a8d78b14ccf",
+      "Blood v0.0.25 SHA-256 artifact pin & Tower linux-x64 BLOOD_CPU=generic target pin",
+      "Spec-only `charter export` builder package archive and manifest"
+    ],
+    "independent_builder_receives": "Frozen builder package archive ONLY (`.humans/**`, `.spec/**`, `contracts/**`, `toolchain.blood-v0.0.25.json`, `reconstruction.json`). Zero Go source, zero hidden oracle.",
+    "builder_edit_scope": ["program/**"],
+    "forbidden_paths": [".humans/**", ".spec/**", "contracts/**", "oracle/**", "cmd/**", "internal/**"]
+  },
+  "toolchain_contract": {
+    "blood_release": "v0.0.25",
+    "blood_commit": "427981f4d5a53da52eaa1f70b75170bd23c2de46",
+    "tower_target": "linux-x64 (x86_64-unknown-linux-gnu, glibc 2.43 >= 2.27)",
+    "mandatory_cpu_env": "BLOOD_CPU=generic",
+    "live_toolchain_install_in_extractor_env": false
+  },
+  "acceptance_criteria": [
+    "`charter lint` passes on `spec.charter-v0.json` with zero open questions.",
+    "`charter export` succeeds with zero source-passage leaks from `b10df51` (`cmd/yarrr/**`, `internal/**`).",
+    "Builder unpacks frozen package into clean environment, pins Blood v0.0.25 by SHA-256, and creates `program/run` implementing `version` (exit 0) and unknown subcommand usage error (exit 2).",
+    "Reproducible build script writes executable `program/run` targeting host arch for offline checks and `linux-x64` + `BLOOD_CPU=generic` for Tower shadow parity."
+  ],
+  "charter_command_template": "charter order judge/spec.charter-v0.json --base <judge_dir> --oracle <oracle_dir> --edit 'program/**' --run check_01_interface_auth_mcp_cli --run check_02_catalog_naming_profiles_adv --run check_03_usenet_unpack_failover_adv --run check_04_bt_airvpn_recycle_subtitles_sync --run check_05_crash_recovery_adv22_adv23 --release off --isolation local --out <order.json>",
+  "known_gaps_without_weakening": [
+    "BLOOD-GAP-01-UNAUDITED-CRYPTO-TLS: Blood v0.0.25 crypto/TLS is pre-alpha unaudited; prohibits production cutover or live credentials.",
+    "TOWER-NO-AVX2-GENERIC-CPU: Tower lacks AVX2/BMI2; all Tower binaries MUST be built with BLOOD_CPU=generic."
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "schema_version": "1.0.0",
+  "campaign_id": "yarrr-blood-campaign-1227",
+  "campaign_url": "https://exemplar.navan.dev/d/yarrrbloodcampaign1227",
+  "baseline_commit": "b10df51547a0ae943576fcfbd258697c8efefb25",
+  "charter_commit": "80f3a519feccaecebd454916d1248a8d78b14ccf",
+  "prior_pilot_commit": "d0f143711c7a4c8060ab2543f61321848a1c43d7",
+  "blood_release": "v0.0.25",
+  "tower_target": {
+    "arch": "x86_64",
+    "os": "linux",
+    "glibc": "2.43",
+    "blood_target": "linux-x64",
+    "llvm_triple": "x86_64-unknown-linux-gnu",
+    "cpu_env": "BLOOD_CPU=generic"
+  },
+  "execution_order": [
+    "WO-BLD-01",
+    "WO-BLD-02",
+    "WO-BLD-03",
+    "WO-BLD-04",
+    "WO-BLD-05",
+    "WO-BLD-06"
+  ],
+  "nodes": [
+    {
+      "id": "WO-BLD-01",
+      "title": "Baseline Pin, Blood v0.0.25 Toolchain Pin, Spec-Only Export & Builder Scaffold",
+      "phase": "baseline_toolchain",
+      "depends_on": [],
+      "actor": "spec_extractor_then_independent_builder",
+      "builder_input": "frozen_builder_package_only",
+      "edit_scope": ["program/**"],
+      "forbidden_paths": [".humans/**", ".spec/**", "contracts/**", "oracle/**", "cmd/**", "internal/**"],
+      "deliverables": [
+        "Frozen language-neutral builder package exported via `charter export` (zero Go source, zero hidden oracle)",
+        "Pinned Blood v0.0.25 artifact SHA-256 digests and Tower pre-Haswell BLOOD_CPU=generic target contract",
+        "Blood workspace under `program/` producing executable `program/run` implementing `version` and CLI exit code 2 on unknown subcommands"
+      ],
+      "charter_checks": ["charter lint", "charter export (zero source leak check)", "program/run version smoke"],
+      "known_gaps_without_weakening": ["BLOOD-GAP-01-UNAUDITED-CRYPTO-TLS", "TOWER-NO-AVX2-GENERIC-CPU"],
+      "work_order_file": "pilot/charter-blood-contract/work-orders/WO-BLD-01-baseline-toolchain.json"
+    },
+    {
+      "id": "WO-BLD-02",
+      "title": "Domain, SQLite WAL Storage/Migrations, Full HTTP/MCP/CLI API, Catalog, Naming & Profiles",
+      "phase": "domain_api_storage_metadata",
+      "depends_on": ["WO-BLD-01"],
+      "actor": "independent_builder",
+      "builder_input": "frozen_builder_package_only",
+      "edit_scope": ["program/**"],
+      "forbidden_paths": [".humans/**", ".spec/**", "contracts/**", "oracle/**"],
+      "deliverables": [
+        "SQLite WAL store matching .spec/contracts/schema.sql + lossless online migration of legacy_v021.sqlite.sql",
+        "All 29 OpenAPI HTTP routes (36 operations), API-key + Pocket ID OIDC RS256/EdDSA auth (AUTH-01/02, ADV-03), Idempotency-Key (IDEMP-01, ADV-04), zero canary secret leakage (SEC-01, ADV-05), SSE /api/v1/events",
+        "MCP Streamable HTTP /mcp + `mcp stdio` (13 tools, 4 resources, ADV-08 upgrade gate) and full CLI subcommands",
+        "TMDB + TVDB v4 (nested data.series, Season 0 unmonitored, aliases, originalLanguage), Jellyfin NFO XML, in-place adoption (ADOPT-01, ADV-06, ADV-15), opt-in dry-run/preview-token rename (RENAME-01), HD 2GB/hr + prefer_smallest ranking & original-language audio filtering (PROF-01..05, ADV-07, ADV-10, ADV-12, ADV-18, ADV-19, ADV-20, ADV-21)"
+      ],
+      "charter_checks": ["check_01_interface_auth_mcp_cli", "check_02_catalog_naming_profiles_adv"],
+      "known_gaps_without_weakening": ["BLOOD-GAP-02-JWT-RS256", "BLOOD-GAP-03-SQLITE-WAL-COMPAT", "BLOOD-GAP-07-MCP-PROTOCOL-VERSION"],
+      "work_order_file": "pilot/charter-blood-contract/work-orders/WO-BLD-02-domain-api-storage-metadata.json"
+    },
+    {
+      "id": "WO-BLD-03",
+      "title": "Synthetic Provider Integrations & Native Usenet, BitTorrent, AirVPN, Recycle, Subtitles & Sync",
+      "phase": "synthetic_provider_native_protocols",
+      "depends_on": ["WO-BLD-02"],
+      "actor": "independent_builder",
+      "builder_input": "frozen_builder_package_only",
+      "edit_scope": ["program/**"],
+      "forbidden_paths": [".humans/**", ".spec/**", "contracts/**", "oracle/**"],
+      "deliverables": [
+        "Native Usenet engine: direct TLS NNTP, global MaxConnections semaphore, multipart yEnc pcrc32+crc32 (ADV-14), obfuscated NZB quoted-subject dedup (ADV-16), safe ZIP + RAR4/RAR5 extraction rejecting zip-slip, Windows backslash traversal (ADV-01), and encrypted RAR5 while extracting clean RAR5 with 0x04 payload bytes (ADV-09), corrupt-vs-transient failover (ADV-17), watcher & True RSS Sync",
+        "Native BitTorrent + fail-closed AirVPN engine (VPN-01..03, auto-heal, BEP-3 peer wire + tracker, zero-duplication move-and-seed, foreign torrent .partfile compaction + 100% SHA-1 verification + tamper rejection ADV-11 + restart persistence)",
+        "Verified upgrade + per-root recycle restore collision safety (ADV-02), OpenSubtitles REST v1 Accept: application/json + /login base_url (ADV-13), Jellyfin & Trakt idempotent sync, and OS-level p95<=50ms / RSS<=1024MB compliance"
+      ],
+      "charter_checks": ["check_03_usenet_unpack_failover_adv", "check_04_bt_airvpn_recycle_subtitles_sync"],
+      "known_gaps_without_weakening": ["BLOOD-GAP-04-RAR4-RAR5-PAR2", "BLOOD-GAP-05-BITTORRENT-AND-WIREGUARD", "BLOOD-GAP-06-NNTP-YENC"],
+      "work_order_file": "pilot/charter-blood-contract/work-orders/WO-BLD-03-synthetic-providers-native-protocols.json"
+    },
+    {
+      "id": "WO-BLD-04",
+      "title": "Unclean Restart Recovery, Durable Leases, Monotonic Watchdog & AirVPN Fail-Closed Hardening",
+      "phase": "restart_fail_closed_recovery",
+      "depends_on": ["WO-BLD-03"],
+      "actor": "independent_builder",
+      "builder_input": "frozen_builder_package_only",
+      "edit_scope": ["program/**"],
+      "forbidden_paths": [".humans/**", ".spec/**", "contracts/**", "oracle/**"],
+      "deliverables": [
+        "Startup SIGKILL crash recovery requeuing orphaned mid-flight downloads without mutating completed/seeding/failed/blocklisted/paused_vpn_down rows (ADV-22)",
+        "Atomic SQLite blocklist + status + event transaction; startup & periodic ghost-blocklist reconciliation",
+        "Durable worker_lease_id, heartbeat_at, bytes_done, last_progress_at, recovery_attempts, next_retry_at with monotonic no-progress watchdog",
+        "NNTP socket read deadlines + bounded exponential backoff + terminal escalation (recovery_budget_exhausted), zero leaked NNTP connections, /healthz recovery counters, and AirVPN fail-closed preservation (ADV-23)"
+      ],
+      "charter_checks": ["check_05_crash_recovery_adv22_adv23", "all_offline_checks_01_to_05"],
+      "known_gaps_without_weakening": ["CHARTER-GAP-A-LOOPBACK-SANDBOX"],
+      "work_order_file": "pilot/charter-blood-contract/work-orders/WO-BLD-04-restart-fail-closed-recovery.json"
+    },
+    {
+      "id": "WO-BLD-05",
+      "title": "Isolated Read-Only Tower Shadow Parity (Post-Offline Conformance Gate Only)",
+      "phase": "readonly_tower_shadow_parity",
+      "depends_on": ["WO-BLD-04"],
+      "actor": "external_judge_operator",
+      "gate_precondition": "100% PASS Charter accepted receipt on WO-BLD-04 offline checks 01..05",
+      "edit_scope": [],
+      "forbidden_paths": ["production_db", "live_media_writes", "live_service_config", "vpn_interfaces"],
+      "safety_constraints": {
+        "storage": "ephemeral_isolated_only",
+        "media_mount": "read_only_bind_mount",
+        "network": "none_or_loopback_only_zero_egress",
+        "credentials": "none",
+        "downloads_seeding_jobs": "disabled",
+        "production_service_mutation": "strictly_forbidden",
+        "evidence_output": "anonymized_aggregate_counts_and_perf_only"
+      },
+      "deliverables": [
+        "Cross-compiled linux-x64 BLOOD_CPU=generic candidate binary verified for ISA compatibility on Tower (no AVX2/BMI2)",
+        "Aggregate parity diff vs isolated Go b10df51 shadow instance on read-only Tower library mount (adopted counts, episode links, ignored trailers/samples, files_renamed==0, p95/RSS, zero host writes)"
+      ],
+      "charter_checks": ["tower_shadow_readonly_parity_aggregate_check"],
+      "known_gaps_without_weakening": ["BLOOD-GAP-01-UNAUDITED-CRYPTO-TLS", "TOWER-NO-AVX2-GENERIC-CPU"],
+      "work_order_file": "pilot/charter-blood-contract/work-orders/WO-BLD-05-tower-readonly-shadow-parity.json"
+    },
+    {
+      "id": "WO-BLD-06",
+      "title": "External Acceptance, Charter Replay, Negative Controls, Privacy Scan & Release Gate",
+      "phase": "acceptance",
+      "depends_on": ["WO-BLD-04", "WO-BLD-05"],
+      "actor": "external_judge",
+      "edit_scope": [],
+      "forbidden_paths": [".humans/**", ".spec/**", "contracts/**", "oracle/**"],
+      "deliverables": [
+        "Accepted Charter receipt (`charter check`) and bit-exact reproducible `charter replay` across checks 01..05",
+        "All Charter negative controls verified refused/rejected (empty candidate, scope escape, claim mismatch, oracle tamper, gate release off)",
+        "Secret & private-data scan passing with 0 findings across all committed campaign evidence",
+        "Honest trust-boundary disclosure: `charter gate release` remains REFUSED (`--release off`) until independent signer custody/isolation and Blood crypto/TLS audit are satisfied"
+      ],
+      "charter_checks": ["charter check", "charter replay", "charter gate review", "charter gate release (expected refused)", "secret_privacy_scan"],
+      "known_gaps_without_weakening": ["CHARTER-GAP-C-INDEPENDENT-SIGNING-CUSTODY", "BLOOD-GAP-01-UNAUDITED-CRYPTO-TLS"],
+      "work_order_file": "pilot/charter-blood-contract/work-orders/WO-BLD-06-acceptance.json"
+    }
+  ]
+}

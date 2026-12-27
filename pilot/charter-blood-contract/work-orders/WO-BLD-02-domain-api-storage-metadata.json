@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0.0",
+  "id": "WO-BLD-02",
+  "phase": "domain_api_storage_metadata",
+  "title": "Domain, SQLite WAL Storage/Migrations, Full HTTP/MCP/CLI API, Catalog, Naming & Profiles",
+  "depends_on": ["WO-BLD-01"],
+  "actor_boundary": {
+    "actor": "independent_builder",
+    "builder_input": "frozen_builder_package_only",
+    "builder_edit_scope": ["program/**"],
+    "forbidden_paths": [".humans/**", ".spec/**", "contracts/**", "oracle/**"]
+  },
+  "scope_requirements": [
+    "Embedded SQLite WAL engine matching `.spec/contracts/schema.sql` (foreign keys, CHECK constraints, seeded `HD 2GB/hr` profile, seeded indexers with `idx-limetorrents` disabled) and lossless online migration of `.spec/conformance/fixtures/legacy_v021.sqlite.sql`.",
+    "Full HTTP/JSON REST API matching all 29 paths / 36 operations in `.spec/contracts/openapi.json`, `GET /.well-known/oauth-protected-resource`, `GET /healthz` with `recovery` metrics, and live SSE `GET /api/v1/events`.",
+    "Constant-time API-key auth + Pocket ID OIDC JWKS validation supporting RS256/EdDSA and rejecting `alg:none` (with zero `jku` SSRF), `HS256` alg-confusion, expired `exp`, premature `nbf` (`AUTH-01`, `AUTH-02`, `ADV-03`).",
+    "Idempotency-Key enforcement (`<8` or `>128` -> `400`, exact replay -> `X-Idempotency-Replayed: true`, cross-path/diff-payload -> `409`; `IDEMP-01`, `ADV-04`) and zero canary secret leakage in HTTP/DB/URLs (`SEC-01`, `ADV-05`).",
+    "MCP Streamable HTTP `/mcp` + `program/run mcp stdio` exposing all 13 tools and 4 resources (`.spec/contracts/mcp.schema.json`) with `ADV-08` upgrade gate parity, plus all CLI subcommands in `.spec/contracts/cli.schema.json`.",
+    "TMDB + TVDB v4 catalog (nested `data.series`, Season 0 unmonitored, aliases, `original_language`), Jellyfin NFO XML, Jellyfin naming/sanitization (`NAME-01..03`), in-place adoption ignoring trailers/samples (`ADOPT-01`, `ADV-06`, `ADV-15`), opt-in dry-run/preview-token rename (`RENAME-01`), and profile ranking (`PROF-01..05`, `ADV-07`, `ADV-10`, `ADV-12`, `ADV-18`, `ADV-19`, `ADV-20`, `ADV-21`)."
+  ],
+  "external_judge_checks": [
+    "check_01_interface_auth_mcp_cli",
+    "check_02_catalog_naming_profiles_adv"
+  ],
+  "known_gaps_without_weakening": [
+    "BLOOD-GAP-02-JWT-RS256: Blood v0.0.25 pkg/jwt supports HS256/384/512 and EdDSA but lacks RS256; builder must implement RS256 or FFI verification without weakening AUTH-02/ADV-03.",
+    "BLOOD-GAP-03-SQLITE-WAL-COMPAT: Validate pure-Blood pkg/bsqlite support for CHECK constraints, partial indexes, FK enforcement, and legacy_v021 ALTER TABLE migrations; fall back to C FFI libsqlite3 if needed without relaxing schema.sql.",
+    "BLOOD-GAP-07-MCP-PROTOCOL-VERSION: Blood pkg/mcp targets 2025-06-18..2026-07-28; builder must maintain compatibility with Yarrr's 2025-03-26 JSON-RPC 2.0 `/mcp` and `mcp stdio` surface."
+  ]
+}
