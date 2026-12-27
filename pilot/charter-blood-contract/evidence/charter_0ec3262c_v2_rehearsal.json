@@ -1,0 +1,140 @@
+{
+  "schema_version": "1.0.0",
+  "campaign_id": "yarrr-blood-campaign-1227",
+  "contract_version": "v2_cli_envelopes_hydration_lease",
+  "trust_disclosure": "LOCAL UNSIGNED REHEARSAL ONLY (--isolation local, --release off). Charter 0ec3262c refuses signing in local mode. Preserves frozen v0 and v1 archives/orders/receipts bit-for-bit untouched.",
+  "v1_preserved_pins": {
+    "v1_contract_commit": "d8949f68ddd5e4b1a99bcf2b8b7349000d51da1d",
+    "v1_judge_tree": "sha256:74c3b801b22e46b7c363482557f68863c5689617820fbd3e12000e62e6bd953d",
+    "v1_oracle_tree": "sha256:f8eb2d6f881ae5b64669f9d875a5e820f176e2c5b47f5f50cdcab445903f366d",
+    "v1_builder_package_archive_sha256": "sha256:87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3",
+    "v1_order_digest": "sha256:1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af",
+    "v1_receipt_digest": "sha256:f8d7172e23bb70500fe76fa331db0e8317a63c3109f5b5d361bba8fa993a481a"
+  },
+  "v2_pins": {
+    "baseline_go_commit": "b10df51547a0ae943576fcfbd258697c8efefb25",
+    "baseline_go_binary_sha256": "sha256:67e55328a860368e78db4f4d877238a9542de25072a7e397906a37083d1b6846",
+    "charter_commit": "0ec3262c587f96720a99a2dd09d7f642ed94757f",
+    "native_shared_contracts_zero_reference_stripping": true,
+    "ratchet_v1_to_v2_digest": "sha256:b6fce912889651522b054bf17d0a4c604c0a819dd115a1a3d8b6c6560332ed00",
+    "v2_judge_tree": "sha256:856cbda7b08e60744df4597277ba3f61f3a536e3bdfde746aad5a95d278c4e74",
+    "v2_oracle_tree": "sha256:0c1d9137f700af5ba052b3adf166a0c8974310fc397df94bf2f0792a9bcc13fa",
+    "v2_order_digest": "sha256:64258d90bb633b2daab66af7b3a81bbf4cc0391f193c44b890de0ccd38d59685",
+    "v2_receipt_digest": "sha256:abf6fd937c53c7301da3d07077088812b0b84527ab7ed78918e8b3bccaf39b67",
+    "v2_builder_package_archive_path": "pilot/charter-blood-contract/dist/yarrr-blood-builder-package-v2.tar.gz",
+    "v2_builder_package_archive_sha256": "sha256:cfe4022ea13543f03ee4170b6856598eb7bff4c7e8e0465252f25b11a03b9c8f",
+    "v2_builder_package_archive_bytes": 72231,
+    "v2_builder_package_file_count": 52,
+    "v2_builder_package_export_output": [
+      "package sha256:6f4fa2ef6466789c3120551e22c730a573707b9165f403da49445ad0313eea7d",
+      "judge sha256:856cbda7b08e60744df4597277ba3f61f3a536e3bdfde746aad5a95d278c4e74"
+    ]
+  },
+  "charter_lint_v2": "ready",
+  "charter_ratchet_added": [
+    "v2_cli_envelopes_hydration_lease"
+  ],
+  "charter_ratchet_exceptions": {},
+  "charter_order_v2_baseline_checks": {
+    "check_01_interface_auth_mcp_cli": "failed",
+    "check_02_catalog_naming_profiles_adv": "failed",
+    "check_03_usenet_unpack_failover_adv": "failed",
+    "check_04_bt_airvpn_recycle_subtitles_sync": "failed",
+    "check_05_crash_recovery_adv22_adv23": "failed",
+    "check_06_storage_wal_fk_clock_rollback": "failed",
+    "check_07_v2_cli_envelopes_hydration_lease": "failed"
+  },
+  "reference_baseline_b10df51_v2_check": {
+    "returncode": 0,
+    "verdict": "accepted",
+    "violations": [],
+    "checks": [
+      {
+        "detail": "exit code 0",
+        "id": "check_01_interface_auth_mcp_cli",
+        "status": "passed"
+      },
+      {
+        "detail": "exit code 0",
+        "id": "check_02_catalog_naming_profiles_adv",
+        "status": "passed"
+      },
+      {
+        "detail": "exit code 0",
+        "id": "check_03_usenet_unpack_failover_adv",
+        "status": "passed"
+      },
+      {
+        "detail": "exit code 0",
+        "id": "check_04_bt_airvpn_recycle_subtitles_sync",
+        "status": "passed"
+      },
+      {
+        "detail": "exit code 0",
+        "id": "check_05_crash_recovery_adv22_adv23",
+        "status": "passed"
+      },
+      {
+        "detail": "exit code 0",
+        "id": "check_06_storage_wal_fk_clock_rollback",
+        "status": "passed"
+      },
+      {
+        "detail": "exit code 0",
+        "id": "check_07_v2_cli_envelopes_hydration_lease",
+        "status": "passed"
+      }
+    ]
+  },
+  "charter_replay_v2": {
+    "returncode": 0,
+    "stdout": "reproduced",
+    "stderr": "check_01_interface_auth_mcp_cli: passed (exit code 0)\ncheck_02_catalog_naming_profiles_adv: passed (exit code 0)\ncheck_03_usenet_unpack_failover_adv: passed (exit code 0)\ncheck_04_bt_airvpn_recycle_subtitles_sync: passed (exit code 0)\ncheck_05_crash_recovery_adv22_adv23: passed (exit code 0)\ncheck_06_storage_wal_fk_clock_rollback: passed (exit code 0)\ncheck_07_v2_cli_envelopes_hydration_lease: passed (exit code 0)"
+  },
+  "charter_gate_review_v2": {
+    "returncode": 0,
+    "stdout": "review permitted",
+    "stderr": "receipt signed by: not established; checks ran in: local mode\nCharter does not perform it."
+  },
+  "negative_controls_v2": {
+    "NC-1_broken_stub_candidate": {
+      "returncode": 1,
+      "verdict": "rejected",
+      "failed_checks": 7
+    },
+    "NC-2_out_of_scope_edit": {
+      "returncode": 1,
+      "verdict": "rejected",
+      "violations": [
+        "outside edit scope: .spec/conformance/vectors/v2_cli_envelopes_hydration_lease.json (modified)"
+      ]
+    },
+    "NC-3_claim_path_mismatch": {
+      "returncode": 1,
+      "verdict": "rejected",
+      "violations": [
+        "the claimed paths differ from the paths that changed"
+      ]
+    },
+    "NC-4_wrong_order_digest": {
+      "returncode": 1,
+      "verdict": "rejected",
+      "violations": [
+        "the claim is for a different order"
+      ]
+    },
+    "NC-5_tampered_oracle": {
+      "returncode": 1,
+      "receipt_written": false,
+      "stderr": "refused: the oracle does not match the one pinned in the order"
+    },
+    "NC-7_ratchet_base_mismatch": {
+      "returncode": 1,
+      "stderr": "refused: the order does not start where the ratchet stage ended"
+    },
+    "NC-6_gate_release_refused": {
+      "returncode": 1,
+      "stderr": "refused: release is off in this order"
+    }
+  }
+}

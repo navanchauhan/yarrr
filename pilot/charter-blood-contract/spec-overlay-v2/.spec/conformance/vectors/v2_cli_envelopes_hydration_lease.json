@@ -1,0 +1,130 @@
+{
+  "suite": "v2_cli_envelopes_hydration_lease",
+  "description": "Language-neutral v2 contract clarification vectors closing clean-room ambiguities observed against frozen v1: dual CLI flag syntax (--flag=value and --flag value), machine-readable HTTP response envelopes, ID-only TMDB/TVDB metadata hydration and error boundaries, and live active worker lease/heartbeat/health semantics.",
+  "vectors": [
+    {
+      "id": "CLI-FLAG-01",
+      "description": "All value-taking CLI flags MUST accept both `--flag=value` and `--flag value` syntax across `serve`, `mcp stdio`, `discover`, and `adopt-torrents`. Unknown subcommands and malformed client flags exit 2; `version` exits 0.",
+      "input": {
+        "serve_forms": [
+          "program/run serve --config=<path> --twin-mode",
+          "program/run serve --config <path> --twin-mode"
+        ],
+        "mcp_stdio_forms": [
+          "program/run mcp stdio --config=<path> --twin-mode",
+          "program/run mcp stdio --config <path> --twin-mode"
+        ],
+        "discover_forms": [
+          "program/run discover --q=<query> --type=movie",
+          "program/run discover --q <query> --type movie"
+        ],
+        "invalid_commands": [
+          "program/run unknown-subcommand",
+          "program/run mcp invalid",
+          "program/run discover --unknown-flag"
+        ]
+      },
+      "expected": {
+        "both_serve_forms_ready_healthz_200": true,
+        "both_mcp_stdio_forms_initialize_ok": true,
+        "both_discover_forms_http_200_exit_0": true,
+        "invalid_commands_exit_code": 2
+      }
+    },
+    {
+      "id": "ENVELOPE-01",
+      "description": "External HTTP API endpoints MUST emit the exact machine-readable JSON envelopes defined in v2 `.spec/contracts/openapi.json`, including `GET /api/v1/media/{id}` (`{item, files, episodes}`), `POST /api/v1/library/adopt` (`{root_folder_id, adopted_items, adopted_files, files_renamed}`), `GET /api/v1/airvpn/status` (`{enabled, state, bittorrent_allowed, auto_heal_enabled, auto_heal_rotations}`), `POST /api/v1/airvpn/select-best-server` (`{best_server, forwarded_port}`), and collection list wrappers (`root_folders`, `items`, `profiles`, `indexers`, `downloads`, `entries`).",
+      "input": {
+        "endpoints": [
+          "GET /healthz",
+          "GET /.well-known/oauth-protected-resource",
+          "GET /api/v1/root-folders",
+          "POST /api/v1/library/adopt",
+          "GET /api/v1/media",
+          "GET /api/v1/media/{id}",
+          "GET /api/v1/profiles",
+          "GET /api/v1/indexers",
+          "GET /api/v1/downloads",
+          "GET /api/v1/airvpn/status",
+          "POST /api/v1/airvpn/select-best-server",
+          "GET /api/v1/recycle"
+        ]
+      },
+      "expected": {
+        "all_responses_conform_to_v2_openapi_schemas": true,
+        "adopt_files_renamed_always_zero": true,
+        "airvpn_status_has_boolean_auto_heal_enabled": true
+      }
+    },
+    {
+      "id": "HYDRATE-01",
+      "description": "POST /api/v1/media with `{media_type: 'movie', tmdb_id, root_folder_id}` and NO `title` MUST hydrate movie metadata from the configured TMDB provider, compute Jellyfin flat `folder_path`, `availability_status`, and `library_status`, persist `media_items`, and return 201 `MediaItem`. Repeating with the same `tmdb_id` returns the existing item without duplicating rows.",
+      "input": {
+        "request": {
+          "media_type": "movie",
+          "tmdb_id": "<valid_synthetic_tmdb_id>",
+          "root_folder_id": "<valid_movie_root_id>",
+          "monitored": true
+        }
+      },
+      "expected": {
+        "http_status": 201,
+        "title_hydrated_from_tmdb": true,
+        "folder_path_under_root_with_tmdbid": true,
+        "availability_and_library_status_populated": true,
+        "repeat_idempotent_no_duplicate_row": true
+      }
+    },
+    {
+      "id": "HYDRATE-02",
+      "description": "POST /api/v1/media with `{media_type: 'series', tvdb_id, root_folder_id}` and NO `title` MUST hydrate series metadata and episode catalog from the configured TVDB provider, marking Season 0 (Specials) `monitored=false` and regular seasons inheriting `monitored`, and returning 201 `MediaItem` with episodes visible under `GET /api/v1/media/{id}`.",
+      "input": {
+        "request": {
+          "media_type": "series",
+          "tvdb_id": "<valid_synthetic_tvdb_id>",
+          "root_folder_id": "<valid_series_root_id>",
+          "monitored": true
+        }
+      },
+      "expected": {
+        "http_status": 201,
+        "title_hydrated_from_tvdb": true,
+        "episodes_populated_in_media_detail": true,
+        "season_0_unmonitored_by_default": true,
+        "regular_seasons_monitored": true
+      }
+    },
+    {
+      "id": "HYDRATE-03",
+      "description": "POST /api/v1/media boundary/failure cases: a new `tmdb_id` with nonexistent `root_folder_id`, an unknown/404 upstream `tmdb_id` or `tvdb_id`, or an unsupported `media_type` MUST return HTTP 400 with `ErrorEnvelope` and leave zero newly inserted `media_items` rows.",
+      "input": {
+        "cases": [
+          "new tmdb_id with nonexistent root_folder_id",
+          "unknown tmdb_id returning upstream 404",
+          "unknown tvdb_id returning upstream 404",
+          "unsupported media_type='book'"
+        ]
+      },
+      "expected": {
+        "all_http_status": 400,
+        "all_error_envelopes_valid": true,
+        "zero_orphan_media_rows_inserted": true
+      }
+    },
+    {
+      "id": "LEASE-01",
+      "description": "Live active worker lease, heartbeat, and `/healthz` semantics: while a background download is actively executing (`fetching_metadata` or `downloading`), the worker MUST persist a non-empty `worker_lease_id` matching `/healthz` `recovery.worker_id` and a valid UTC `heartbeat_at` timestamp on the `downloads` row (observable via both `GET /api/v1/downloads` and SQLite), and `GET /healthz` MUST report `recovery.active_leases >= 1`. Once the job transitions out of active execution (completed, seeding, paused, failed, blocklisted, or removed), its lease MUST be released so `recovery.active_leases` decrements back to 0.",
+      "input": {
+        "active_download_protocol": "bittorrent",
+        "no_peer_loopback_swarm": true
+      },
+      "expected": {
+        "active_status_in": ["fetching_metadata", "downloading"],
+        "worker_lease_id_non_empty_and_matches_healthz_worker_id": true,
+        "heartbeat_at_valid_utc": true,
+        "healthz_active_leases_ge_1_while_running": true,
+        "active_leases_returns_to_0_after_completion_or_cancel": true
+      }
+    }
+  ]
+}

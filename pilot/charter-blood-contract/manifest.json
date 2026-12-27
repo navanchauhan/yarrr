@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "campaign_id": "yarrr-blood-campaign-1227",
-  "contract_version": "v1_storage_ratchet",
+  "contract_version": "v2_cli_envelopes_hydration_lease",
   "campaign_url": "https://exemplar.navan.dev/d/yarrrbloodcampaign1227",
   "campaign_url_fetch_note": "HTTP 401 on unauthenticated /api/v1/docs/yarrrbloodcampaign1227; executed strictly from operator instructions and pinned repos.",
   "role": "original_aware_spec_extractor_and_external_judge",
@@ -11,7 +11,8 @@
   "pins": {
     "deployed_go_baseline_commit": "b10df51547a0ae943576fcfbd258697c8efefb25",
     "deployed_go_baseline_binary_sha256": "sha256:67e55328a860368e78db4f4d877238a9542de25072a7e397906a37083d1b6846",
-    "charter_cli_commit": "80f3a519feccaecebd454916d1248a8d78b14ccf",
+    "charter_cli_commit_v0_v1": "80f3a519feccaecebd454916d1248a8d78b14ccf",
+    "charter_cli_commit_v2": "0ec3262c587f96720a99a2dd09d7f642ed94757f",
     "prior_pilot_commit": "d0f143711c7a4c8060ab2543f61321848a1c43d7",
     "blood_release_tag": "v0.0.25",
     "blood_release_commit": "427981f4d5a53da52eaa1f70b75170bd23c2de46",
@@ -43,6 +44,42 @@
     "ratchet_digest": "sha256:23dd66556da0a7b43e0c3fe739b53ac956e82e42298491af688a3a121caa55a8",
     "added_behaviors": ["storage_wal_fk_clock_rollback"],
     "exceptions": {}
+  },
+  "preserved_v1_contract": {
+    "commit_sha": "d8949f68ddd5e4b1a99bcf2b8b7349000d51da1d",
+    "archive_path": "pilot/charter-blood-contract/dist/yarrr-blood-builder-package.tar.gz",
+    "archive_sha256": "sha256:87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3",
+    "order_path": "pilot/charter-blood-contract/evidence/order_rebuild_v1.json",
+    "order_digest": "sha256:1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af",
+    "receipt_path": "pilot/charter-blood-contract/evidence/receipt_baseline_b10df51_v1_local_rehearsal.json",
+    "receipt_digest": "sha256:f8d7172e23bb70500fe76fa331db0e8317a63c3109f5b5d361bba8fa993a481a",
+    "official_candidate_3d677607_rejection_report": "pilot/charter-blood-contract/evidence/candidate_3d677607_v1_judge_report.json"
+  },
+  "ratchet_v1_to_v2": {
+    "charter_commit": "0ec3262c587f96720a99a2dd09d7f642ed94757f",
+    "native_shared_contracts_used": true,
+    "reference_source_unmodified_zero_stripping": true,
+    "ratchet_path": "pilot/charter-blood-contract/evidence/ratchet_v1_to_v2.json",
+    "ratchet_digest": "sha256:b6fce912889651522b054bf17d0a4c604c0a819dd115a1a3d8b6c6560332ed00",
+    "added_behaviors": ["v2_cli_envelopes_hydration_lease"],
+    "exceptions": {}
+  },
+  "builder_handoff_package_v2": {
+    "archive_path": "pilot/charter-blood-contract/dist/yarrr-blood-builder-package-v2.tar.gz",
+    "archive_sha256": "sha256:cfe4022ea13543f03ee4170b6856598eb7bff4c7e8e0465252f25b11a03b9c8f",
+    "archive_size_bytes": 72231,
+    "file_count": 52,
+    "charter_package_tree_digest": "sha256:6f4fa2ef6466789c3120551e22c730a573707b9165f403da49445ad0313eea7d",
+    "charter_judge_tree_digest": "sha256:856cbda7b08e60744df4597277ba3f61f3a536e3bdfde746aad5a95d278c4e74",
+    "charter_oracle_tree_digest": "sha256:0c1d9137f700af5ba052b3adf166a0c8974310fc397df94bf2f0792a9bcc13fa",
+    "order_path": "pilot/charter-blood-contract/evidence/order_rebuild_v2.json",
+    "order_digest": "sha256:64258d90bb633b2daab66af7b3a81bbf4cc0391f193c44b890de0ccd38d59685",
+    "reference_receipt_path": "pilot/charter-blood-contract/evidence/receipt_baseline_b10df51_v2_local_rehearsal.json",
+    "reference_receipt_digest": "sha256:abf6fd937c53c7301da3d07077088812b0b84527ab7ed78918e8b3bccaf39b67",
+    "rehearsal_evidence_path": "pilot/charter-blood-contract/evidence/charter_0ec3262c_v2_rehearsal.json",
+    "manifest_path": "pilot/charter-blood-contract/evidence/builder-package-v2-manifest.json",
+    "contains_original_go_source": false,
+    "contains_hidden_oracle": false
   },
   "builder_handoff_package": {
     "archive_path": "pilot/charter-blood-contract/dist/yarrr-blood-builder-package.tar.gz",
@@ -105,7 +142,7 @@
     "negative_controls_verified": 7
   },
   "charter_primitive_gaps": [
-    "CHARTER-GAP-E-SPEC-EMBEDDED-IN-REFERENCE: charter export 3-line/40-char copy detector refuses authoritative spec SQL DDL embedded verbatim in reference internal/store/store.go without a spec-precedence exception flag.",
+    "CHARTER-GAP-E-SPEC-EMBEDDED-IN-REFERENCE (RESOLVED in Charter 0ec3262c via shared_contracts sqlite-ddl): v2 export runs directly against 100% unmodified Go reference internal/store/store.go with zero staging workarounds.",
     "CHARTER-GAP-A-LOOPBACK-SANDBOX: macOS sandbox-exec blocks 127.0.0.1 TCP; --isolation vm requires a Linux arm64 guest kernel and static Linux binaries/checks (no Python/shell in guest).",
     "CHARTER-GAP-C-INDEPENDENT-SIGNING-CUSTODY: local single-user runs lack independent verifier key custody; receipts stay unsigned and release remains off.",
     "CHARTER-GAP-F-MULTI-STAGE-DAG: charter order --after chains linear ratchet records rather than a multi-stage work-order DAG with conditional operational shadow parity gates."

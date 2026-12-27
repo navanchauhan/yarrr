@@ -44,6 +44,7 @@ V1_CHECKS = [
     "check_05_crash_recovery_adv22_adv23",
     "check_06_storage_wal_fk_clock_rollback",
 ]
+V2_CHECKS = [*V1_CHECKS, "check_07_v2_cli_envelopes_hydration_lease"]
 
 
 def inspect_elf_x64(path: Path) -> dict:
@@ -373,6 +374,7 @@ def run_judge(
     out_path: Path,
     allow_stub: bool = False,
     provenance_note: str = "",
+    spec_version: str = "v1",
 ) -> int:
     img_meta = check_image_cached(image)
     prog = candidate_program_dir / "run"
@@ -415,36 +417,62 @@ def run_judge(
 
     oracle_dir = repo / "pilot/charter-blood-contract/oracle"
     spec_dir = repo / ".spec"
-    to_run = V1_CHECKS if check == "all" else [check]
-    results = {}
-    all_ok = True
-    for chk in to_run:
-        if chk == "check_06_storage_wal_fk_clock_rollback":
-            inner_argv = ["python3", "/oracle/check_storage_wal.py", "--program", "/candidate/program/run", "--spec-root", "/spec"]
+    v2_spec_overlay = repo / "pilot/charter-blood-contract/spec-overlay-v2/.spec"
+    default_checks = V2_CHECKS if spec_version == "v2" else V1_CHECKS
+    to_run = default_checks if check == "all" else [check]
+    staged_spec_tmp = None
+    try:
+        if spec_version == "v2":
+            staged_spec_tmp = Path(tempfile.mkdtemp(prefix="yarrr-v2-spec-ro-"))
+            shutil.copytree(spec_dir, staged_spec_tmp / ".spec")
+            for p in sorted((repo / "pilot/charter-blood-contract/spec-overlay/.spec").rglob("*")):
+                if p.is_file():
+                    dst = staged_spec_tmp / ".spec" / p.relative_to(repo / "pilot/charter-blood-contract/spec-overlay/.spec")
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(p, dst)
+            for p in sorted(v2_spec_overlay.rglob("*")):
+                if p.is_file():
+                    dst = staged_spec_tmp / ".spec" / p.relative_to(v2_spec_overlay)
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(p, dst)
+            mount_spec_dir = staged_spec_tmp / ".spec"
         else:
-            inner_argv = ["python3", "/oracle/judge.py", "--program", "/candidate/program/run", "--spec-root", "/spec", "--check", chk]
-        cmd = docker_base_cmd(
-            image,
-            mounts=[(candidate_program_dir, "/candidate/program", "ro"), (oracle_dir, "/oracle", "ro"), (spec_dir, "/spec/.spec", "ro")],
-            cpus=cpus, memory=memory, pids_limit=256, tmpfs_size="512m",
-        ) + inner_argv
-        t0 = time.perf_counter()
-        try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=False)
-            elapsed_s = round(time.perf_counter() - t0, 2)
-            ok = proc.returncode == 0
-            results[chk] = {
-                "status": "passed" if ok else "failed",
-                "returncode": proc.returncode,
-                "elapsed_s": elapsed_s,
-                "stdout_tail": proc.stdout.strip()[-1200:],
-                "stderr_tail": proc.stderr.strip()[-1200:],
-            }
-            if not ok:
+            mount_spec_dir = spec_dir
+
+        results = {}
+        all_ok = True
+        for chk in to_run:
+            if chk == "check_06_storage_wal_fk_clock_rollback":
+                inner_argv = ["python3", "/oracle/check_storage_wal.py", "--program", "/candidate/program/run", "--spec-root", "/spec"]
+            elif chk == "check_07_v2_cli_envelopes_hydration_lease":
+                inner_argv = ["python3", "/oracle/check_v2_contract_clarifications.py", "--program", "/candidate/program/run", "--spec-root", "/spec"]
+            else:
+                inner_argv = ["python3", "/oracle/judge.py", "--program", "/candidate/program/run", "--spec-root", "/spec", "--check", chk]
+            cmd = docker_base_cmd(
+                image,
+                mounts=[(candidate_program_dir, "/candidate/program", "ro"), (oracle_dir, "/oracle", "ro"), (mount_spec_dir, "/spec/.spec", "ro")],
+                cpus=cpus, memory=memory, pids_limit=256, tmpfs_size="512m",
+            ) + inner_argv
+            t0 = time.perf_counter()
+            try:
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=False)
+                elapsed_s = round(time.perf_counter() - t0, 2)
+                ok = proc.returncode == 0
+                results[chk] = {
+                    "status": "passed" if ok else "failed",
+                    "returncode": proc.returncode,
+                    "elapsed_s": elapsed_s,
+                    "stdout_tail": proc.stdout.strip()[-1200:],
+                    "stderr_tail": proc.stderr.strip()[-1200:],
+                }
+                if not ok:
+                    all_ok = False
+            except subprocess.TimeoutExpired:
                 all_ok = False
-        except subprocess.TimeoutExpired:
-            all_ok = False
-            results[chk] = {"status": "timed_out", "timeout_s": timeout_s}
+                results[chk] = {"status": "timed_out", "timeout_s": timeout_s}
+    finally:
+        if staged_spec_tmp is not None:
+            shutil.rmtree(staged_spec_tmp, ignore_errors=True)
 
     report = {
         "schema_version": "1.0.0",
@@ -470,7 +498,8 @@ def main() -> int:
     ap.add_argument("--repo", default=".")
     ap.add_argument("--image", default=DEFAULT_IMAGE)
     ap.add_argument("--candidate-program-dir", default="")
-    ap.add_argument("--check", default="all", choices=["all", *V1_CHECKS])
+    ap.add_argument("--check", default="all", choices=["all", *V2_CHECKS])
+    ap.add_argument("--spec-version", default="v1", choices=["v1", "v2"])
     ap.add_argument("--cpus", default="1")
     ap.add_argument("--memory", default="1024m")
     ap.add_argument("--timeout-s", type=int, default=300)
@@ -495,6 +524,7 @@ def main() -> int:
         out_path,
         allow_stub=args.allow_stub,
         provenance_note=args.provenance_note,
+        spec_version=args.spec_version,
     )
 
 

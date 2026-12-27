@@ -1,0 +1,235 @@
+{
+  "schema_version": "1.0.0",
+  "campaign_id": "yarrr-blood-campaign-1227",
+  "contract_version": "v2_cli_envelopes_hydration_lease",
+  "baseline_commit_sha": "b10df51547a0ae943576fcfbd258697c8efefb25",
+  "charter_cli_commit_sha": "0ec3262c587f96720a99a2dd09d7f642ed94757f",
+  "native_shared_contracts_used": true,
+  "reference_source_unmodified_zero_stripping": true,
+  "export_command_output": [
+    "package sha256:6f4fa2ef6466789c3120551e22c730a573707b9165f403da49445ad0313eea7d",
+    "judge sha256:856cbda7b08e60744df4597277ba3f61f3a536e3bdfde746aad5a95d278c4e74"
+  ],
+  "export_stderr": [
+    "shared contract: .spec/contracts/schema.sql sha256:6b08de3bb56ff1401cc37abcadb333c9be33c9d2fa1527712b65a1cf6e3758a4: Canonical Yarrr SQLite schema contract (CREATE TABLE/CREATE INDEX + PRAGMA foreign_keys = ON;) shared verbatim between published spec and reference Go store initialization."
+  ],
+  "builder_package_archive": {
+    "filename": "yarrr-blood-builder-package-v2.tar.gz",
+    "sha256": "sha256:cfe4022ea13543f03ee4170b6856598eb7bff4c7e8e0465252f25b11a03b9c8f",
+    "size_bytes": 72231,
+    "file_count": 52,
+    "contains_original_go_source": false,
+    "contains_hidden_oracle": false,
+    "charter_source_leak_check_passed": true
+  },
+  "files": {
+    ".humans/constitution.md": {
+      "sha256": "sha256:b1f870e37a3161506bca4c3535d360b6df4bb25ef896189cb1e4f273bb18875f",
+      "size_bytes": 3445
+    },
+    ".humans/initiatives/001-unified-media-stack.md": {
+      "sha256": "sha256:a4dc68aa5ab0e6f2e6b076ebf8459b579b3104ed1043f7a4148eca7b4c69c5bf",
+      "size_bytes": 2291
+    },
+    ".humans/product.md": {
+      "sha256": "sha256:1360e14fbea9bbb8116c2637fcf1cf4855d63095406bb4c74b4ef6f854d160eb",
+      "size_bytes": 4706
+    },
+    ".humans/rulings.md": {
+      "sha256": "sha256:3ac69e9e44c95f8ff679eedccd794e6e2f52b237920e916777bb452027cae577",
+      "size_bytes": 5445
+    },
+    ".humans/standing/bugs.md": {
+      "sha256": "sha256:47dfbd009b556ccb725915c51384c2104ca108418a3e52510ccf6ba8d1416f05",
+      "size_bytes": 1081
+    },
+    ".humans/standing/performance.md": {
+      "sha256": "sha256:908b2344cdac2372d50c70b82221ce51d912373eda465d87be22754a54d9428a",
+      "size_bytes": 1319
+    },
+    ".humans/standing/reliability.md": {
+      "sha256": "sha256:bf4c973ca9f8849caad67f302d10570a35243d05043f8ad4241d61fef6f3902b",
+      "size_bytes": 1170
+    },
+    ".humans/standing/security.md": {
+      "sha256": "sha256:28169f2c803da77650a928729368ab64b7f52900c3ec63cccbccfcf13c4efce7",
+      "size_bytes": 1238
+    },
+    ".spec/benchmarks/thresholds.json": {
+      "sha256": "sha256:813005d79e53795510586c14f074838ad5584677239f1d0c4e77231062d56d08",
+      "size_bytes": 896
+    },
+    ".spec/conformance/fixtures/legacy_v021.sqlite.sql": {
+      "sha256": "sha256:1864155771cf22094e1aea64d3e634e9390aab78f6548223fc7bfd9ae3369bd6",
+      "size_bytes": 7350
+    },
+    ".spec/conformance/holdout_policy.json": {
+      "sha256": "sha256:14e5e070e2130207a6a5371830d511fc338736673751100572e89b5c45d913fb",
+      "size_bytes": 662
+    },
+    ".spec/conformance/manifest.json": {
+      "sha256": "sha256:b4916602600990912d83024293e811f8e44f05cd98a7ccf715e59933fcf9415c",
+      "size_bytes": 730
+    },
+    ".spec/conformance/vectors/adversarial_regressions.json": {
+      "sha256": "sha256:0d142a620352517f168546b8ba3cf5f626eb7df0e91c072d98a72a3f17526c7b",
+      "size_bytes": 13200
+    },
+    ".spec/conformance/vectors/airvpn_killswitch.json": {
+      "sha256": "sha256:b5f0d90922993e8d21d3fc86bd8a3c72ba862088ca384f9b9d36183f540dbe5e",
+      "size_bytes": 1292
+    },
+    ".spec/conformance/vectors/api_and_mcp_contracts.json": {
+      "sha256": "sha256:aa65d849f844086cfc198832a0958d688621c46c73b7fe3860c84d98c745e5a7",
+      "size_bytes": 1312
+    },
+    ".spec/conformance/vectors/e2e_pipeline.json": {
+      "sha256": "sha256:96bfc0b076da5a0388b6c97438650053ae717dfe8b2cab8c2251cabfe2cd7877",
+      "size_bytes": 5250
+    },
+    ".spec/conformance/vectors/ecosystem_sync.json": {
+      "sha256": "sha256:40ec74033534dac61b32b6dc219be2ccef0f98d468c8af0fcfdb921453bf0a3f",
+      "size_bytes": 1209
+    },
+    ".spec/conformance/vectors/move_and_seed_recycle.json": {
+      "sha256": "sha256:e8109735a3e140a8fb76f1a2bcf621bdc68347e1f050fd41b1ed1595e359ea4f",
+      "size_bytes": 1737
+    },
+    ".spec/conformance/vectors/naming_and_adoption.json": {
+      "sha256": "sha256:7df8869d40f6fc1810bc52e9b59923b5e0ab26cdb71377fd8b6762e6d481d7cd",
+      "size_bytes": 2719
+    },
+    ".spec/conformance/vectors/profile_hd_2gb_hr.json": {
+      "sha256": "sha256:11c1ad3f99b24735c87d21732102ad8f5c87ad3b9ee4e3d01d9c730acaa39436",
+      "size_bytes": 2671
+    },
+    ".spec/conformance/vectors/storage_wal_fk_clock.json": {
+      "sha256": "sha256:d60f6e63fa3740c7d9d72c9928dd2d2f8ebbd745758ef81f961979da257d0f4c",
+      "size_bytes": 3508
+    },
+    ".spec/conformance/vectors/v2_cli_envelopes_hydration_lease.json": {
+      "sha256": "sha256:0506e4c7eda2fe4d41c64c2a655ffc586fb8a42888647faafc82cb8b50375370",
+      "size_bytes": 6597
+    },
+    ".spec/contracts/cli.schema.json": {
+      "sha256": "sha256:db7e1d79590f427d0fbfe7c0a2803c1c7dcdaba103a34687ac0fb30a69090d7d",
+      "size_bytes": 3824
+    },
+    ".spec/contracts/mcp.schema.json": {
+      "sha256": "sha256:e8bbd0e03ca3915e26af604f53a8cfcdb1bf457eb8b651cd3f20b0b09420eff5",
+      "size_bytes": 8232
+    },
+    ".spec/contracts/openapi.json": {
+      "sha256": "sha256:1a47957923db55a51181cb63d59ef5ea13968f74fd9822c232ccaec73f13d59d",
+      "size_bytes": 59343
+    },
+    ".spec/contracts/schema.sql": {
+      "sha256": "sha256:6b08de3bb56ff1401cc37abcadb333c9be33c9d2fa1527712b65a1cf6e3758a4",
+      "size_bytes": 12388
+    },
+    ".spec/contracts/schemas/config.schema.json": {
+      "sha256": "sha256:6727a80d0e41035f7367014247022f529e466ddd0f05d7217d6a4e44c2ab3694",
+      "size_bytes": 4593
+    },
+    ".spec/contracts/schemas/event.schema.json": {
+      "sha256": "sha256:a45a620b88bc09ba0cbb0697bbb036a71ed6a7540dfd4241cbfa92968fceb1b8",
+      "size_bytes": 966
+    },
+    ".spec/contracts/schemas/indexer_definition.schema.json": {
+      "sha256": "sha256:c0189fd944a68981eddff3fe06494e38712bde2421f5dd834b56be5284d6a88e",
+      "size_bytes": 958
+    },
+    ".spec/contracts/schemas/media_profile.schema.json": {
+      "sha256": "sha256:fef88a7eeca138da4f93c51fa4283df05925de6ae7d15e188f861a12384df13c",
+      "size_bytes": 2742
+    },
+    ".spec/contracts/schemas/nfo.schema.json": {
+      "sha256": "sha256:53e9af764ad0c485d5ecb01ef4e8e3b862eb42c3bf98a0f070accd72b2b70ec0",
+      "size_bytes": 772
+    },
+    ".spec/contracts/schemas/work_order.schema.json": {
+      "sha256": "sha256:c98746c049381d554581dd636369e3d5ca3ce58b72109af4768a66dc6f5be4c6",
+      "size_bytes": 1294
+    },
+    ".spec/models/airvpn_killswitch.py": {
+      "sha256": "sha256:d55b15f0d815bfcb950673f88fa887629c5a05dca60649d6e364328316c196b8",
+      "size_bytes": 8070
+    },
+    ".spec/models/move_and_seed_recycle.py": {
+      "sha256": "sha256:1c2d7625fe5f89d092e1b49cf406f319978b0f2ebd560edf0743069e2fa21bb8",
+      "size_bytes": 12273
+    },
+    ".spec/models/profile_and_fallthrough.py": {
+      "sha256": "sha256:fe3f3ae103cb0cb6b75dfde8ef06e0040527c0f4bb5528deb7d6cb2ec842719c",
+      "size_bytes": 8253
+    },
+    ".spec/policy.json": {
+      "sha256": "sha256:6ac96537675691368c9293064231f5e9f7f974da1c216354b3fda2d669626d13",
+      "size_bytes": 2068
+    },
+    ".spec/twins/manifest.json": {
+      "sha256": "sha256:614b7a4c183e674f3d8625517936e9b90e4d86aa41a64b8cc7031e5ee835efc8",
+      "size_bytes": 2784
+    },
+    ".spec/twins/seeds/airvpn.seed.json": {
+      "sha256": "sha256:3c757f72c31cb1ac996387484ba3985ff8bacc63b48e34bd5c30e5e0c333ba9c",
+      "size_bytes": 1004
+    },
+    ".spec/twins/seeds/indexers.seed.json": {
+      "sha256": "sha256:b6a1bf105044419e6ff0db950906115becfe9c1a0ce681cccad8d88d2c87b8f3",
+      "size_bytes": 3629
+    },
+    ".spec/twins/seeds/jellyfin.seed.json": {
+      "sha256": "sha256:8f7e961ddeb7efa03ee825b2bac92de9dcdea571dbdc41957643adbd08d49416",
+      "size_bytes": 616
+    },
+    ".spec/twins/seeds/opensubtitles.seed.json": {
+      "sha256": "sha256:48845aeaa452279cc09ba23a648b11644ec2f7ca894e75d42fbb0dc2c5870499",
+      "size_bytes": 674
+    },
+    ".spec/twins/seeds/pocketid.seed.json": {
+      "sha256": "sha256:2abc177f703d3cd3e35d36776c712dedf1b705f228eabfb074f9ea3a110164ba",
+      "size_bytes": 666
+    },
+    ".spec/twins/seeds/tmdb.seed.json": {
+      "sha256": "sha256:5dfc362b6c8f25c635f54fd1d26c03dd5b975f4b4640bf7736279a2ecf0a4f8c",
+      "size_bytes": 1842
+    },
+    ".spec/twins/seeds/trakt.seed.json": {
+      "sha256": "sha256:13cc27ef69b5f7b74589b40d9e5852a65f0fa8fde32f924218e9ec01ab8a52ca",
+      "size_bytes": 778
+    },
+    ".spec/twins/seeds/tvdb.seed.json": {
+      "sha256": "sha256:7d4e3033816b691aa16e267cc47d3795adb9368f8860818c1d030c925c4d63a7",
+      "size_bytes": 1282
+    },
+    ".spec/twins/seeds/usenet_nntp.seed.json": {
+      "sha256": "sha256:f67147c811288a399b3a042e3f69b1fb618edcbc01484b73a5e3016c62bab1c9",
+      "size_bytes": 1010
+    },
+    "contracts/adv_01_23_matrix.md": {
+      "sha256": "sha256:6faa9d34d149c2ac4b3e1d83374c397574e078e5577f29b0be389a78709113b5",
+      "size_bytes": 6117
+    },
+    "contracts/behavioral_contract.md": {
+      "sha256": "sha256:22082926e61fb2f2a28fbf9479db982ff0ed2439e94bc868db2dc8d89b94f950",
+      "size_bytes": 23467
+    },
+    "contracts/synthetic_twins_protocol.md": {
+      "sha256": "sha256:baca1970ce2a7c5c0001bb90c8e5fd410249b2f042ac80064fe2d037da481a06",
+      "size_bytes": 4896
+    },
+    "contracts/tower_shadow_parity.md": {
+      "sha256": "sha256:93acd95132a5ec4fe40f1a9c5939367efe9721c2a7657baf7b631938c11d46d5",
+      "size_bytes": 2987
+    },
+    "reconstruction.json": {
+      "sha256": "sha256:ecd82c32e47a44915f5bf91a357d39406591f90ea5bc30361d4f9c3bd4a7cd99",
+      "size_bytes": 15183
+    },
+    "toolchain.blood-v0.0.25.json": {
+      "sha256": "sha256:9cf1b4851a9c3ecae7798eb8c824179369a5cd42aa91f9e5f72c2d1c4abbc23a",
+      "size_bytes": 8571
+    }
+  }
+}
