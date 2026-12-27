@@ -175,6 +175,26 @@
         "orphaned_requeued_to": "queued",
         "preserved_unchanged": true
       }
+    },
+    {
+      "id": "ADV-23",
+      "description": "Bounded download stall & ghost-state recovery contract: (1) blocklist transitions MUST atomically update downloads.status, insert blocklist, and emit download.blocklisted_fallthrough in one SQLite transaction so ghost downloading rows cannot form; (2) periodic/startup lease reconciliation MUST heal any pre-existing ghost downloading row whose release is already blocklisted to status=blocklisted without duplicate import; (3) per-job durable heartbeat_at, worker_lease_id, bytes_done, last_progress_at, recovery_attempts, and next_retry_at MUST use monotonic elapsed time to distinguish slow-but-progressing work (never restarted) and paused_vpn_down (never restarted while VPN down) from wedged Usenet no-progress (NNTP socket deadline + bounded exponential backoff + eventual terminal escalation recovery_budget_exhausted) and stalled BitTorrent no-peers (blocklisted as no_progress_stall after timeout, completing cleanly if peers return first); (4) atomic worker lease claim prevents duplicate execution across multiple workers while preserving global AirVPN fail-closed behavior",
+      "input": {
+        "ghost_downloading_with_existing_blocklist": true,
+        "wedged_usenet_socket_no_progress": true,
+        "stalled_bt_no_peers_then_peers_return": true,
+        "slow_progressing_and_paused_vpn_down": true,
+        "multiple_workers_single_db": true
+      },
+      "expected": {
+        "ghost_healed_to_blocklisted": true,
+        "usenet_retry_bounded_and_escalates_terminal": true,
+        "bt_peers_return_completes_without_restart": true,
+        "bt_no_peers_past_timeout_blocklists_and_fails_over": true,
+        "slow_progressing_and_paused_untouched": true,
+        "single_worker_claim_no_duplicate_import": true,
+        "vpn_fail_closed_preserved": true
+      }
     }
   ]
 }

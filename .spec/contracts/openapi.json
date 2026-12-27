@@ -59,6 +59,7 @@
         "properties": {
           "status": { "type": "string", "enum": ["ok", "degraded"] },
           "version": { "type": "string" },
+          "commit": { "type": "string" },
           "sqlite_wal": { "type": "boolean" },
           "airvpn": {
             "type": "object",
@@ -82,6 +83,18 @@
               "tls": { "type": "boolean" },
               "route_via_vpn": { "type": "boolean" },
               "active_connections": { "type": "integer" }
+            }
+          },
+          "recovery": {
+            "type": "object",
+            "properties": {
+              "worker_id": { "type": "string" },
+              "active_leases": { "type": "integer", "minimum": 0 },
+              "stale_reconciled": { "type": "integer", "minimum": 0 },
+              "ghost_blocklists_reconciled": { "type": "integer", "minimum": 0 },
+              "usenet_no_progress_retries": { "type": "integer", "minimum": 0 },
+              "bt_stall_blocklists": { "type": "integer", "minimum": 0 },
+              "escalated_terminal": { "type": "integer", "minimum": 0 }
             }
           }
         }
