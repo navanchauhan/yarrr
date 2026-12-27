@@ -180,6 +180,10 @@ CREATE TABLE IF NOT EXISTS downloads (
     metainfo_path TEXT,
     last_progress_at TEXT,
     metadata_started_at TEXT,
+    heartbeat_at TEXT,
+    worker_lease_id TEXT,
+    recovery_attempts INTEGER NOT NULL DEFAULT 0 CHECK (recovery_attempts >= 0),
+    next_retry_at TEXT,
     error_code TEXT,
     error_message TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
@@ -291,9 +295,10 @@ func Open(dbPath string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %s: %w", dbPath, err)
 	}
-	// SQLite WAL works best with 1 writer or bounded pool; keep connections tidy for deterministic locking.
-	db.SetMaxOpenConns(4)
-	db.SetMaxIdleConns(2)
+	// SQLite WAL with modernc.org/sqlite serializes writers cleanly with a single pooled connection,
+	// eliminating intra-process SQLITE_BUSY write races while busy_timeout(5000) protects external readers.
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
 
 	var mode string
 	if err := db.QueryRow("PRAGMA journal_mode;").Scan(&mode); err != nil {
@@ -317,6 +322,10 @@ func Open(dbPath string) (*Store, error) {
 	_, _ = db.Exec(`ALTER TABLE media_items ADD COLUMN digital_release_date TEXT;`)
 	_, _ = db.Exec(`ALTER TABLE media_items ADD COLUMN physical_release_date TEXT;`)
 	_, _ = db.Exec(`ALTER TABLE media_items ADD COLUMN last_searched_at TEXT;`)
+	_, _ = db.Exec(`ALTER TABLE downloads ADD COLUMN heartbeat_at TEXT;`)
+	_, _ = db.Exec(`ALTER TABLE downloads ADD COLUMN worker_lease_id TEXT;`)
+	_, _ = db.Exec(`ALTER TABLE downloads ADD COLUMN recovery_attempts INTEGER NOT NULL DEFAULT 0;`)
+	_, _ = db.Exec(`ALTER TABLE downloads ADD COLUMN next_retry_at TEXT;`)
 	if err := migrateBlocklistReasons(db); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate blocklist reasons: %w", err)
@@ -1078,19 +1087,27 @@ func (s *Store) UpsertDownload(ctx context.Context, d domain.Download) (domain.D
 	if d.ID == "" {
 		d.ID = "dl-" + uuid.NewString()[:8]
 	}
-	var lastProg, metaStart any
+	var lastProg, metaStart, hbAt, nextRetry any
 	if d.LastProgressAt != nil {
 		lastProg = d.LastProgressAt.UTC().Format(time.RFC3339Nano)
 	}
 	if d.MetadataStartedAt != nil {
 		metaStart = d.MetadataStartedAt.UTC().Format(time.RFC3339Nano)
 	}
+	if d.HeartbeatAt != nil {
+		hbAt = d.HeartbeatAt.UTC().Format(time.RFC3339Nano)
+	}
+	if d.NextRetryAt != nil {
+		nextRetry = d.NextRetryAt.UTC().Format(time.RFC3339Nano)
+	}
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO downloads(
 			id, media_item_id, episode_id, indexer_id, protocol, release_id, release_title, download_url, info_hash,
 			status, progress_pct, bytes_total, bytes_done, bytes_uploaded, seed_ratio,
-			staging_path, partfile_path, metainfo_path, last_progress_at, metadata_started_at, error_code, error_message
-		) VALUES (?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, NULLIF(?, ''), NULLIF(?, ''))
+			staging_path, partfile_path, metainfo_path, last_progress_at, metadata_started_at,
+			heartbeat_at, worker_lease_id, recovery_attempts, next_retry_at,
+			error_code, error_message
+		) VALUES (?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), ?, ?, NULLIF(?, ''), NULLIF(?, ''))
 		ON CONFLICT(id) DO UPDATE SET
 			download_url=COALESCE(NULLIF(excluded.download_url, ''), downloads.download_url),
 			info_hash=COALESCE(NULLIF(excluded.info_hash, ''), downloads.info_hash),
@@ -1099,13 +1116,137 @@ func (s *Store) UpsertDownload(ctx context.Context, d domain.Download) (domain.D
 			staging_path=excluded.staging_path, partfile_path=excluded.partfile_path,
 			metainfo_path=COALESCE(NULLIF(excluded.metainfo_path, ''), downloads.metainfo_path),
 			last_progress_at=excluded.last_progress_at, metadata_started_at=excluded.metadata_started_at,
+			heartbeat_at=excluded.heartbeat_at, worker_lease_id=excluded.worker_lease_id,
+			recovery_attempts=excluded.recovery_attempts, next_retry_at=excluded.next_retry_at,
 			error_code=excluded.error_code, error_message=excluded.error_message,
 			updated_at=strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
 		d.ID, d.MediaItemID, d.EpisodeID, d.IndexerID, string(d.Protocol), d.ReleaseID, d.ReleaseTitle, d.DownloadURL, d.InfoHash,
 		string(d.Status), d.ProgressPct, d.BytesTotal, d.BytesDone, d.BytesUploaded, d.SeedRatio,
-		d.StagingPath, d.PartfilePath, d.MetaInfoPath, lastProg, metaStart, d.ErrorCode, domain.RedactSecrets(d.ErrorMessage),
+		d.StagingPath, d.PartfilePath, d.MetaInfoPath, lastProg, metaStart,
+		hbAt, d.WorkerLeaseID, d.RecoveryAttempts, nextRetry,
+		d.ErrorCode, domain.RedactSecrets(d.ErrorMessage),
 	)
 	return d, err
+}
+
+// ClaimDownload atomically leases a queued download for leaseID only if it is unowned and
+// its backoff window (next_retry_at) has elapsed, preventing duplicate execution across workers.
+func (s *Store) ClaimDownload(ctx context.Context, downloadID, leaseID string, now time.Time) (bool, error) {
+	nowISO := now.UTC().Format(time.RFC3339Nano)
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE downloads
+		SET worker_lease_id = ?, heartbeat_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+		WHERE id = ?
+		  AND status = 'queued'
+		  AND (worker_lease_id IS NULL OR worker_lease_id = '')
+		  AND (next_retry_at IS NULL OR next_retry_at = '' OR next_retry_at <= ?)`,
+		leaseID, nowISO, downloadID, nowISO,
+	)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
+// UpdateDownloadProgress persists durable progress and heartbeat for a leased download.
+func (s *Store) UpdateDownloadProgress(ctx context.Context, downloadID, leaseID string, bytesDone, bytesTotal int64, progressPct float64, lastProgressAt *time.Time, heartbeatAt time.Time) error {
+	var lp any
+	if lastProgressAt != nil {
+		lp = lastProgressAt.UTC().Format(time.RFC3339Nano)
+	}
+	hb := heartbeatAt.UTC().Format(time.RFC3339Nano)
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE downloads
+		SET bytes_done = ?, bytes_total = CASE WHEN ? > 0 THEN ? ELSE bytes_total END,
+		    progress_pct = ?, last_progress_at = COALESCE(?, last_progress_at),
+		    heartbeat_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+		WHERE id = ? AND (worker_lease_id = ? OR worker_lease_id IS NULL OR worker_lease_id = '')`,
+		bytesDone, bytesTotal, bytesTotal, progressPct, lp, hb, downloadID, leaseID,
+	)
+	return err
+}
+
+// BlocklistDownloadTx atomically transitions downloads.status='blocklisted', clears worker lease,
+// inserts the blocklist entry, and appends the download.blocklisted_fallthrough event in one SQLite TX (ADV-23).
+func (s *Store) BlocklistDownloadTx(ctx context.Context, d domain.Download, b domain.BlocklistEntry, payload map[string]any) error {
+	if b.ID == "" {
+		b.ID = "bl-" + uuid.NewString()[:8]
+	}
+	evID := "ev-" + uuid.NewString()[:8]
+	now := time.Now().UTC()
+	pBytes, _ := json.Marshal(payload)
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	_, err = tx.ExecContext(ctx, `
+		UPDATE downloads
+		SET status = 'blocklisted', worker_lease_id = NULL, next_retry_at = NULL,
+		    heartbeat_at = ?, error_code = NULLIF(?, ''), error_message = NULLIF(?, ''),
+		    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+		WHERE id = ?`,
+		now.Format(time.RFC3339Nano), d.ErrorCode, domain.RedactSecrets(d.ErrorMessage), d.ID,
+	)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `
+		INSERT OR IGNORE INTO blocklist(id, media_item_id, episode_id, protocol, release_id, info_hash, release_title, reason)
+		VALUES (?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, NULLIF(?, ''), ?, ?)`,
+		b.ID, b.MediaItemID, b.EpisodeID, string(b.Protocol), b.ReleaseID, b.InfoHash, b.ReleaseTitle, b.Reason,
+	)
+	if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO events(event_id, event_type, entity_type, entity_id, payload_json, created_at)
+		VALUES (?, 'download.blocklisted_fallthrough', 'download', ?, ?, ?)`,
+		evID, d.ID, string(pBytes), now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		return err
+	}
+	seq, _ := res.LastInsertId()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+
+	ev := domain.DomainEvent{
+		Seq: seq, EventID: evID, EventType: "download.blocklisted_fallthrough",
+		EntityType: "download", EntityID: d.ID, Timestamp: now, Payload: payload,
+	}
+	s.subMu.RLock()
+	for ch := range s.subscribers {
+		select {
+		case ch <- ev:
+		default:
+		}
+	}
+	s.subMu.RUnlock()
+	return nil
+}
+
+// FindBlocklistReason returns the blocklist reason if (protocol, releaseID) is already blocklisted.
+func (s *Store) FindBlocklistReason(ctx context.Context, protocol domain.Protocol, releaseID string) (string, bool, error) {
+	if releaseID == "" {
+		return "", false, nil
+	}
+	var reason string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT reason FROM blocklist WHERE protocol = ? AND release_id = ? LIMIT 1`,
+		string(protocol), releaseID,
+	).Scan(&reason)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return reason, true, nil
 }
 
 func (s *Store) FindDownloadByInfoHash(ctx context.Context, infoHash string) (domain.Download, error) {
@@ -1126,7 +1267,9 @@ func (s *Store) ListDownloads(ctx context.Context) ([]domain.Download, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT d.id, d.media_item_id, d.episode_id, d.indexer_id, d.protocol, d.release_id, d.release_title, d.download_url, d.info_hash,
 		       d.status, d.progress_pct, d.bytes_total, d.bytes_done, d.bytes_uploaded, d.seed_ratio,
-		       d.staging_path, d.partfile_path, d.metainfo_path, d.last_progress_at, d.metadata_started_at, d.error_code, d.error_message,
+		       d.staging_path, d.partfile_path, d.metainfo_path, d.last_progress_at, d.metadata_started_at,
+		       d.heartbeat_at, d.worker_lease_id, d.recovery_attempts, d.next_retry_at, d.updated_at,
+		       d.error_code, d.error_message,
 		       EXISTS(SELECT 1 FROM torrent_file_maps m WHERE m.download_id = d.id AND m.storage_kind = 'library_relocated')
 		FROM downloads d ORDER BY d.created_at DESC`)
 	if err != nil {
@@ -1136,13 +1279,15 @@ func (s *Store) ListDownloads(ctx context.Context) ([]domain.Download, error) {
 	var out []domain.Download
 	for rows.Next() {
 		var d domain.Download
-		var mediaID, epID, idxID, dlURL, infoHash, staging, partfile, metainfoPath, lastProg, metaStart, errCode, errMsg sql.NullString
+		var mediaID, epID, idxID, dlURL, infoHash, staging, partfile, metainfoPath, lastProg, metaStart, hbAt, leaseID, nextRetry, updAt, errCode, errMsg sql.NullString
 		var proto, status string
 		var relocated int
 		if err := rows.Scan(
 			&d.ID, &mediaID, &epID, &idxID, &proto, &d.ReleaseID, &d.ReleaseTitle, &dlURL, &infoHash,
 			&status, &d.ProgressPct, &d.BytesTotal, &d.BytesDone, &d.BytesUploaded, &d.SeedRatio,
-			&staging, &partfile, &metainfoPath, &lastProg, &metaStart, &errCode, &errMsg, &relocated,
+			&staging, &partfile, &metainfoPath, &lastProg, &metaStart,
+			&hbAt, &leaseID, &d.RecoveryAttempts, &nextRetry, &updAt,
+			&errCode, &errMsg, &relocated,
 		); err != nil {
 			return nil, err
 		}
@@ -1156,6 +1301,7 @@ func (s *Store) ListDownloads(ctx context.Context) ([]domain.Download, error) {
 		d.StagingPath = staging.String
 		d.PartfilePath = partfile.String
 		d.MetaInfoPath = metainfoPath.String
+		d.WorkerLeaseID = leaseID.String
 		d.ErrorCode = errCode.String
 		d.ErrorMessage = errMsg.String
 		d.ZeroDuplicationRelocated = relocated == 1
@@ -1167,6 +1313,21 @@ func (s *Store) ListDownloads(ctx context.Context) ([]domain.Download, error) {
 		if metaStart.Valid {
 			if t, err := time.Parse(time.RFC3339Nano, metaStart.String); err == nil {
 				d.MetadataStartedAt = &t
+			}
+		}
+		if hbAt.Valid {
+			if t, err := time.Parse(time.RFC3339Nano, hbAt.String); err == nil {
+				d.HeartbeatAt = &t
+			}
+		}
+		if nextRetry.Valid {
+			if t, err := time.Parse(time.RFC3339Nano, nextRetry.String); err == nil {
+				d.NextRetryAt = &t
+			}
+		}
+		if updAt.Valid {
+			if t, err := time.Parse(time.RFC3339Nano, updAt.String); err == nil {
+				d.UpdatedAt = &t
 			}
 		}
 		out = append(out, d)

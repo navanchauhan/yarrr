@@ -344,6 +344,11 @@ type Download struct {
 	ZeroDuplicationRelocated bool           `json:"zero_duplication_relocated"`
 	LastProgressAt            *time.Time     `json:"last_progress_at,omitempty"`
 	MetadataStartedAt         *time.Time     `json:"metadata_started_at,omitempty"`
+	HeartbeatAt               *time.Time     `json:"heartbeat_at,omitempty"`
+	WorkerLeaseID             string         `json:"worker_lease_id,omitempty"`
+	RecoveryAttempts          int            `json:"recovery_attempts"`
+	NextRetryAt               *time.Time     `json:"next_retry_at,omitempty"`
+	UpdatedAt                 *time.Time     `json:"updated_at,omitempty"`
 	ErrorCode                 string         `json:"error_code,omitempty"`
 	ErrorMessage              string         `json:"error_message,omitempty"`
 }
@@ -436,12 +441,24 @@ type UsenetHealth struct {
 	ActiveConnections int  `json:"active_connections"`
 }
 
+type WorkerRecoveryHealth struct {
+	WorkerID                  string `json:"worker_id"`
+	ActiveLeases              int    `json:"active_leases"`
+	StaleReconciled           int64  `json:"stale_reconciled"`
+	GhostBlocklistsReconciled int64  `json:"ghost_blocklists_reconciled"`
+	UsenetNoProgressRetries   int64  `json:"usenet_no_progress_retries"`
+	BTStallBlocklists         int64  `json:"bt_stall_blocklists"`
+	EscalatedTerminal         int64  `json:"escalated_terminal"`
+}
+
 type HealthStatus struct {
-	Status    string       `json:"status"`
-	Version   string       `json:"version"`
-	SQLiteWAL bool         `json:"sqlite_wal"`
-	AirVPN    AirVPNHealth `json:"airvpn"`
-	Usenet    UsenetHealth `json:"usenet"`
+	Status    string                `json:"status"`
+	Version   string                `json:"version"`
+	Commit    string                `json:"commit,omitempty"`
+	SQLiteWAL bool                  `json:"sqlite_wal"`
+	AirVPN    AirVPNHealth          `json:"airvpn"`
+	Usenet    UsenetHealth          `json:"usenet"`
+	Recovery  *WorkerRecoveryHealth `json:"recovery,omitempty"`
 }
 
 type RenameOperation struct {

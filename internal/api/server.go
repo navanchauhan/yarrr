@@ -31,6 +31,7 @@ import (
 
 type Services struct {
 	Version          string
+	Commit           string
 	Store            *store.Store
 	Auth             *auth.Authenticator
 	Catalog          *catalog.Service
@@ -226,12 +227,19 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	if vpn.Enabled && !vpn.BitTorrentAllowed {
 		status = "degraded"
 	}
+	var rec *domain.WorkerRecoveryHealth
+	if s.svc.Worker != nil {
+		h := s.svc.Worker.RecoveryHealth()
+		rec = &h
+	}
 	writeJSON(w, http.StatusOK, domain.HealthStatus{
 		Status:    status,
 		Version:   s.svc.Version,
+		Commit:    s.svc.Commit,
 		SQLiteWAL: s.svc.Store != nil && s.svc.Store.IsWAL(),
 		AirVPN:    vpn,
 		Usenet:    usenetH,
+		Recovery:  rec,
 	})
 }
 

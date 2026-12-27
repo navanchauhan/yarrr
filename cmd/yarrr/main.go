@@ -34,6 +34,9 @@ import (
 
 const Version = "0.5.0"
 
+// Commit is injected at build time via -ldflags="-X main.Commit=<sha>" for live provenance.
+var Commit = "dev"
+
 type runtimeOpts struct {
 	TwinMode bool // Localhost-only offline twin mode (loopback VPN backend + insecure localhost NNTP TLS + no external DHT)
 }
@@ -165,7 +168,7 @@ func buildRuntime(cfg config.Config, tunnelFactory airvpn.TunnelFactory, opts ..
 		mcpHTTP = mcpSrv
 	}
 	apiSrv := api.NewServer(api.Services{
-		Version: Version, Store: st, Auth: authenticator, Catalog: catSvc,
+		Version: Version, Commit: Commit, Store: st, Auth: authenticator, Catalog: catSvc,
 		Indexers: idxAgg, AirVPN: vpnMgr, Usenet: usenetCli, Organizer: orgSvc,
 		Recycle: recMgr, Subtitles: subCli, Jellyfin: jfCli, Trakt: trkCli,
 		Worker: dlWorker, Watcher: relWatcher,
@@ -206,7 +209,7 @@ func main() {
 	}
 	switch os.Args[1] {
 	case "version":
-		fmt.Println("yarrr", Version)
+		fmt.Printf("yarrr %s (%s)\n", Version, Commit)
 	case "serve":
 		cfg, opt, err := loadConfigFlag(os.Args[2:])
 		if err != nil {
@@ -247,8 +250,8 @@ func main() {
 			defer cancel()
 			_ = srv.Shutdown(shutCtx)
 		}()
-		fmt.Printf("yarrr %s listening on %s (sqlite_wal=%v airvpn=%s)\n",
-			Version, cfg.Server.ListenAddr, app.Store.IsWAL(), app.AirVPN.Status().State)
+		fmt.Printf("yarrr %s (%s) listening on %s (sqlite_wal=%v airvpn=%s)\n",
+			Version, Commit, cfg.Server.ListenAddr, app.Store.IsWAL(), app.AirVPN.Status().State)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			fmt.Fprintf(os.Stderr, "server error: %v\n", err)
 			os.Exit(1)
