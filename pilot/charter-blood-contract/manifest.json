@@ -85,6 +85,15 @@
     "negative_control_evidence": "pilot/charter-blood-contract/evidence/bench_driver_negative_control.json",
     "v1_contract_and_archive_untouched": true
   },
+  "off_tower_linux_x64_verifier_runtime": {
+    "runner": "pilot/charter-blood-contract/verifier-runtime/run_linux_x64_verifier.py",
+    "readme": "pilot/charter-blood-contract/verifier-runtime/README.md",
+    "readiness_evidence": "pilot/charter-blood-contract/evidence/linux_x64_verifier_readiness.json",
+    "readiness_status": "READY_WITH_DOCUMENTED_BOUNDARIES",
+    "cached_image": "studio-qualification-tools:0b54-node24-x64",
+    "cached_image_id": "sha256:1781fca0e79496e18745ea1797d1225afda2293cbb917fd88920b8ec644e2f76",
+    "emulated_not_native_perf": true
+  },
   "observed_rehearsal_results": {
     "charter_lint_v1": "ready",
     "charter_ratchet_v0_to_v1": "passed (0 exceptions, added storage_wal_fk_clock_rollback)",

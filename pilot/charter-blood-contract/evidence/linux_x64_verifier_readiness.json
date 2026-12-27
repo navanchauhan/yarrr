@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "Off-Tower disposable Linux x86_64 verifier readiness verification (private judge side; zero candidate fetched; frozen v1 untouched)",
+  "readiness_status": "READY_WITH_DOCUMENTED_BOUNDARIES",
+  "emulation_disclaimer": "RosettaLinux on Apple Silicon arm64 emulates x86_64 for functional conformance and generic ISA verification ONLY. NEVER claim emulated results as native performance; final AB/BA comparison requires identical native hardware.",
+  "container_runtime": {
+    "engine": "OrbStack Docker (already running; zero installs, zero host config edits, zero image pulls)",
+    "image": "studio-qualification-tools:0b54-node24-x64",
+    "image_id": "sha256:1781fca0e79496e18745ea1797d1225afda2293cbb917fd88920b8ec644e2f76",
+    "platform": "linux/amd64",
+    "hardening_flags": [
+      "--rm",
+      "--platform=linux/amd64",
+      "--network=none",
+      "--read-only",
+      "--tmpfs /tmp:rw,noexec,nosuid,nodev",
+      "--cap-drop=ALL",
+      "--security-opt=no-new-privileges:true",
+      "--user 65534:65534",
+      "--cpus=1",
+      "--memory=1024m",
+      "--memory-swap=1024m",
+      "--pids-limit=256"
+    ]
+  },
+  "benign_linux_x64_fixture_elf": {
+    "is_elf": true,
+    "elf_class": "ELF64",
+    "is_x86_64": true,
+    "e_machine": 62,
+    "e_type": "ET_EXEC",
+    "size_bytes": 6008994,
+    "interpreters_referenced": [],
+    "glibc_versions_referenced": [],
+    "max_glibc_version": null,
+    "static_or_no_glibc_symvers": true
+  },
+  "isolation_and_isa_probe": {
+    "uname_m": "x86_64",
+    "uid": 65534,
+    "gid": 65534,
+    "cpu_has_sse4_2": true,
+    "cpu_has_avx": false,
+    "cpu_has_avx2": false,
+    "cpu_has_bmi2": false,
+    "enforces_generic_no_avx2_bmi2": true,
+    "glibc": "ldd (Debian GLIBC 2.36-9+deb12u14) 2.36",
+    "python_version": "3.11.2",
+    "openssl_version": "OpenSSL 3.0.22 25 Aug 2026 (Library: OpenSSL 3.0.22 25 Aug 2026)",
+    "cgroup_mem_max": "536870912",
+    "cgroup_pids_max": "128",
+    "cgroup_cpu_max": "100000 100000",
+    "readonly_enforced": {
+      "candidate_binary_ro": true,
+      "oracle_ro": true,
+      "spec_ro": true,
+      "rootfs_ro": true
+    },
+    "ephemeral_tmp_writable": true,
+    "tmp_noexec_enforced": true,
+    "host_users_visible": false,
+    "sensitive_env_vars": [],
+    "egress_error_errno": 101,
+    "external_egress_blocked": true,
+    "benign_elf_version": "benign-x64-fixture 1.0.0",
+    "benign_elf_loopback_body": {
+      "fixture": "benign-linux-x64",
+      "ok": true
+    },
+    "loopback_tcp_works": true
+  },
+  "wall_time_timeout_control": {
+    "enforced": true,
+    "elapsed_s": 2.01
+  },
+  "v1_judge_check_06_linux_x64_smoke": {
+    "reference_baseline_commit": "b10df51547a0ae943576fcfbd258697c8efefb25",
+    "cross_compiled_elf": {
+      "elf_class": "ELF64",
+      "is_x86_64": true,
+      "size_bytes": 25555106,
+      "static_or_no_glibc_symvers": true
+    },
+    "returncode": 0,
+    "elapsed_s": 6.53,
+    "result": {
+      "status": "PASS",
+      "checks": {
+        "check_06_storage_wal_fk_clock_rollback": {
+          "status": "PASS",
+          "check": "check_06_storage_wal_fk_clock_rollback",
+          "normalized_results": {
+            "storage_01_sql_default_timestamps": "advancing_utc_non_frozen",
+            "storage_02_fresh_conn_fk_enforcement": "rejected_400_and_cascade_verified",
+            "storage_03_uncheckpointed_wal_survives_sigkill_reopen": true,
+            "storage_04_rolled_back_and_rejected_state_absent": true,
+            "sqlite_integrity_check": "ok",
+            "sqlite_foreign_key_check_violations": 0
+          }
+        }
+      }
+    }
+  },
+  "documented_boundaries_and_caveats": [
+    "EMULATION_NOT_NATIVE_PERF: RosettaLinux x86_64 emulation on arm64 Mac validates functional parity and BLOOD_CPU=generic ISA compatibility, NOT native performance.",
+    "GLIBC_2_36_CONTAINER_FLOOR: Cached Debian Bookworm x64 image ships glibc 2.36 (Tower has glibc 2.43; Blood v0.0.25 floor is glibc 2.27+). A Blood candidate dynamically linked against glibc > 2.36 (e.g. Ubuntu 24.04 glibc 2.39) will be flagged immediately by pre-flight ELF inspection and will require either a glibc<=2.36/musl build or a glibc>=2.39 x64 container/host.",
+    "SHARED_CONTAINER_NAMESPACE_AND_SIGNER_CUSTODY: Within a single Docker container, the Python judge and candidate share container UID/namespace (unlike Charter --isolation vm), and local runs lack independent verifier signing custody; receipts stay unsigned and release remains off."
+  ]
+}
