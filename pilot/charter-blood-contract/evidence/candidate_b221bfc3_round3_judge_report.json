@@ -1,0 +1,194 @@
+{
+  "schema_version": "1.0.0",
+  "round": 3,
+  "checkpoint": "B",
+  "evaluation_type": "authorized_transferred_binary_functional_conformance",
+  "independent_source_rebuild": false,
+  "native_performance_measurement": false,
+  "accepted": false,
+  "tower_eligible": false,
+  "production_allowed": false,
+  "frozen_contract_refs": {
+    "v1_archive_sha256": "87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3",
+    "v1_order_sha256": "1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af",
+    "v2_archive_sha256": "cfe4022ea13543f03ee4170b6856598eb7bff4c7e8e0465252f25b11a03b9c8f",
+    "v2_order_sha256": "64258d90bb633b2daab66af7b3a81bbf4cc0391f193c44b890de0ccd38d59685",
+    "v2_ratchet_sha256": "b6fce912889651522b054bf17d0a4c604c0a819dd115a1a3d8b6c6560332ed00",
+    "prior_contracts_and_results_mutated": false
+  },
+  "candidate_provenance": {
+    "branch": "pilot/charter-blood-candidate",
+    "source_commit": "b221bfc3e0b5ce7ee64e1e31175188cebc1c59d3",
+    "source_tree": "a4f8b7139aa5eafbd156a787d4804a67e405b284",
+    "source_archive_sha256_reported": "39df31818a1b6faf3c9a3f8cb4aedc643d502bac386e4764db92ada02bdbfefa",
+    "source_file_count": 45,
+    "source_manifest_sha256": "99822962c3ad1b5b30ffb6e7831d71f5befb3870ba89c83a3f2a8e69d26dd1ad",
+    "source_manifest_verified": "PASS (45/45 source files matched GitHub commit bit-for-bit)",
+    "transferred_archive_bytes": 837546,
+    "transferred_archive_sha256": "242a654b11e053d15bb9bc576b4274710730f18854d7e82ee440ea9daac4e8db",
+    "archive_safety_audit": {
+      "regular_files": 46,
+      "symlinks_or_hardlinks": 0,
+      "traversal_or_absolute_paths": 0,
+      "setuid_setgid_or_special_nodes": 0
+    },
+    "entrypoint_wrapper": {
+      "path": "program/run",
+      "size_bytes": 92,
+      "sha256": "1131c6db6688e9a81c184b4b9bf7a24a04ad0640a9aa7d5c9c1fb47ea33df46f"
+    },
+    "elf_binary": {
+      "path": "program/yarrr",
+      "elf_class": "ELF64",
+      "is_x86_64": true,
+      "e_type": "ET_DYN",
+      "size_bytes": 1522184,
+      "sha256": "f68ddb773c8d9607c172ecdd75705f4c94793079f804d1055d1bd3485912c84b",
+      "max_glibc_version": "GLIBC_2.34",
+      "openssl_versions_referenced": [
+        "OPENSSL_3.0.0"
+      ],
+      "offline_ldd_resolved": [
+        "libcrypto.so.3 => /lib/x86_64-linux-gnu/libcrypto.so.3",
+        "libssl.so.3 => /lib/x86_64-linux-gnu/libssl.so.3",
+        "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+        "/lib64/ld-linux-x86-64.so.2"
+      ],
+      "generic_isa_execution_probe": {
+        "command": "program/run version",
+        "returncode": 0,
+        "stdout": "yarrr 0.5.0 (blood-v1-reconstruction)",
+        "rosetta_cpu_flags": "sse4_2 (no avx, no avx2, no bmi2)",
+        "sigill_observed": false
+      }
+    }
+  },
+  "verifier_runtime": {
+    "image": "yarrr-blood-judge-x64:bookworm-libarchive-v1",
+    "image_id": "sha256:d8cae9562ced93370cc91a188acb91130325a3ae1168dfb5b98f09b825d08b09",
+    "platform": "linux/amd64",
+    "isolation_flags": [
+      "--rm",
+      "--platform=linux/amd64",
+      "--network=none",
+      "--read-only",
+      "--tmpfs /tmp:rw,noexec,nosuid,nodev,size=512m",
+      "--cap-drop=ALL",
+      "--security-opt=no-new-privileges:true",
+      "--user 65534:65534",
+      "--cpus=1",
+      "--memory=1024m",
+      "--memory-swap=1024m",
+      "--pids-limit=256"
+    ],
+    "emulation_disclaimer": "Executed under RosettaLinux x86_64 emulation for functional conformance ONLY. Never cite emulated timings as native performance."
+  },
+  "negative_control_v2": {
+    "target": "broken stub entrypoint (exit 1)",
+    "overall_status": "FAIL",
+    "passed": 0,
+    "total": 7,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": "failed",
+      "check_02_catalog_naming_profiles_adv": "failed",
+      "check_03_usenet_unpack_failover_adv": "failed",
+      "check_04_bt_airvpn_recycle_subtitles_sync": "failed",
+      "check_05_crash_recovery_adv22_adv23": "failed",
+      "check_06_storage_wal_fk_clock_rollback": "failed",
+      "check_07_v2_cli_envelopes_hydration_lease": "failed"
+    }
+  },
+  "official_v2_suite_results": {
+    "overall_status": "FAIL",
+    "passed": 1,
+    "failed": 6,
+    "total": 7,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": {
+        "status": "failed",
+        "observed_progress": "Passed legacy v0.2.1 migration, AUTH-01/02 OIDC RS256/EdDSA & scopes, ADV-03 JWT attack rejections, IDEMP-01/ADV-04, SEC-01 zero canary leak, CRUD, live SSE /api/v1/events, and MCP tool/resource listing.",
+        "public_contract_delta": "MCP tool call `yarrr_releases_search_and_grab` blocking an unapproved upgrade (ADV-08) returned a JSON-RPC `result` with `isError: true` instead of a top-level JSON-RPC `error` object (`{jsonrpc: '2.0', id, error: {code, message}}`) containing `upgrade_not_approved` in `error.message`."
+      },
+      "check_02_catalog_naming_profiles_adv": {
+        "status": "failed",
+        "observed_progress": "Passed default profile/indexers, ADV-06 trailer exclusion, ADOPT-01 in-place adoption, and RENAME-01 dry-run/428-gate/apply.",
+        "public_contract_delta": "Release ranking rejected a matching-title movie candidate with a mismatched year using reason `title_mismatch` instead of `year_mismatch` (ADV-07)."
+      },
+      "check_03_usenet_unpack_failover_adv": {
+        "status": "failed",
+        "observed_progress": "Passed movie ID-only TMDB hydration for released and unreleased movies.",
+        "public_contract_delta": "ID-only series creation (`POST /api/v1/media` with `media_type='series'`, `tvdb_id`, and valid `root_folder_id`, without explicit `title`) failed to hydrate series/episodes from the configured TVDB v4 endpoint and return 201."
+      },
+      "check_04_bt_airvpn_recycle_subtitles_sync": {
+        "status": "failed",
+        "observed_progress": "Passed AirVPN status & best-server selection (VPN-03), collection creation, and live BitTorrent swarm download to `status='seeding'`.",
+        "public_contract_delta": "`GET /api/v1/downloads` omitted the OpenAPI `DownloadJob` boolean field `zero_duplication_relocated` (expected `true` after zero-duplication move-and-seed)."
+      },
+      "check_05_crash_recovery_adv22_adv23": {
+        "status": "passed",
+        "observed_progress": "Passed all crash recovery (ADV-22), ghost-blocklist reconciliation, recovery budget terminal escalation, slow-progress non-restart (`recovery_attempts=0`), wedged TLS NNTP socket abort & recovery (`recovery_attempts=1`), AirVPN fail-closed `paused_vpn_down`, and live BitTorrent `worker_lease_id` + `heartbeat_at` + `/healthz` `active_leases >= 1` (ADV-23)."
+      },
+      "check_06_storage_wal_fk_clock_rollback": {
+        "status": "failed",
+        "observed_progress": "Passed STORAGE-01 advancing UTC SQL default timestamps and STORAGE-02 fresh-connection FK rejections (400) for bad `profile_id`, `media_item_id`, and `indexer_id`.",
+        "public_contract_delta": "ID-only series creation (`POST /api/v1/media` with `media_type='series'`, `tvdb_id`, and valid `root_folder_id`, without explicit `title`) returned HTTP 400 `validation_error` instead of hydrating series/episodes from TVDB and returning 201 (gating cascade/WAL/rollback stages)."
+      },
+      "check_07_v2_cli_envelopes_hydration_lease": {
+        "status": "failed",
+        "observed_progress": "Passed CLI-FLAG-01 (both `--flag=value` and `--flag value` across `serve`, `mcp stdio`, `discover`), ENVELOPE-01 (all v2 OpenAPI envelopes), and HYDRATE-01 (movie ID-only TMDB hydration & idempotent repeat).",
+        "public_contract_delta": "HYDRATE-02: ID-only series creation (`POST /api/v1/media` with `media_type='series'`, `tvdb_id`, and valid `root_folder_id`, without explicit `title`) returned HTTP 400 `validation_error` instead of hydrating series/episodes from TVDB and returning 201."
+      }
+    }
+  },
+  "official_v1_suite_results": {
+    "overall_status": "FAIL",
+    "passed": 1,
+    "failed": 5,
+    "total": 6,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": "failed",
+      "check_02_catalog_naming_profiles_adv": "failed",
+      "check_03_usenet_unpack_failover_adv": "failed",
+      "check_04_bt_airvpn_recycle_subtitles_sync": "failed",
+      "check_05_crash_recovery_adv22_adv23": "passed",
+      "check_06_storage_wal_fk_clock_rollback": "failed"
+    },
+    "note": "Identical group-level outcomes and public contract deltas as checks 01-06 of the official v2 suite."
+  },
+  "concrete_public_interface_corrections": [
+    {
+      "priority": 1,
+      "unblocks_groups": [
+        "check_03_usenet_unpack_failover_adv",
+        "check_06_storage_wal_fk_clock_rollback",
+        "check_07_v2_cli_envelopes_hydration_lease"
+      ],
+      "area": "TVDB v4 ID-only series hydration (`POST /api/v1/media`)",
+      "required_behavior": "When `POST /api/v1/media` receives `media_type='series'`, `tvdb_id > 0`, and valid `root_folder_id` with no `title`, authenticate via configured TVDB base URL (`POST /login`), fetch series metadata and episodes (`GET /series/{id}/episodes/default` and/or `GET /series/{id}/extended`, supporting both flat and nested `data.series` JSON shapes), create the series (`201`) and its episodes (Season 0 `monitored=false`, regular seasons inheriting `monitored`)."
+    },
+    {
+      "priority": 2,
+      "unblocks_groups": [
+        "check_04_bt_airvpn_recycle_subtitles_sync"
+      ],
+      "area": "OpenAPI `DownloadJob` wire schema (`GET /api/v1/downloads`)",
+      "required_behavior": "Include the boolean `zero_duplication_relocated` field on `DownloadJob` JSON responses (setting `true` once zero-duplication move-and-seed relocates the media file into the library path)."
+    },
+    {
+      "priority": 3,
+      "unblocks_groups": [
+        "check_01_interface_auth_mcp_cli"
+      ],
+      "area": "MCP JSON-RPC 2.0 tool error envelope (`POST /mcp` & `mcp stdio`, `yarrr_releases_search_and_grab`)",
+      "required_behavior": "When an MCP tool invocation fails (including the unapproved upgrade gate), return a top-level JSON-RPC `error` object (`{jsonrpc: '2.0', id, error: {code: -32000, message: 'upgrade_not_approved: ...'}}`) rather than a `result` object with `isError: true`."
+    },
+    {
+      "priority": 4,
+      "unblocks_groups": [
+        "check_02_catalog_naming_profiles_adv"
+      ],
+      "area": "Release ranking rejection reason classification (`POST /api/v1/releases/search`)",
+      "required_behavior": "Evaluate title boundary match independently of release year so a candidate whose title matches the target movie but whose year differs is classified with rejection reason `year_mismatch` rather than `title_mismatch`."
+    }
+  ]
+}
