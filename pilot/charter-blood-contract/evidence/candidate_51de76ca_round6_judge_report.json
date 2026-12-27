@@ -1,0 +1,180 @@
+{
+  "schema_version": "1.0.0",
+  "round": 6,
+  "evaluation_type": "authorized_transferred_binary_functional_conformance",
+  "independent_source_rebuild": false,
+  "native_performance_measurement": false,
+  "accepted": false,
+  "tower_eligible": false,
+  "production_allowed": false,
+  "frozen_contract_refs": {
+    "v1_archive_sha256": "87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3",
+    "v1_order_sha256": "1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af",
+    "v2_archive_sha256": "cfe4022ea13543f03ee4170b6856598eb7bff4c7e8e0465252f25b11a03b9c8f",
+    "v2_order_sha256": "64258d90bb633b2daab66af7b3a81bbf4cc0391f193c44b890de0ccd38d59685",
+    "v2_ratchet_sha256": "b6fce912889651522b054bf17d0a4c604c0a819dd115a1a3d8b6c6560332ed00",
+    "prior_contracts_and_results_mutated": false
+  },
+  "candidate_provenance": {
+    "branch": "pilot/charter-blood-candidate",
+    "source_commit": "51de76ca5d3861b14b8b6480eb5d0804283750cc",
+    "source_tree": "03e2b20125fb0e99cf165e0fc5a3b7a6585cfbf3",
+    "source_archive_sha256_reported": "728843fac12c2e6af3362bb03836bfebaa5c174eaee568dc3b31a3c64dca52d8",
+    "source_file_count": 45,
+    "source_manifest_sha256": "385c80f35cb48ca54e9e3d247f589b50a13e24a9a5b6884702da6f28c9298ac9",
+    "source_manifest_verified": "PASS (45/45 source files matched GitHub commit bit-for-bit)",
+    "transferred_archive_bytes": 857013,
+    "transferred_archive_sha256": "25e7ae5b1ccaa0f5a0b574827a540d70fbb01d03785fae68d203e001cf6c6c80",
+    "archive_safety_audit": {
+      "regular_files": 46,
+      "symlinks_or_hardlinks": 0,
+      "traversal_or_absolute_paths": 0,
+      "setuid_setgid_or_special_nodes": 0
+    },
+    "entrypoint_wrapper": {
+      "path": "program/run",
+      "size_bytes": 92,
+      "sha256": "1131c6db6688e9a81c184b4b9bf7a24a04ad0640a9aa7d5c9c1fb47ea33df46f"
+    },
+    "elf_binary": {
+      "path": "program/yarrr",
+      "elf_class": "ELF64",
+      "is_x86_64": true,
+      "e_type": "ET_DYN",
+      "size_bytes": 1550216,
+      "sha256": "52c082681a79ccb9b28913549d080e062aa0d8907195bc5f9c6888309f9b26b9",
+      "max_glibc_version": "GLIBC_2.34",
+      "openssl_versions_referenced": [
+        "OPENSSL_3.0.0"
+      ],
+      "offline_ldd_resolved": [
+        "libcrypto.so.3 => /lib/x86_64-linux-gnu/libcrypto.so.3",
+        "libssl.so.3 => /lib/x86_64-linux-gnu/libssl.so.3",
+        "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+        "/lib64/ld-linux-x86-64.so.2"
+      ],
+      "generic_isa_execution_probe": {
+        "command": "program/run version",
+        "returncode": 0,
+        "stdout": "yarrr 0.5.0 (blood-v1-reconstruction)",
+        "rosetta_cpu_flags": "sse4_2 (no avx, no avx2, no bmi2)",
+        "sigill_observed": false
+      }
+    }
+  },
+  "verifier_runtime": {
+    "image": "yarrr-blood-judge-x64:bookworm-libarchive-v1",
+    "image_id": "sha256:d8cae9562ced93370cc91a188acb91130325a3ae1168dfb5b98f09b825d08b09",
+    "platform": "linux/amd64",
+    "isolation_flags": [
+      "--rm",
+      "--platform=linux/amd64",
+      "--network=none",
+      "--read-only",
+      "--tmpfs /tmp:rw,noexec,nosuid,nodev,size=512m",
+      "--cap-drop=ALL",
+      "--security-opt=no-new-privileges:true",
+      "--user 65534:65534",
+      "--cpus=1",
+      "--memory=1024m",
+      "--memory-swap=1024m",
+      "--pids-limit=256"
+    ],
+    "emulation_disclaimer": "Executed under RosettaLinux x86_64 emulation for functional conformance ONLY. Never cite emulated timings as native performance."
+  },
+  "negative_control_v2": {
+    "target": "broken stub entrypoint (exit 1)",
+    "overall_status": "FAIL",
+    "passed": 0,
+    "total": 7,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": "failed",
+      "check_02_catalog_naming_profiles_adv": "failed",
+      "check_03_usenet_unpack_failover_adv": "failed",
+      "check_04_bt_airvpn_recycle_subtitles_sync": "failed",
+      "check_05_crash_recovery_adv22_adv23": "failed",
+      "check_06_storage_wal_fk_clock_rollback": "failed",
+      "check_07_v2_cli_envelopes_hydration_lease": "failed"
+    }
+  },
+  "official_v2_suite_results": {
+    "overall_status": "FAIL",
+    "passed": 4,
+    "failed": 3,
+    "total": 7,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": {
+        "status": "passed",
+        "observed_progress": "Full pass (unchanged from Round 4)."
+      },
+      "check_02_catalog_naming_profiles_adv": {
+        "status": "failed",
+        "observed_progress": "NEW PASSES in Round 6: ADV-12 movie sequel boundary, ADV-10 TVDB v4 nested series + Season 0 unmonitored, ADV-18/19/20 compact prefer_smallest profile, TVDB English alias + apostrophe normalization, dotted Sxx.Eyy episode matching, and spin-off rejection.",
+        "public_contract_delta": "ADV-19/ADV-21 rejection reason code: foreign-language dub candidate was properly rejected, but emitted reason `language_mismatch` instead of the documented public rejection reason `foreign_language` (`.spec/conformance/vectors/adversarial_regressions.json`)."
+      },
+      "check_03_usenet_unpack_failover_adv": {
+        "status": "failed",
+        "observed_progress": "Passed ID-only hydration, PIPE-USENET-01, ADV-01, wanted/watcher summary, and failover blocklisting of `nntp_missing_article`, `password_protected`, and `par2_unrepairable`.",
+        "public_contract_delta": "ADV-09 / PIPE-FAILOVER-RAR-01 clean RAR5 extraction: valid uncompressed RAR5 entries whose Unix file attributes store only permission bits (e.g. 0o644 without S_IFREG, directory flag unset) report `archive_entry_filetype == 0` in libarchive (with no symlink/hardlink target); rejecting filetype 0 as an unsafe special file caused the clean RAR5 archive to fail extraction (`unpack_failed`) instead of completing."
+      },
+      "check_04_bt_airvpn_recycle_subtitles_sync": {
+        "status": "failed",
+        "observed_progress": "NEW PASS in Round 6: ADV-11 tampered foreign torrent adoption rejected with `409 sha1_verification_failed` without requiring `source_dir` (in addition to VPN-03, collection add, PIPE-BT-01 move-and-seed, upgrade 409/recycle/ADV-02 collision + vacate-restore).",
+        "public_contract_delta": "PIPE-ADOPT-SEED-01 batch adoption (`POST /api/v1/torrents/adopt-batch`): dry-run with `backup_dir`, `path_mappings` (mapping foreign `.fastresume` save-path prefix to a local directory), `categories`, and `dry_run=true` failed to apply `path_mappings` and report `adoptable=1, adopted=0`."
+      },
+      "check_05_crash_recovery_adv22_adv23": {
+        "status": "passed",
+        "observed_progress": "Full pass (unchanged from Round 4)."
+      },
+      "check_06_storage_wal_fk_clock_rollback": {
+        "status": "passed",
+        "observed_progress": "Full pass (unchanged from Round 4)."
+      },
+      "check_07_v2_cli_envelopes_hydration_lease": {
+        "status": "passed",
+        "observed_progress": "Full pass (unchanged from Round 4)."
+      }
+    }
+  },
+  "official_v1_suite_results": {
+    "overall_status": "FAIL",
+    "passed": 3,
+    "failed": 3,
+    "total": 6,
+    "checks": {
+      "check_01_interface_auth_mcp_cli": "passed",
+      "check_02_catalog_naming_profiles_adv": "failed",
+      "check_03_usenet_unpack_failover_adv": "failed",
+      "check_04_bt_airvpn_recycle_subtitles_sync": "failed",
+      "check_05_crash_recovery_adv22_adv23": "passed",
+      "check_06_storage_wal_fk_clock_rollback": "passed"
+    },
+    "note": "Identical group-level outcomes and public contract deltas as checks 01-06 of the official v2 suite."
+  },
+  "concrete_public_interface_corrections": [
+    {
+      "priority": 1,
+      "unblocks_groups": [
+        "check_02_catalog_naming_profiles_adv"
+      ],
+      "area": "Original-language rejection reason code (`POST /api/v1/releases/search`, ADV-19 / ADV-21)",
+      "required_behavior": "Emit the documented public rejection reason `foreign_language` (not `language_mismatch`) per `.spec/conformance/vectors/adversarial_regressions.json` when rejecting foreign-only dubbed releases."
+    },
+    {
+      "priority": 2,
+      "unblocks_groups": [
+        "check_03_usenet_unpack_failover_adv"
+      ],
+      "area": "RAR5 regular-file filetype handling in archive unpacker (ADV-09 / PIPE-FAILOVER-RAR-01)",
+      "required_behavior": "In archive entry validation, treat non-symlink, non-hardlink, non-directory entries whose `archive_entry_filetype` is `0` (unspecified — emitted by libarchive for valid RAR5 entries carrying permission-only Unix attributes such as 0o644 without S_IFREG) as regular files rather than rejecting them as unsafe special entries (`unpack_failed`)."
+    },
+    {
+      "priority": 3,
+      "unblocks_groups": [
+        "check_04_bt_airvpn_recycle_subtitles_sync"
+      ],
+      "area": "Batch foreign torrent adoption `path_mappings` & seeding result fields (`POST /api/v1/torrents/adopt-batch`, PIPE-ADOPT-SEED-01)",
+      "required_behavior": "Apply the request's `path_mappings` prefix map (e.g. translating `.fastresume` `qBt-savePath` container prefixes to local directories) before resolving companion/source paths, return `adoptable=1, adopted=0` on dry-run and `adopted=1` on apply with each item in `results[]` including `info_hash`, and preserve `status='seeding'` with `zero_duplication_relocated=true` across daemon restarts."
+    }
+  ]
+}
