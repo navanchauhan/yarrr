@@ -11,7 +11,8 @@
     "forbidden_paths": [".humans/**", ".spec/**", "contracts/**", "oracle/**"]
   },
   "scope_requirements": [
-    "Embedded SQLite WAL engine matching `.spec/contracts/schema.sql` (foreign keys, CHECK constraints, seeded `HD 2GB/hr` profile, seeded indexers with `idx-limetorrents` disabled) and lossless online migration of `.spec/conformance/fixtures/legacy_v021.sqlite.sql`.",
+    "Embedded SQLite WAL engine matching `.spec/contracts/schema.sql` (foreign keys, CHECK constraints, seeded `HD 2GB/hr` profile, seeded indexers with `idx-limetorrents` disabled) and lossless online migration of `.spec/conformance/fixtures/legacy_v021.sqlite.sql`. No mandate for pure-Blood `bsqlite` (C FFI `libsqlite3` is acceptable).",
+    "Storage WAL/FK/Clock/Rollback acceptance (`STORAGE-01`..`STORAGE-04`, `.spec/conformance/vectors/storage_wal_fk_clock.json`): advancing real UTC SQL default timestamps on consecutive real app writes (never frozen at `bsqlite` Dec 15 2026 default), `PRAGMA foreign_keys = ON` enforced on every fresh reopened connection (400 rejection + `ON DELETE CASCADE`), committed uncheckpointed `-wal` frames surviving `SIGKILL` and reopen without `-shm`, and rejected/rolled-back state absent immediately and across reopen.",
     "Full HTTP/JSON REST API matching all 29 paths / 36 operations in `.spec/contracts/openapi.json`, `GET /.well-known/oauth-protected-resource`, `GET /healthz` with `recovery` metrics, and live SSE `GET /api/v1/events`.",
     "Constant-time API-key auth + Pocket ID OIDC JWKS validation supporting RS256/EdDSA and rejecting `alg:none` (with zero `jku` SSRF), `HS256` alg-confusion, expired `exp`, premature `nbf` (`AUTH-01`, `AUTH-02`, `ADV-03`).",
     "Idempotency-Key enforcement (`<8` or `>128` -> `400`, exact replay -> `X-Idempotency-Replayed: true`, cross-path/diff-payload -> `409`; `IDEMP-01`, `ADV-04`) and zero canary secret leakage in HTTP/DB/URLs (`SEC-01`, `ADV-05`).",
@@ -20,11 +21,12 @@
   ],
   "external_judge_checks": [
     "check_01_interface_auth_mcp_cli",
-    "check_02_catalog_naming_profiles_adv"
+    "check_02_catalog_naming_profiles_adv",
+    "check_06_storage_wal_fk_clock_rollback"
   ],
   "known_gaps_without_weakening": [
     "BLOOD-GAP-02-JWT-RS256: Blood v0.0.25 pkg/jwt supports HS256/384/512 and EdDSA but lacks RS256; builder must implement RS256 or FFI verification without weakening AUTH-02/ADV-03.",
-    "BLOOD-GAP-03-SQLITE-WAL-COMPAT: Validate pure-Blood pkg/bsqlite support for CHECK constraints, partial indexes, FK enforcement, and legacy_v021 ALTER TABLE migrations; fall back to C FFI libsqlite3 if needed without relaxing schema.sql.",
+    "BLOOD-GAP-03-SQLITE-WAL-COMPAT: bsqlite v0.0.25 defaults to a frozen 2026-12-15T16:00:00Z SQL clock unless updated per statement, defaults foreign_keys OFF per connection, and fails closed on read-only -shm sidecars. No mandate for bsqlite: builder may configure bsqlite properly or link libsqlite3 via C FFI, and must pass check_06_storage_wal_fk_clock_rollback (STORAGE-01..04).",
     "BLOOD-GAP-07-MCP-PROTOCOL-VERSION: Blood pkg/mcp targets 2025-06-18..2026-07-28; builder must maintain compatibility with Yarrr's 2025-03-26 JSON-RPC 2.0 `/mcp` and `mcp stdio` surface."
   ]
 }

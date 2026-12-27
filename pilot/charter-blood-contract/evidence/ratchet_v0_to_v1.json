@@ -1,0 +1,26 @@
+{
+  "added": [
+    "storage_wal_fk_clock_rollback"
+  ],
+  "changed": {
+    ".spec/conformance/manifest.json": "modified",
+    ".spec/conformance/vectors/storage_wal_fk_clock.json": "added",
+    "contracts/behavioral_contract.md": "modified",
+    "judge/spec.charter-v0.json": "modified",
+    "toolchain.blood-v0.0.25.json": "modified"
+  },
+  "charter": "charter/ratchet/v0",
+  "exceptions": {},
+  "from_commit": "",
+  "from_tree": "sha256:794ebb94872916bca5aa548a98bc9ef50568145e3ba4453cdfd547aa22f2c304",
+  "new_spec": "sha256:02f24c726d2b641e74574d3a3af9d2882331556fc9641e112120670cc2121079",
+  "scope": [
+    ".spec/**",
+    "contracts/**",
+    "judge/**",
+    "toolchain.blood-v0.0.25.json"
+  ],
+  "to_commit": "",
+  "to_oracle_tree": "sha256:f8eb2d6f881ae5b64669f9d875a5e820f176e2c5b47f5f50cdcab445903f366d",
+  "to_tree": "sha256:74c3b801b22e46b7c363482557f68863c5689617820fbd3e12000e62e6bd953d"
+}

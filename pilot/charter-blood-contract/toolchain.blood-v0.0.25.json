@@ -101,8 +101,8 @@
     {
       "id": "BLOOD-GAP-03-SQLITE-WAL-COMPAT",
       "severity": "high",
-      "detail": "Blood ships pure-Blood pkg/bsqlite (SQLite 3 reader/WAL writer). Full DDL compatibility with schema.sql (CHECK constraints, partial indexes, FOREIGN KEY enforcement, ALTER TABLE online migrations of legacy_v021.sqlite.sql, concurrent reader/writer WAL semantics) must be verified in WO-BLD-02; if bsqlite lacks required SQL features, link standard libsqlite3 via FFI while preserving exact WAL/schema compatibility.",
-      "mitigation_without_weakening": "No schema relaxation, no CHECK/FK drops, and lossless migration of legacy_v021.sqlite.sql remains mandatory."
+      "detail": "Blood ships pure-Blood pkg/bsqlite (SQLite 3 reader/WAL writer), whose v0.0.25 README explicitly documents: (1) SQL clock stopped at 2026-12-15 16:00:00 UTC unless db.set_clock_wall_ns(...) is updated before each statement affecting 'now'/CURRENT_TIMESTAMP/DEFAULT strftime(...); (2) PRAGMA foreign_keys defaults OFF per connection; (3) read-only -shm fails closed with 'database is locked' and live WAL/shm sidecar hard-link/locking limits apply when sharing a DB. Full DDL compatibility with schema.sql (CHECK constraints, partial indexes, FK enforcement on fresh connections, uncheckpointed WAL recovery, rollback isolation, ALTER TABLE online migrations of legacy_v021.sqlite.sql) is enforced by STORAGE-01..04 (check_06_storage_wal_fk_clock_rollback).",
+      "mitigation_without_weakening": "No mandate for bsqlite: builder may use properly configured bsqlite OR link standard libsqlite3 via C FFI while preserving exact WAL/schema/FK/clock/rollback behavior and lossless legacy_v021.sqlite.sql migration. Tower shadow parity always uses a separate ephemeral writable DB and never shares the production DB."
     },
     {
       "id": "BLOOD-GAP-04-RAR4-RAR5-PAR2",

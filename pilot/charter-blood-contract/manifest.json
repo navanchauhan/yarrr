@@ -1,6 +1,7 @@
 {
   "schema_version": "1.0.0",
   "campaign_id": "yarrr-blood-campaign-1227",
+  "contract_version": "v1_storage_ratchet",
   "campaign_url": "https://exemplar.navan.dev/d/yarrrbloodcampaign1227",
   "campaign_url_fetch_note": "HTTP 401 on unauthenticated /api/v1/docs/yarrrbloodcampaign1227; executed strictly from operator instructions and pinned repos.",
   "role": "original_aware_spec_extractor_and_external_judge",
@@ -27,32 +28,49 @@
       "mandatory_cpu_env": "BLOOD_CPU=generic"
     }
   },
+  "preserved_v0_contract": {
+    "commit_sha": "85cb5d179949de5fc141c0716d072ecbf589ae83",
+    "spec_path": "pilot/charter-blood-contract/spec.charter-v0.json",
+    "judge_tree_digest": "sha256:794ebb94872916bca5aa548a98bc9ef50568145e3ba4453cdfd547aa22f2c304",
+    "oracle_tree_digest": "sha256:5548520c585b9b7f70d364e3810e2cb2e709153398777690d3a0d100cd277781",
+    "order_path": "pilot/charter-blood-contract/evidence/order_rebuild_v0.json",
+    "order_digest": "sha256:4c542eabbc5ffcb83ffe785d6ced0885b3ebc0e4fbe73c158acf0fc503119d15",
+    "receipt_path": "pilot/charter-blood-contract/evidence/receipt_baseline_b10df51_local_rehearsal.json",
+    "receipt_digest": "sha256:52b9151b32cff85b800c46b95adcac4b8563cd9ef985fc285366c232056efc8a"
+  },
+  "ratchet_v0_to_v1": {
+    "ratchet_path": "pilot/charter-blood-contract/evidence/ratchet_v0_to_v1.json",
+    "ratchet_digest": "sha256:23dd66556da0a7b43e0c3fe739b53ac956e82e42298491af688a3a121caa55a8",
+    "added_behaviors": ["storage_wal_fk_clock_rollback"],
+    "exceptions": {}
+  },
   "builder_handoff_package": {
     "archive_path": "pilot/charter-blood-contract/dist/yarrr-blood-builder-package.tar.gz",
-    "archive_sha256": "sha256:a28896faed6a81dfb1b92877315452b349402d33fa7b63b9baf6cdf3563c7fce",
-    "archive_size_bytes": 62570,
-    "file_count": 50,
-    "charter_package_tree_digest": "sha256:ad2e2d4445255f643e376070c62cd13da3a0ba53eff06034ea857138884b7864",
-    "charter_judge_tree_digest": "sha256:794ebb94872916bca5aa548a98bc9ef50568145e3ba4453cdfd547aa22f2c304",
+    "archive_sha256": "sha256:87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3",
+    "file_count": 51,
+    "charter_package_tree_digest": "sha256:93bd338ebe5480244cd3bceb4da9c257b848ecf789f6647e5062ee0f0bd1c7d4",
+    "charter_judge_tree_digest": "sha256:74c3b801b22e46b7c363482557f68863c5689617820fbd3e12000e62e6bd953d",
     "contains_original_go_source": false,
     "contains_hidden_oracle": false,
     "manifest_path": "pilot/charter-blood-contract/evidence/builder-package-manifest.json"
   },
   "external_judge_oracle": {
     "oracle_dir": "pilot/charter-blood-contract/oracle",
-    "charter_oracle_tree_digest": "sha256:5548520c585b9b7f70d364e3810e2cb2e709153398777690d3a0d100cd277781",
-    "order_path": "pilot/charter-blood-contract/evidence/order_rebuild_v0.json",
-    "order_digest": "sha256:4c542eabbc5ffcb83ffe785d6ced0885b3ebc0e4fbe73c158acf0fc503119d15",
-    "reference_receipt_path": "pilot/charter-blood-contract/evidence/receipt_baseline_b10df51_local_rehearsal.json",
-    "reference_receipt_digest": "sha256:52b9151b32cff85b800c46b95adcac4b8563cd9ef985fc285366c232056efc8a",
+    "charter_oracle_tree_digest": "sha256:f8eb2d6f881ae5b64669f9d875a5e820f176e2c5b47f5f50cdcab445903f366d",
+    "spec_path": "pilot/charter-blood-contract/spec-v1.charter-v0.json",
+    "order_path": "pilot/charter-blood-contract/evidence/order_rebuild_v1.json",
+    "order_digest": "sha256:1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af",
+    "reference_receipt_path": "pilot/charter-blood-contract/evidence/receipt_baseline_b10df51_v1_local_rehearsal.json",
+    "reference_receipt_digest": "sha256:f8d7172e23bb70500fe76fa331db0e8317a63c3109f5b5d361bba8fa993a481a",
     "pure_python_zero_go_imports": true,
-    "adv_regressions_covered": "ADV-01 through ADV-23 (all 23)",
+    "adv_regressions_covered": "ADV-01 through ADV-23 (all 23) + STORAGE-01 through STORAGE-04",
     "checks": [
       "check_01_interface_auth_mcp_cli",
       "check_02_catalog_naming_profiles_adv",
       "check_03_usenet_unpack_failover_adv",
       "check_04_bt_airvpn_recycle_subtitles_sync",
-      "check_05_crash_recovery_adv22_adv23"
+      "check_05_crash_recovery_adv22_adv23",
+      "check_06_storage_wal_fk_clock_rollback"
     ]
   },
   "work_orders": {
@@ -60,13 +78,14 @@
     "ordered_ids": ["WO-BLD-01", "WO-BLD-02", "WO-BLD-03", "WO-BLD-04", "WO-BLD-05", "WO-BLD-06"]
   },
   "observed_rehearsal_results": {
-    "charter_lint": "ready",
-    "charter_order_empty_judge_baseline": "5/5 failed (expected pre-implementation)",
-    "reference_baseline_b10df51_check": "accepted (5/5 passed, 0 violations)",
-    "charter_replay": "reproduced (bit-exact identical receipt)",
-    "charter_gate_review": "review permitted (unsigned local rehearsal)",
-    "charter_gate_release": "refused (release is off in this order)",
-    "negative_controls_verified": 6
+    "charter_lint_v1": "ready",
+    "charter_ratchet_v0_to_v1": "passed (0 exceptions, added storage_wal_fk_clock_rollback)",
+    "charter_order_v1_empty_judge_baseline": "6/6 failed (expected pre-implementation, chained via --after ratchet)",
+    "reference_baseline_b10df51_v1_check": "accepted (6/6 passed, 0 violations)",
+    "charter_replay_v1": "reproduced (bit-exact identical receipt)",
+    "charter_gate_review_v1": "review permitted (unsigned local rehearsal)",
+    "charter_gate_release_v1": "refused (release is off in this order)",
+    "negative_controls_verified": 7
   },
   "charter_primitive_gaps": [
     "CHARTER-GAP-E-SPEC-EMBEDDED-IN-REFERENCE: charter export 3-line/40-char copy detector refuses authoritative spec SQL DDL embedded verbatim in reference internal/store/store.go without a spec-precedence exception flag.",
@@ -78,10 +97,13 @@
     "readme": "pilot/charter-blood-contract/README.md",
     "toolchain_pin": "pilot/charter-blood-contract/toolchain.blood-v0.0.25.json",
     "reconstruction_plan": "pilot/charter-blood-contract/plan.charter-v0.json",
-    "charter_spec": "pilot/charter-blood-contract/spec.charter-v0.json",
+    "charter_spec_v0": "pilot/charter-blood-contract/spec.charter-v0.json",
+    "charter_spec_v1": "pilot/charter-blood-contract/spec-v1.charter-v0.json",
     "export_script": "pilot/charter-blood-contract/export_builder_package.py",
-    "rehearsal_script": "pilot/charter-blood-contract/run_charter_rehearsal.py",
+    "rehearsal_v0_script": "pilot/charter-blood-contract/run_charter_rehearsal.py",
+    "rehearsal_v1_ratchet_script": "pilot/charter-blood-contract/run_charter_ratchet_v1.py",
     "discover_inventory": "pilot/charter-blood-contract/evidence/discover_b10df51.json",
-    "rehearsal_evidence": "pilot/charter-blood-contract/evidence/charter_80f3a519_rehearsal.json"
+    "rehearsal_v0_evidence": "pilot/charter-blood-contract/evidence/charter_80f3a519_rehearsal.json",
+    "rehearsal_v1_evidence": "pilot/charter-blood-contract/evidence/charter_80f3a519_v1_rehearsal.json"
   }
 }

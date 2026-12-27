@@ -1,0 +1,58 @@
+{
+  "base_commit": "",
+  "base_tree": "sha256:74c3b801b22e46b7c363482557f68863c5689617820fbd3e12000e62e6bd953d",
+  "build": {},
+  "candidate_commit": "",
+  "candidate_tree": "sha256:c1aba0449fa21661b7a9821e6ecadafd495571a20c944ac6805c67aa0e040aa3",
+  "changed": {
+    "program/run": "added"
+  },
+  "charter": "charter/receipt/v0",
+  "checks": [
+    {
+      "detail": "exit code 0",
+      "id": "check_01_interface_auth_mcp_cli",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "check_02_catalog_naming_profiles_adv",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "check_03_usenet_unpack_failover_adv",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "check_04_bt_airvpn_recycle_subtitles_sync",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "check_05_crash_recovery_adv22_adv23",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "check_06_storage_wal_fk_clock_rollback",
+      "status": "passed"
+    }
+  ],
+  "claim": "sha256:a8f4943fe8ad05e7c6eb69ce2eac6e337ed03e3b8d03abbb7684f063fa8770ec",
+  "claimed": "done",
+  "ignored": [],
+  "isolation": {
+    "extra_reads": [],
+    "mode": "local",
+    "note": "Fresh temporary copy per check and a reduced environment. Not isolated: checks can use the network and read or change any file this user can."
+  },
+  "oracle": {
+    "commit": "",
+    "tree": "sha256:f8eb2d6f881ae5b64669f9d875a5e820f176e2c5b47f5f50cdcab445903f366d"
+  },
+  "order": "sha256:1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af",
+  "verdict": "accepted",
+  "violations": []
+}

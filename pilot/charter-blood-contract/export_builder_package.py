@@ -96,6 +96,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Run Charter spec-only export for Yarrr Blood rebuild")
     ap.add_argument("--repo", default=".", help="Yarrr git repo root")
     ap.add_argument("--charter-bin", required=True, help="Path to pinned Charter CLI executable")
+    ap.add_argument("--spec", default="pilot/charter-blood-contract/spec-v1.charter-v0.json", help="Charter spec JSON path")
     ap.add_argument("--package-out", required=True, help="Output directory for exported builder package")
     ap.add_argument("--judge-out", required=True, help="Output directory for exported judge tree")
     ap.add_argument("--archive-out", required=True, help="Output deterministic .tar.gz path for builder handoff")
@@ -106,7 +107,7 @@ def main() -> int:
     pilot_dir = repo / "pilot/charter-blood-contract"
     overlay_dir = pilot_dir / "spec-overlay"
     plan_path = pilot_dir / "plan.charter-v0.json"
-    spec_path = pilot_dir / "spec.charter-v0.json"
+    spec_path = (repo / args.spec).resolve() if not Path(args.spec).is_absolute() else Path(args.spec).resolve()
     toolchain_path = pilot_dir / "toolchain.blood-v0.0.25.json"
 
     # Verify exact baseline commit exists in repo
@@ -218,7 +219,7 @@ def main() -> int:
                 or rel.startswith("oracle/")
                 or "run_holdouts" in rel
                 or "holdout_adv23" in rel
-                or Path(rel).name in ("judge.py", "twins.py")
+                or Path(rel).name in ("judge.py", "twins.py", "check_storage_wal.py")
             ):
                 leaked.append(rel)
         assert not leaked, f"Leaked forbidden files in builder package: {leaked}"

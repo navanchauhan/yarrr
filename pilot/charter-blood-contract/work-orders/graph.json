@@ -56,7 +56,7 @@
         "MCP Streamable HTTP /mcp + `mcp stdio` (13 tools, 4 resources, ADV-08 upgrade gate) and full CLI subcommands",
         "TMDB + TVDB v4 (nested data.series, Season 0 unmonitored, aliases, originalLanguage), Jellyfin NFO XML, in-place adoption (ADOPT-01, ADV-06, ADV-15), opt-in dry-run/preview-token rename (RENAME-01), HD 2GB/hr + prefer_smallest ranking & original-language audio filtering (PROF-01..05, ADV-07, ADV-10, ADV-12, ADV-18, ADV-19, ADV-20, ADV-21)"
       ],
-      "charter_checks": ["check_01_interface_auth_mcp_cli", "check_02_catalog_naming_profiles_adv"],
+      "charter_checks": ["check_01_interface_auth_mcp_cli", "check_02_catalog_naming_profiles_adv", "check_06_storage_wal_fk_clock_rollback"],
       "known_gaps_without_weakening": ["BLOOD-GAP-02-JWT-RS256", "BLOOD-GAP-03-SQLITE-WAL-COMPAT", "BLOOD-GAP-07-MCP-PROTOCOL-VERSION"],
       "work_order_file": "pilot/charter-blood-contract/work-orders/WO-BLD-02-domain-api-storage-metadata.json"
     },

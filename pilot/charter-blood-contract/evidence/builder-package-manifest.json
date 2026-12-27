@@ -25,15 +25,15 @@
     "all_go_logic_retained_in_leak_scan": true
   },
   "export_command_output": [
-    "package sha256:ad2e2d4445255f643e376070c62cd13da3a0ba53eff06034ea857138884b7864",
-    "judge sha256:794ebb94872916bca5aa548a98bc9ef50568145e3ba4453cdfd547aa22f2c304"
+    "package sha256:93bd338ebe5480244cd3bceb4da9c257b848ecf789f6647e5062ee0f0bd1c7d4",
+    "judge sha256:74c3b801b22e46b7c363482557f68863c5689617820fbd3e12000e62e6bd953d"
   ],
   "export_stderr": [],
   "builder_package_archive": {
     "filename": "yarrr-blood-builder-package.tar.gz",
-    "sha256": "sha256:a28896faed6a81dfb1b92877315452b349402d33fa7b63b9baf6cdf3563c7fce",
-    "size_bytes": 62570,
-    "file_count": 50,
+    "sha256": "sha256:87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3",
+    "size_bytes": 65215,
+    "file_count": 51,
     "contains_original_go_source": false,
     "contains_hidden_oracle": false,
     "charter_source_leak_check_passed": true
@@ -84,8 +84,8 @@
       "size_bytes": 662
     },
     ".spec/conformance/manifest.json": {
-      "sha256": "sha256:e6ae23b69039cd414c39e48b9bbd4219330f32c5681d5a5f332de7c378d4d339",
-      "size_bytes": 600
+      "sha256": "sha256:4f359233b1ad0456812fdcb517ff68dc65c23e660f0a1d39bd202d6d38e93dbc",
+      "size_bytes": 659
     },
     ".spec/conformance/vectors/adversarial_regressions.json": {
       "sha256": "sha256:0d142a620352517f168546b8ba3cf5f626eb7df0e91c072d98a72a3f17526c7b",
@@ -118,6 +118,10 @@
     ".spec/conformance/vectors/profile_hd_2gb_hr.json": {
       "sha256": "sha256:11c1ad3f99b24735c87d21732102ad8f5c87ad3b9ee4e3d01d9c730acaa39436",
       "size_bytes": 2671
+    },
+    ".spec/conformance/vectors/storage_wal_fk_clock.json": {
+      "sha256": "sha256:d60f6e63fa3740c7d9d72c9928dd2d2f8ebbd745758ef81f961979da257d0f4c",
+      "size_bytes": 3508
     },
     ".spec/contracts/cli.schema.json": {
       "sha256": "sha256:e41a43933a15fa262b369a17612cc5fcbdb1b7a556a3b12cdd44d3d226eb8ef6",
@@ -220,8 +224,8 @@
       "size_bytes": 6117
     },
     "contracts/behavioral_contract.md": {
-      "sha256": "sha256:6956e7f1800e3b89e58c6f1cdde78eb65efc06dac5e67aa0ebfb03019153b7be",
-      "size_bytes": 17903
+      "sha256": "sha256:25d54d8a24eb3c318cc4d4307a1cb07d523dff358aa93f45adaef0b7f429bc48",
+      "size_bytes": 19923
     },
     "contracts/synthetic_twins_protocol.md": {
       "sha256": "sha256:baca1970ce2a7c5c0001bb90c8e5fd410249b2f042ac80064fe2d037da481a06",
@@ -232,12 +236,12 @@
       "size_bytes": 2987
     },
     "reconstruction.json": {
-      "sha256": "sha256:dbbc50e9fd321caa620c3920b58558023d43be99f49df84fd26fc0bcff4fd123",
-      "size_bytes": 12482
+      "sha256": "sha256:2124e69264a80596a188844443b24264d307bf5b05e2a8734673a9d2fad633a4",
+      "size_bytes": 13183
     },
     "toolchain.blood-v0.0.25.json": {
-      "sha256": "sha256:60dff73cdfcacbd71236ddf72db42eb26cfb3125ffa6b9c8e18159d94a8caca2",
-      "size_bytes": 8024
+      "sha256": "sha256:9cf1b4851a9c3ecae7798eb8c824179369a5cd42aa91f9e5f72c2d1c4abbc23a",
+      "size_bytes": 8571
     }
   }
 }

@@ -22,7 +22,8 @@
     "check_01_interface_auth_mcp_cli",
     "check_02_catalog_naming_profiles_adv",
     "check_03_usenet_unpack_failover_adv",
-    "check_04_bt_airvpn_recycle_subtitles_sync"
+    "check_04_bt_airvpn_recycle_subtitles_sync",
+    "check_06_storage_wal_fk_clock_rollback"
   ],
   "known_gaps_without_weakening": [
     "CHARTER-GAP-A-LOOPBACK-SANDBOX: macOS sandbox-exec blocks loopback TCP; local rehearsal uses `--isolation local` against loopback-only twins. Full VM network isolation (`--isolation vm`) requires a static Linux arm64 guest kernel/init and static Linux binary + oracle."

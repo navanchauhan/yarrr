@@ -28,7 +28,7 @@
     "Builder unpacks frozen package into clean environment, pins Blood v0.0.25 by SHA-256, and creates `program/run` implementing `version` (exit 0) and unknown subcommand usage error (exit 2).",
     "Reproducible build script writes executable `program/run` targeting host arch for offline checks and `linux-x64` + `BLOOD_CPU=generic` for Tower shadow parity."
   ],
-  "charter_command_template": "charter order judge/spec.charter-v0.json --base <judge_dir> --oracle <oracle_dir> --edit 'program/**' --run check_01_interface_auth_mcp_cli --run check_02_catalog_naming_profiles_adv --run check_03_usenet_unpack_failover_adv --run check_04_bt_airvpn_recycle_subtitles_sync --run check_05_crash_recovery_adv22_adv23 --release off --isolation local --out <order.json>",
+  "charter_command_template": "charter order judge/spec.charter-v0.json --after <ratchet_v0_to_v1.json> --base <judge_dir> --oracle <oracle_dir> --edit 'program/**' --run check_01_interface_auth_mcp_cli --run check_02_catalog_naming_profiles_adv --run check_03_usenet_unpack_failover_adv --run check_04_bt_airvpn_recycle_subtitles_sync --run check_05_crash_recovery_adv22_adv23 --run check_06_storage_wal_fk_clock_rollback --release off --isolation local --out <order.json>",
   "known_gaps_without_weakening": [
     "BLOOD-GAP-01-UNAUDITED-CRYPTO-TLS: Blood v0.0.25 crypto/TLS is pre-alpha unaudited; prohibits production cutover or live credentials.",
     "TOWER-NO-AVX2-GENERIC-CPU: Tower lacks AVX2/BMI2; all Tower binaries MUST be built with BLOOD_CPU=generic."

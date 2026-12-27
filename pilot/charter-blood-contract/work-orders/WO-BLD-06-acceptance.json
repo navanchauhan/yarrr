@@ -10,9 +10,9 @@
     "forbidden_paths": [".humans/**", ".spec/**", "contracts/**", "oracle/**"]
   },
   "acceptance_criteria": [
-    "`charter check` produces verdict `accepted` across all 5 external judge checks (0 violations).",
+    "`charter check` produces verdict `accepted` across all 6 external judge checks (0 violations).",
     "`charter replay` reproduces bit-exact identical receipt bytes.",
-    "All Charter negative controls verified refused/rejected (empty/missing candidate, out-of-scope edit, claim path mismatch, wrong order digest, oracle tamper, gate release refused when `--release off`).",
+    "All Charter negative controls verified refused/rejected (empty/missing candidate, out-of-scope edit, claim path mismatch, wrong order digest, oracle tamper, mismatched ratchet base, gate release refused when `--release off`).",
     "Read-only Tower shadow parity (WO-BLD-05) shows 0 aggregate count drift, 0 files renamed, 0 host media mutations, and 0 private titles/paths in evidence.",
     "Secret & private-data scan across all campaign artifacts returns 0 findings.",
     "`charter gate review` permitted for human review; `charter gate release` explicitly REFUSED (`--release off`) until independent verifier signing custody/isolation and Blood crypto/TLS audit are established."
