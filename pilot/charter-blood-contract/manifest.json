@@ -75,7 +75,15 @@
   },
   "work_orders": {
     "graph": "pilot/charter-blood-contract/work-orders/graph.json",
-    "ordered_ids": ["WO-BLD-01", "WO-BLD-02", "WO-BLD-03", "WO-BLD-04", "WO-BLD-05", "WO-BLD-06"]
+    "ordered_ids": ["WO-BLD-01", "WO-BLD-02", "WO-BLD-03", "WO-BLD-04", "WO-BLD-05", "WO-BLD-PERF", "WO-BLD-06"]
+  },
+  "comparative_benchmarks_wo_bld_perf": {
+    "work_order": "pilot/charter-blood-contract/work-orders/WO-BLD-PERF-comparative-benchmarks.json",
+    "protocol": "pilot/charter-blood-contract/benchmark/PROTOCOL.md",
+    "driver": "pilot/charter-blood-contract/benchmark/bench_driver.py",
+    "go_baseline_evidence": "pilot/charter-blood-contract/evidence/bench_go_b10df51_baseline.json",
+    "negative_control_evidence": "pilot/charter-blood-contract/evidence/bench_driver_negative_control.json",
+    "v1_contract_and_archive_untouched": true
   },
   "observed_rehearsal_results": {
     "charter_lint_v1": "ready",

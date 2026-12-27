@@ -45,6 +45,7 @@ WO-BLD-01 (Baseline Freeze, Blood v0.0.25 Pin, Spec-Only Export & Builder Scaffo
         └── WO-BLD-03 (Synthetic Providers & Native Usenet, BitTorrent, AirVPN, Recycle, Subtitles & Sync)
               └── WO-BLD-04 (SIGKILL Restart Recovery, Durable Leases, Watchdog & Fail-Closed Hardening)
                     ├── WO-BLD-05 (Isolated Read-Only Tower Shadow Parity — GATED on 100% WO-BLD-04 PASS)
+                    ├── WO-BLD-PERF (Objective Go vs Blood AB/BA Comparative Benchmarks — benchmark/PROTOCOL.md)
                     └── WO-BLD-06 (External Acceptance, Charter Replay, Negative Controls & Release Gate)
 ```
 

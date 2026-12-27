@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0.0",
+  "id": "WO-BLD-PERF",
+  "phase": "comparative_performance_benchmarks",
+  "title": "Objective Go vs Blood Comparative Performance & Resource Benchmarks (AB/BA Interleaved)",
+  "depends_on": ["WO-BLD-04"],
+  "blocks": ["WO-BLD-06"],
+  "actor_boundary": {
+    "actor": "external_judge_benchmarker",
+    "precondition": "Blood candidate must first pass 100% of frozen v1 offline conformance (WO-BLD-04, checks 01..06, order sha256:1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af). No hello-world or partial-feature cherry-picking permitted.",
+    "v1_contract_immutability": "Does NOT modify or relax frozen v1 spec, v1 order, v1 oracle tree, or v1 builder archive (sha256:87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3).",
+    "edit_scope": []
+  },
+  "reference_and_candidate_pins": {
+    "reference_go": {
+      "commit_sha": "b10df51547a0ae943576fcfbd258697c8efefb25",
+      "build_mode": "release",
+      "build_command": "CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags='-s -w' -o <out> ./cmd/yarrr",
+      "durability_flags": "SQLite WAL mode + PRAGMA foreign_keys=ON + identical config schema"
+    },
+    "candidate_blood": {
+      "toolchain_release": "anomalyco/blood@v0.0.25",
+      "toolchain_commit": "427981f4d5a53da52eaa1f70b75170bd23c2de46",
+      "build_mode": "release",
+      "host_target_note": "Same host, OS, CPU architecture, resource limits, fixture seeds, and flags as Go reference.",
+      "tower_target_flags": "--target linux-x64 with mandatory BLOOD_CPU=generic (pre-Haswell CPU: sse4_2 avx, no avx2/bmi2)"
+    }
+  },
+  "methodology": {
+    "design": "Interleaved randomized AB/BA paired repetitions (reps >= 5 per workload, seeded deterministic schedule)",
+    "warm_vs_cold": "Separate cold-start/cold-scan measurements from warmed steady-state throughput/latency measurements",
+    "correctness_gate": "Every workload verifies HTTP status codes, exact entity counts, canonical response digests, zero files renamed on adopt, and exact SHA-256 of extracted/relocated media payloads. Any unsupported feature, timeout, or correctness mismatch marks that workload `not_comparable` with no speedup ratio emitted.",
+    "statistics": "Report medians, IQR, min/max, p50/p95/p99, paired Blood/Go ratios, raw per-repetition aggregate samples, and host/CPU/load/confound metadata. Report binary size and clean/incremental compile times separately from runtime workloads."
+  },
+  "workloads": [
+    "W1_cold_start_readiness (cold Popen->/healthz 200 ms, idle RSS & Linux PSS)",
+    "W2_api_read_concurrency (fixed concurrency=8, 400 GET /api/v1/media over 200-item WAL catalog, cold window vs warmed steady state, p50/p95/p99, req/s, CPU ms/req, peak RSS/PSS, canonical digest gate)",
+    "W3_sqlite_write_reopen (100 real HTTP writes in WAL mode + clean shutdown/reopen durability check, ops/s, p50/p95/p99, reopen ms, CPU ms/op, peak RSS)",
+    "W4_catalog_adopt_scan (cold + warm idempotent in-place adoption over 200 synthetic movies + 50 trailer/sample decoys, duration ms, CPU ms/file, peak RSS, files_renamed==0 & count==200 gate)",
+    "W5_mixed_api_workload (fixed concurrency=8, 240 mixed read/search/downloads/health requests against local offline twins, p50/p95/p99, req/s, CPU ms/req, peak RSS)",
+    "W6_synthetic_nntp_throughput (local offline TLS NNTP 4 MiB 8-segment yEnc ZIP -> unpack -> import + exact payload SHA-256 gate, MiB/s, CPU ms/MiB, peak RSS; marked not_comparable if unimplemented)",
+    "W7_synthetic_bt_throughput (local offline pure-Python BEP-3 2 MiB multi-file torrent -> AirVPN loopback -> zero-dup move-and-seed + exact payload SHA-256 & zero staging dup gate, MiB/s, CPU ms/MiB, peak RSS; marked not_comparable if unimplemented)"
+  ],
+  "tower_read_only_comparison_guardrails": {
+    "prefer_off_tower_synthetic_first": true,
+    "precondition": "100% PASS offline v1 conformance (WO-BLD-04) + off-Tower synthetic benchmark completion",
+    "execution_mode": "Strictly sequential bounded read-only runs of separate Go b10df51 and Blood candidate processes/containers on Tower",
+    "forbidden": [
+      "benchmarking_active_production_service",
+      "sharing_production_database_or_wal",
+      "writing_to_live_media",
+      "enabling_watcher_or_scheduler",
+      "live_provider_or_network_egress",
+      "production_restart_or_cutover",
+      "logging_real_titles_or_paths"
+    ],
+    "bounds": "Cgroup/container CPU quota, RAM cap <= 1024 MB, hard wall-time cap, aggregate-only metrics (counts, duration, p50/p95/p99, RSS/PSS, CPU time)"
+  },
+  "artifacts": {
+    "protocol": "pilot/charter-blood-contract/benchmark/PROTOCOL.md",
+    "driver": "pilot/charter-blood-contract/benchmark/bench_driver.py",
+    "go_baseline_evidence": "pilot/charter-blood-contract/evidence/bench_go_b10df51_baseline.json",
+    "negative_control_evidence": "pilot/charter-blood-contract/evidence/bench_driver_negative_control.json"
+  }
+}

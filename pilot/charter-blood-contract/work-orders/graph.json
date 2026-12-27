@@ -20,6 +20,7 @@
     "WO-BLD-03",
     "WO-BLD-04",
     "WO-BLD-05",
+    "WO-BLD-PERF",
     "WO-BLD-06"
   ],
   "nodes": [
@@ -124,10 +125,29 @@
       "work_order_file": "pilot/charter-blood-contract/work-orders/WO-BLD-05-tower-readonly-shadow-parity.json"
     },
     {
+      "id": "WO-BLD-PERF",
+      "title": "Objective Go vs Blood Comparative Performance & Resource Benchmarks (AB/BA Interleaved)",
+      "phase": "comparative_performance_benchmarks",
+      "depends_on": ["WO-BLD-04"],
+      "actor": "external_judge_benchmarker",
+      "gate_precondition": "100% PASS v1 offline conformance (WO-BLD-04, checks 01..06); no partial-feature cherry-picking; v1 contract & builder archive unchanged",
+      "edit_scope": [],
+      "forbidden_paths": ["production_db", "live_media_writes", "live_service_config", "vpn_interfaces"],
+      "deliverables": [
+        "Interleaved randomized AB/BA benchmark report (reps >= 5 per workload) across W1..W7 with medians, IQR, p50/p95/p99, paired Blood/Go ratios, raw aggregate samples, and host/CPU/load confounds",
+        "Separate binary size and clean/incremental compile-time measurements for Go b10df51 release vs Blood v0.0.25 release (BLOOD_CPU=generic on linux-x64)",
+        "Correctness-gated comparison marking any failing or unimplemented workload `not_comparable`",
+        "Optional sequential bounded read-only Tower library inventory resource comparison (separate Go & Blood copies, separate ephemeral DBs, :ro media mount, --network=none, never active service)"
+      ],
+      "charter_checks": ["bench_driver_go_baseline", "bench_driver_negative_control", "bench_driver_ab_ba_comparison"],
+      "known_gaps_without_weakening": ["BLOOD-GAP-01-UNAUDITED-CRYPTO-TLS", "TOWER-NO-AVX2-GENERIC-CPU"],
+      "work_order_file": "pilot/charter-blood-contract/work-orders/WO-BLD-PERF-comparative-benchmarks.json"
+    },
+    {
       "id": "WO-BLD-06",
       "title": "External Acceptance, Charter Replay, Negative Controls, Privacy Scan & Release Gate",
       "phase": "acceptance",
-      "depends_on": ["WO-BLD-04", "WO-BLD-05"],
+      "depends_on": ["WO-BLD-04", "WO-BLD-05", "WO-BLD-PERF"],
       "actor": "external_judge",
       "edit_scope": [],
       "forbidden_paths": [".humans/**", ".spec/**", "contracts/**", "oracle/**"],

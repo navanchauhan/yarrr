@@ -3,7 +3,7 @@
   "id": "WO-BLD-06",
   "phase": "acceptance",
   "title": "External Acceptance, Charter Replay, Negative Controls, Privacy Scan & Release Gate",
-  "depends_on": ["WO-BLD-04", "WO-BLD-05"],
+  "depends_on": ["WO-BLD-04", "WO-BLD-05", "WO-BLD-PERF"],
   "actor_boundary": {
     "actor": "external_judge",
     "edit_scope": [],
