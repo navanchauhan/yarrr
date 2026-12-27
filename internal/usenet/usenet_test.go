@@ -1,6 +1,7 @@
 package usenet_test
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/ecdsa"
@@ -9,11 +10,13 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"math/big"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -268,5 +271,190 @@ func TestObfuscatedMultiFileNZBSubjectNames_ADV16(t *testing.T) {
 	got2, err := os.ReadFile(filepath.Join(dest, "Harry.Potter.S01E01.part02.rar"))
 	if err != nil || !bytes.Equal(got2, vol2) {
 		t.Fatalf("part02.rar mismatch: err=%v len=%d", err, len(got2))
+	}
+}
+
+func TestUsenetWedgedSocketNoProgressAndRecovery_ADV23(t *testing.T) {
+	srvTLS, cliTLS := selfSignedTLSConfig(t)
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", srvTLS)
+	if err != nil {
+		t.Fatalf("tls listen: %v", err)
+	}
+	defer ln.Close()
+
+	payload := bytes.Repeat([]byte("ADV23-RECOVER-"), 256)
+	encoded := usenet.EncodeYEnc("Recovered.2026.1080p.mkv", payload)
+	var wedge atomic.Bool
+	wedge.Store(true)
+
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				_, _ = c.Write([]byte("200 twin ready\r\n"))
+				sc := bufio.NewScanner(c)
+				for sc.Scan() {
+					line := strings.TrimSpace(sc.Text())
+					switch {
+					case strings.HasPrefix(line, "AUTHINFO USER"):
+						_, _ = c.Write([]byte("381 pass\r\n"))
+					case strings.HasPrefix(line, "AUTHINFO PASS"):
+						_, _ = c.Write([]byte("281 ok\r\n"))
+					case strings.HasPrefix(line, "BODY "):
+						if wedge.Load() {
+							// Simulate silently wedged NNTP socket (never replies until client closes)
+							time.Sleep(10 * time.Second)
+							return
+						}
+						_, _ = c.Write([]byte("222 0 <seg1@adv23.twin>\r\n"))
+						_, _ = c.Write(encoded)
+						_, _ = c.Write([]byte("\r\n.\r\n"))
+					case line == "QUIT":
+						_, _ = c.Write([]byte("205 bye\r\n"))
+						return
+					}
+				}
+			}(conn)
+		}
+	}()
+
+	host, portStr, _ := net.SplitHostPort(ln.Addr().String())
+	port := 0
+	for _, ch := range portStr {
+		port = port*10 + int(ch-'0')
+	}
+
+	nzbXML := `<?xml version="1.0" encoding="utf-8"?>
+<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
+  <file poster="test" subject="&quot;Recovered.2026.1080p.mkv&quot; yEnc (1/1)">
+    <groups><group>alt.binaries.movies</group></groups>
+    <segments>
+      <segment bytes="3584" number="1">seg1@adv23.twin</segment>
+    </segments>
+  </file>
+</nzb>`
+	nzb, err := usenet.ParseNZB(strings.NewReader(nzbXML))
+	if err != nil {
+		t.Fatalf("parse nzb: %v", err)
+	}
+
+	client := usenet.NewClient(usenet.ServerSpec{
+		Name: "Wedged-Twin", Host: host, Port: port, TLS: true, TLSConfig: cliTLS,
+		MaxConnections: 2, Username: "u", Password: "p",
+	}, false, nil)
+	client.ReadTimeout = 500 * time.Millisecond
+	client.NoProgressTimeout = 150 * time.Millisecond
+
+	// 1. Negative test: wedged socket MUST abort cleanly with ErrUsenetNoProgress and release all conns
+	start := time.Now()
+	_, err = client.DownloadNZBWithProgress(context.Background(), nzb, t.TempDir(), nil)
+	if !errors.Is(err, usenet.ErrUsenetNoProgress) {
+		t.Fatalf("expected ErrUsenetNoProgress on wedged socket, got %v", err)
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatalf("wedged socket took too long to abort: %v", time.Since(start))
+	}
+	if got := client.ActiveConnections(); got != 0 {
+		t.Fatalf("expected 0 active connections after abort, got %d", got)
+	}
+
+	// 2. Recovery: once server recovers, retry completes cleanly with progress callback
+	wedge.Store(false)
+	var progressCalls atomic.Int64
+	dest := t.TempDir()
+	files, err := client.DownloadNZBWithProgress(context.Background(), nzb, dest, func(done, total int64) {
+		if done > 0 {
+			progressCalls.Add(1)
+		}
+	})
+	if err != nil {
+		t.Fatalf("expected recovery download to succeed, got %v", err)
+	}
+	if len(files) != 1 || progressCalls.Load() == 0 {
+		t.Fatalf("expected 1 file & >=1 progress callback, got files=%d calls=%d", len(files), progressCalls.Load())
+	}
+	gotBytes, err := os.ReadFile(files[0])
+	if err != nil || !bytes.Equal(gotBytes, payload) {
+		t.Fatalf("recovered payload mismatch: err=%v len=%d", err, len(gotBytes))
+	}
+}
+
+func TestUsenetSlowProgressingNotAborted_ADV23(t *testing.T) {
+	srvTLS, cliTLS := selfSignedTLSConfig(t)
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", srvTLS)
+	if err != nil {
+		t.Fatalf("tls listen: %v", err)
+	}
+	defer ln.Close()
+
+	full := bytes.Repeat([]byte("SLOW-BUT-STEADY-"), 192) // 3072 bytes = 3 x 1024
+	parts := map[string][]byte{
+		"<s1@slow.twin>": usenet.EncodeYEncPart("Slow.2026.mkv", full, 1, 3, 1, 1024),
+		"<s2@slow.twin>": usenet.EncodeYEncPart("Slow.2026.mkv", full, 2, 3, 1025, 2048),
+		"<s3@slow.twin>": usenet.EncodeYEncPart("Slow.2026.mkv", full, 3, 3, 2049, 3072),
+	}
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				_, _ = c.Write([]byte("200 slow ready\r\n"))
+				sc := bufio.NewScanner(c)
+				for sc.Scan() {
+					line := strings.TrimSpace(sc.Text())
+					switch {
+					case strings.HasPrefix(line, "BODY "):
+						// Each segment takes 90ms (< 220ms no-progress timeout), total 270ms (> 220ms)
+						time.Sleep(90 * time.Millisecond)
+						id := strings.TrimSpace(strings.TrimPrefix(line, "BODY "))
+						_, _ = c.Write([]byte("222 0 " + id + "\r\n"))
+						_, _ = c.Write(parts[id])
+						_, _ = c.Write([]byte("\r\n.\r\n"))
+					case line == "QUIT":
+						_, _ = c.Write([]byte("205 bye\r\n"))
+						return
+					}
+				}
+			}(conn)
+		}
+	}()
+
+	host, portStr, _ := net.SplitHostPort(ln.Addr().String())
+	port := 0
+	for _, ch := range portStr {
+		port = port*10 + int(ch-'0')
+	}
+	nzbXML := `<?xml version="1.0" encoding="utf-8"?>
+<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
+  <file poster="test" subject="&quot;Slow.2026.mkv&quot; yEnc (1/3)">
+    <groups><group>alt.binaries.movies</group></groups>
+    <segments>
+      <segment bytes="1024" number="1">s1@slow.twin</segment>
+      <segment bytes="1024" number="2">s2@slow.twin</segment>
+      <segment bytes="1024" number="3">s3@slow.twin</segment>
+    </segments>
+  </file>
+</nzb>`
+	nzb, _ := usenet.ParseNZB(strings.NewReader(nzbXML))
+	client := usenet.NewClient(usenet.ServerSpec{
+		Name: "Slow-Twin", Host: host, Port: port, TLS: true, TLSConfig: cliTLS, MaxConnections: 1,
+	}, false, nil)
+	client.ReadTimeout = 500 * time.Millisecond
+	client.NoProgressTimeout = 220 * time.Millisecond
+
+	files, err := client.DownloadNZBWithProgress(context.Background(), nzb, t.TempDir(), nil)
+	if err != nil {
+		t.Fatalf("slow-but-progressing download MUST NOT abort: %v", err)
+	}
+	got, err := os.ReadFile(files[0])
+	if err != nil || !bytes.Equal(got, full) {
+		t.Fatalf("slow download payload mismatch: err=%v len=%d", err, len(got))
 	}
 }

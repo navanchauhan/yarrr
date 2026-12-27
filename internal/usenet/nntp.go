@@ -20,6 +20,13 @@ import (
 	"time"
 )
 
+var ErrUsenetNoProgress = errors.New("usenet download no progress timeout")
+
+const (
+	defaultNNTPReadTimeout       = 45 * time.Second
+	defaultUsenetNoProgressLimit = 120 * time.Second
+)
+
 type DialContextFunc func(ctx context.Context, network, addr string) (net.Conn, error)
 
 type ServerSpec struct {
@@ -34,14 +41,30 @@ type ServerSpec struct {
 }
 
 type Client struct {
-	Server      ServerSpec
-	RouteViaVPN bool
-	DialDirect  DialContextFunc
-	DialVPN     DialContextFunc
+	Server            ServerSpec
+	RouteViaVPN       bool
+	DialDirect        DialContextFunc
+	DialVPN           DialContextFunc
+	ReadTimeout       time.Duration
+	NoProgressTimeout time.Duration
 
 	activeConns atomic.Int64
 	semOnce     sync.Once
 	connSem     chan struct{}
+}
+
+func (c *Client) readTimeout() time.Duration {
+	if c.ReadTimeout > 0 {
+		return c.ReadTimeout
+	}
+	return defaultNNTPReadTimeout
+}
+
+func (c *Client) noProgressTimeout() time.Duration {
+	if c.NoProgressTimeout > 0 {
+		return c.NoProgressTimeout
+	}
+	return defaultUsenetNoProgressLimit
 }
 
 func NewClient(spec ServerSpec, routeViaVPN bool, dialVPN DialContextFunc) *Client {
@@ -152,6 +175,11 @@ func (c *Client) openNNTPOnce(ctx context.Context) (*nntpConn, bool, error) {
 		return nil, false, err
 	}
 	c.activeConns.Add(1)
+	stopCancel := context.AfterFunc(ctx, func() {
+		_ = conn.SetDeadline(time.Now())
+	})
+	defer stopCancel()
+	_ = conn.SetDeadline(time.Now().Add(c.readTimeout()))
 	tp := textproto.NewConn(conn)
 	code, msg, err := tp.ReadCodeLine(20) // 200 or 201 greeting
 	if err != nil {
@@ -191,6 +219,7 @@ func (c *Client) openNNTPOnce(ctx context.Context) (*nntpConn, bool, error) {
 			}
 		}
 	}
+	_ = conn.SetDeadline(time.Time{})
 	return &nntpConn{conn: conn, tp: tp}, false, nil
 }
 
@@ -198,6 +227,7 @@ func (c *Client) closeNNTP(nc *nntpConn) {
 	if nc == nil {
 		return
 	}
+	_ = nc.conn.SetDeadline(time.Now().Add(2 * time.Second))
 	_, _ = nc.tp.Cmd("QUIT")
 	_ = nc.tp.Close()
 	c.activeConns.Add(-1)
@@ -219,10 +249,19 @@ var nntpBufPool = sync.Pool{
 	},
 }
 
-func (nc *nntpConn) fetchBodyInto(msgID string, buf *bytes.Buffer) ([]byte, error) {
+func (nc *nntpConn) fetchBodyInto(ctx context.Context, msgID string, buf *bytes.Buffer, timeout time.Duration) ([]byte, error) {
 	if !strings.HasPrefix(msgID, "<") {
 		msgID = "<" + msgID + ">"
 	}
+	stopCancel := context.AfterFunc(ctx, func() {
+		_ = nc.conn.SetDeadline(time.Now())
+	})
+	defer stopCancel()
+	if timeout > 0 {
+		_ = nc.conn.SetDeadline(time.Now().Add(timeout))
+	}
+	defer func() { _ = nc.conn.SetDeadline(time.Time{}) }()
+
 	id, err := nc.tp.Cmd("BODY %s", msgID)
 	if err != nil {
 		return nil, err
@@ -243,6 +282,13 @@ func (nc *nntpConn) fetchBodyInto(msgID string, buf *bytes.Buffer) ([]byte, erro
 // (bounded globally across concurrent downloads via connSem), decodes yEnc parts, and streams
 // assembled files cleanly to disk via WriteAt to keep RSS low even on multi-GB releases.
 func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]string, error) {
+	return c.DownloadNZBWithProgress(ctx, nzb, destDir, nil)
+}
+
+// DownloadNZBWithProgress downloads an NZB while enforcing per-segment socket deadlines and a
+// monotonic no-progress watchdog (ADV-23). onProgress is invoked as decoded bytes land so
+// callers can persist durable progress and heartbeats without false-stalling slow downloads.
+func (c *Client) DownloadNZBWithProgress(ctx context.Context, nzb *NZB, destDir string, onProgress func(doneBytes, totalBytes int64)) ([]string, error) {
 	if err := os.MkdirAll(destDir, 0o755); err != nil {
 		return nil, err
 	}
@@ -253,9 +299,13 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 		msgID   string
 	}
 	var jobs []segJob
+	var totalBytes int64
 	for fi, f := range nzb.Files {
 		for si, seg := range f.Segments {
 			jobs = append(jobs, segJob{fileIdx: fi, segIdx: si, msgID: seg.MessageID})
+			if seg.Bytes > 0 {
+				totalBytes += seg.Bytes
+			}
 		}
 	}
 
@@ -318,9 +368,13 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 	close(jobCh)
 
 	var (
-		wg       sync.WaitGroup
-		firstErr error
-		errOnce  sync.Once
+		wg              sync.WaitGroup
+		firstErr        error
+		errOnce         sync.Once
+		doneBytes       atomic.Int64
+		startMono       = time.Now()
+		lastProgElapsed atomic.Int64
+		progMu          sync.Mutex
 	)
 	setErr := func(err error) {
 		errOnce.Do(func() {
@@ -329,6 +383,41 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 		})
 	}
 
+	// Monotonic no-progress watchdog: cancels wedged NNTP downloads without touching slow-but-progressing ones.
+	noProgLimit := c.noProgressTimeout()
+	watchDone := make(chan struct{})
+	var watchWg sync.WaitGroup
+	if noProgLimit > 0 && len(jobs) > 0 {
+		tickDur := noProgLimit / 4
+		if tickDur < 20*time.Millisecond {
+			tickDur = 20 * time.Millisecond
+		}
+		if tickDur > 5*time.Second {
+			tickDur = 5 * time.Second
+		}
+		watchWg.Add(1)
+		go func() {
+			defer watchWg.Done()
+			t := time.NewTicker(tickDur)
+			defer t.Stop()
+			for {
+				select {
+				case <-watchDone:
+					return
+				case <-dlCtx.Done():
+					return
+				case <-t.C:
+					idle := time.Since(startMono) - time.Duration(lastProgElapsed.Load())
+					if idle >= noProgLimit {
+						setErr(fmt.Errorf("%w: no segment progress for %s", ErrUsenetNoProgress, idle.Round(time.Millisecond)))
+						return
+					}
+				}
+			}
+		}()
+	}
+
+	readTimeout := c.readTimeout()
 	for w := 0; w < workers; w++ {
 		wg.Add(1)
 		go func() {
@@ -354,7 +443,7 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 					setErr(dlCtx.Err())
 					return
 				}
-				body, err := nc.fetchBodyInto(j.msgID, &bufs.raw)
+				body, err := nc.fetchBodyInto(dlCtx, j.msgID, &bufs.raw, readTimeout)
 				if err != nil {
 					setErr(err)
 					return
@@ -408,10 +497,20 @@ func (c *Client) DownloadNZB(ctx context.Context, nzb *NZB, destDir string) ([]s
 					a.seqParts[j.segIdx] = cp
 				}
 				a.mu.Unlock()
+
+				done := doneBytes.Add(int64(len(part.Data)))
+				lastProgElapsed.Store(int64(time.Since(startMono)))
+				if onProgress != nil {
+					progMu.Lock()
+					onProgress(done, totalBytes)
+					progMu.Unlock()
+				}
 			}
 		}()
 	}
 	wg.Wait()
+	close(watchDone)
+	watchWg.Wait()
 	if firstErr != nil {
 		cleanupAssemblies()
 		return nil, firstErr
