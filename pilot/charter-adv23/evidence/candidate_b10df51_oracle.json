@@ -1,0 +1,75 @@
+{
+  "oracle": "yarrr-adv23-blackbox/v1",
+  "binary_sha256": "140e51eab4500559c13a0caa75163bd8f14eb4106b32d0ab8333ee1045c12b5c",
+  "verdict": "passed",
+  "checks": [
+    {
+      "id": "ghost_blocklist_reconcile",
+      "status": "passed",
+      "duration_s": 1.02,
+      "detail": "ghost active row healed idempotently to blocklisted with /healthz telemetry",
+      "observations": {
+        "status_after_restart_1": "blocklisted",
+        "error_code_after_restart_1": "nntp_missing_article",
+        "status_after_restart_2": "blocklisted",
+        "healthz_has_recovery": true,
+        "ghost_reconciled_count_1": 1,
+        "ghost_reconciled_count_2": 0
+      }
+    },
+    {
+      "id": "bounded_escalation_no_retry_storm",
+      "status": "passed",
+      "duration_s": 0.51,
+      "detail": "exhausted job escalated cleanly to terminal failed/recovery_budget_exhausted",
+      "observations": {
+        "status": "failed",
+        "error_code": "recovery_budget_exhausted",
+        "recovery_attempts": 3,
+        "escalated_terminal": 1
+      }
+    },
+    {
+      "id": "nntp_wedged_no_progress_and_recovery",
+      "status": "passed",
+      "duration_s": 77.11,
+      "detail": "wedged NNTP aborted cleanly, backed off, and recovered to completed import",
+      "observations": {
+        "elapsed_s": 76.7,
+        "final_status": "completed",
+        "recovery_attempts": 1,
+        "saw_retry_backoff": true,
+        "nntp_wedged_requests": 1,
+        "nntp_served_requests": 1,
+        "active_nntp_conns_end": 0,
+        "jellyfin_notified": true
+      }
+    },
+    {
+      "id": "progress_and_idle_no_false_positive",
+      "status": "passed",
+      "duration_s": 4.73,
+      "detail": "idle daemon and slow-but-progressing download had zero false recoveries",
+      "observations": {
+        "idle_status": "ok",
+        "completed_status": "completed",
+        "post_restart_status": "completed",
+        "recovery_attempts": 0,
+        "stale_reconciled_post": 0
+      }
+    },
+    {
+      "id": "vpn_fail_closed_and_bt_lease",
+      "status": "passed",
+      "duration_s": 19.11,
+      "detail": "VPN fail-closed preserved and active BT job persists durable lease & heartbeat",
+      "observations": {
+        "vpndown_preserved": true,
+        "vpnup_bt_status": "downloading",
+        "has_worker_lease_id": true,
+        "has_heartbeat_at": true,
+        "active_leases": 1
+      }
+    }
+  ]
+}

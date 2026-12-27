@@ -1,0 +1,98 @@
+{
+  "schema": "charter-brownfield-pilot/v1",
+  "pilot_id": "yarrr-adv23-recovery-replay",
+  "target_repository": "yarrr",
+  "pinned_snapshots": {
+    "baseline_commit": "09488ee15b4eeceeb841c1d9acc274eb2b8b0752",
+    "spec_ratchet_commit": "df01aff",
+    "impl_only_commit": "cc7e90c",
+    "fixed_commit": "b10df51547a0ae943576fcfbd258697c8efefb25"
+  },
+  "extracted_contracts": {
+    "humans_sources": [
+      ".humans/constitution.md",
+      ".humans/standing/reliability.md",
+      ".humans/standing/security.md"
+    ],
+    "spec_sources": [
+      ".spec/contracts/schema.sql",
+      ".spec/contracts/openapi.json",
+      ".spec/conformance/vectors/adversarial_regressions.json#ADV-23"
+    ],
+    "observable_behaviors": [
+      {
+        "id": "ghost_blocklist_reconcile",
+        "observable": "An active downloading row whose release is already blocklisted heals idempotently on reconciliation to status=blocklisted preserving error_code, and /healthz surfaces recovery.ghost_blocklists_reconciled >= 1.",
+        "oracle_check": "ghost_blocklist_reconcile"
+      },
+      {
+        "id": "bounded_escalation_no_retry_storm",
+        "observable": "Downloads track durable lease, heartbeat, recovery_attempts, and next_retry_at state; once recovery_attempts reaches the max budget, the job escalates to terminal status=failed with error_code=recovery_budget_exhausted and /healthz recovery.escalated_terminal >= 1.",
+        "oracle_check": "bounded_escalation_no_retry_storm"
+      },
+      {
+        "id": "nntp_wedged_no_progress_and_recovery",
+        "observable": "A silently wedged TLS NNTP socket aborts within bounded timeout, enters queued backoff (recovery_attempts >= 1, next_retry_at set), and automatically recovers to status=completed with 0 leaked NNTP connections once the server responds.",
+        "oracle_check": "nntp_wedged_no_progress_and_recovery"
+      },
+      {
+        "id": "progress_and_idle_no_false_positive",
+        "observable": "Normal idle operation creates zero spurious downloads or recoveries, and a slow-but-progressing multi-segment download completes with recovery_attempts=0 and remains completed across daemon restart.",
+        "oracle_check": "progress_and_idle_no_false_positive"
+      },
+      {
+        "id": "vpn_fail_closed_and_bt_lease",
+        "observable": "When AirVPN is enabled and disconnected, BitTorrent stays fail-closed in paused_vpn_down (recovery_attempts=0) across restarts; when AirVPN is up, an active no-peer BitTorrent job stays inside its stall window while persisting durable worker_lease_id, heartbeat_at, and /healthz recovery.active_leases >= 1.",
+        "oracle_check": "vpn_fail_closed_and_bt_lease"
+      }
+    ]
+  },
+  "external_oracle": {
+    "path": "pilot/charter-adv23/oracle/holdout_adv23.py",
+    "sha256": "sha256:978ad886fae9a5e3c8987028de45b81de3064cb9be2734ee9337f90733b98964",
+    "candidate_source_imports": false,
+    "candidate_test_reliance": false,
+    "fixtures": "synthetic_only_localhost_ephemeral"
+  },
+  "scope_boundaries": {
+    "implementation_edit_scope": [
+      "cmd/yarrr/main.go",
+      "internal/**"
+    ],
+    "protected_paths": [
+      ".humans/**",
+      ".spec/**",
+      "scripts/wo/**",
+      "pilot/**"
+    ]
+  },
+  "charter_v0_compatibility_gaps": [
+    {
+      "id": "GAP-1-EXTERNAL-ORACLE",
+      "summary": "Charter v0 requires every check file listed in spec.checks[].files to be a plain relative path inside --base; external read-only oracle directories outside candidate source are rejected (exit 2).",
+      "needed_interface": "First-class external read-only oracle mount (--oracle-dir) pinned by digest outside --base/--candidate."
+    },
+    {
+      "id": "GAP-2-BUILD-CACHE-ISOLATION",
+      "summary": "workspace.run_check resets HOME to an empty tmpdir and strips GOMODCACHE/GOCACHE, causing offline Go builds (GOPROXY=off) inside checks to fail unless dependencies are vendored or an explicit read-only cache/build-adapter is provided.",
+      "needed_interface": "Declarative build adapter or read-only toolchain cache mount (--ro-cache) producing a content-addressed binary passed to external black-box checks."
+    },
+    {
+      "id": "GAP-3-MULTISTAGE-BROWNFIELD-REPLAY",
+      "summary": "A brownfield fix spanning spec-ratchet (df01aff) + implementation (a32ce4c, cc7e90c) + repo-holdout (b10df51) cannot be checked in one implementation-only Charter order without rejecting .spec/ and scripts/wo/ edits.",
+      "needed_interface": "Multi-stage / paired-commit brownfield replay mode separating spec-pin stage from implementation-scope stage."
+    },
+    {
+      "id": "GAP-4-SANDBOX-AND-SIGNING",
+      "summary": "Charter v0 checks run in local mode without an OS/network sandbox; gate release requires signed receipts and --signers, which local unsigned replay does not yet establish.",
+      "needed_interface": "Isolated sandbox runner + verifier signing key infrastructure for release-gated receipts."
+    }
+  ],
+  "observed_evidence": {
+    "baseline_binary_sha256": "sha256:9d141906d9d7df180ff12b3338f2a7ebc815ddcff219e4cd06c94440ac4f1624",
+    "baseline_verdict": "failed (1/5 passed, 4/5 behavioral failures)",
+    "candidate_binary_sha256": "sha256:140e51eab4500559c13a0caa75163bd8f14eb4106b32d0ab8333ee1045c12b5c",
+    "candidate_verdict": "passed (5/5 passed)",
+    "charter_v0_negative_controls_rejected": 7
+  }
+}

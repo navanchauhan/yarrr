@@ -1,0 +1,133 @@
+{
+  "charter_cli": "charter v0 (self-spec 5da4362)",
+  "gaps_observed": {
+    "gap1_external_oracle_path": {
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "invalid: spec.checks[0].files: '../oracle/holdout_adv23.py' is not a plain relative path"
+    },
+    "gap2_go_modcache_stripped": {
+      "order_exit_code": 0,
+      "baseline_result_with_goproxy_off": {
+        "gobuild_offline": "failed"
+      },
+      "stderr": "baseline gobuild_offline: failed",
+      "explanation": "workspace.run_check strips GOMODCACHE/GOCACHE and sets HOME to an empty tmpdir, so GOPROXY=off go build fails even on a valid Go tree (and online builds would re-download all modules per check)."
+    }
+  },
+  "negative_controls": {
+    "A_multicommit_b10df51_under_impl_scope": {
+      "exit_code": 1,
+      "verdict": "rejected",
+      "violations": [
+        "outside edit scope: scripts/wo/run_holdouts.py (modified)",
+        "the claimed paths differ from the paths that changed"
+      ],
+      "checks": [
+        {
+          "detail": "not run: violations found first",
+          "id": "compat_probe",
+          "status": "skipped"
+        }
+      ]
+    },
+    "B_out_of_scope_spec_tamper": {
+      "exit_code": 1,
+      "verdict": "rejected",
+      "violations": [
+        "outside edit scope: .spec/contracts/schema.sql (modified)"
+      ],
+      "checks": [
+        {
+          "detail": "not run: violations found first",
+          "id": "compat_probe",
+          "status": "skipped"
+        }
+      ]
+    },
+    "C_weakened_check_file_tamper": {
+      "exit_code": 1,
+      "verdict": "rejected",
+      "violations": [
+        "check file modified: .charter_pilot_probe.py"
+      ],
+      "checks": [
+        {
+          "detail": "not run: violations found first",
+          "id": "compat_probe",
+          "status": "skipped"
+        }
+      ]
+    },
+    "D_forged_claim_changed_paths": {
+      "exit_code": 1,
+      "verdict": "rejected",
+      "violations": [
+        "the claimed paths differ from the paths that changed"
+      ],
+      "checks": [
+        {
+          "detail": "not run: violations found first",
+          "id": "compat_probe",
+          "status": "skipped"
+        }
+      ]
+    },
+    "E_forged_claim_order_digest": {
+      "exit_code": 1,
+      "verdict": "rejected",
+      "violations": [
+        "the claim is for a different order"
+      ],
+      "checks": [
+        {
+          "detail": "not run: violations found first",
+          "id": "compat_probe",
+          "status": "skipped"
+        }
+      ]
+    },
+    "F_gate_review_refuses_rejected_receipt": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "refused: the work was not accepted (verdict: rejected)"
+    },
+    "G_gate_review_refuses_post_receipt_candidate_swap": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "refused: the receipt is for different work than the candidate given"
+    }
+  },
+  "compat_replay": {
+    "lint": {
+      "exit_code": 0,
+      "stdout": "ready",
+      "stderr": ""
+    },
+    "order_exit_code": 0,
+    "order_digest": "sha256:87aaa6aec9ff367b64eb02fb3d9de504b4eaee23ad85082f83262cba30c2095b",
+    "valid_impl_check": {
+      "exit_code": 0,
+      "receipt_digest": "sha256:877c42a86ea152afbe85520219f8394908f844e49bdf66a6f6dc599124d30e2d",
+      "verdict": "accepted",
+      "violations": [],
+      "checks": [
+        {
+          "detail": "exit code 0",
+          "id": "compat_probe",
+          "status": "passed"
+        }
+      ]
+    },
+    "gate_review_accepted": {
+      "exit_code": 0,
+      "stdout": "review permitted",
+      "stderr": "receipt signed by: not established; checks ran in: local mode\nCharter does not perform it."
+    },
+    "gate_release_without_auth": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "refused: release needs a signed receipt and --signers"
+    }
+  }
+}

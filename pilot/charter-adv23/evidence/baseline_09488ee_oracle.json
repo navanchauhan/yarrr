@@ -1,0 +1,77 @@
+{
+  "oracle": "yarrr-adv23-blackbox/v1",
+  "binary_sha256": "9d141906d9d7df180ff12b3338f2a7ebc815ddcff219e4cd06c94440ac4f1624",
+  "verdict": "failed",
+  "checks": [
+    {
+      "id": "ghost_blocklist_reconcile",
+      "status": "failed",
+      "duration_s": 1.02,
+      "detail": "ghost downloading row not healed to blocklisted (got status='queued')",
+      "observations": {
+        "status_after_restart_1": "queued",
+        "error_code_after_restart_1": null,
+        "status_after_restart_2": "queued",
+        "healthz_has_recovery": false,
+        "ghost_reconciled_count_1": null,
+        "ghost_reconciled_count_2": null
+      }
+    },
+    {
+      "id": "bounded_escalation_no_retry_storm",
+      "status": "failed",
+      "duration_s": 0.51,
+      "detail": "durable lease/backoff/recovery_attempts contract absent in schema (missing: heartbeat_at, next_retry_at, recovery_attempts, worker_lease_id); unbounded retries possible",
+      "observations": {
+        "missing_columns": [
+          "heartbeat_at",
+          "next_retry_at",
+          "recovery_attempts",
+          "worker_lease_id"
+        ]
+      }
+    },
+    {
+      "id": "nntp_wedged_no_progress_and_recovery",
+      "status": "failed",
+      "duration_s": 58.96,
+      "detail": "wedged NNTP download never aborted/backed off within deadline: {'elapsed_s': 58.5, 'final_status': 'downloading', 'recovery_attempts': None, 'saw_retry_backoff': False, 'nntp_wedged_requests': 1, 'nntp_served_requests': 0, 'active_nntp_conns_end': 1, 'jellyfin_notified': False}",
+      "observations": {
+        "elapsed_s": 58.5,
+        "final_status": "downloading",
+        "recovery_attempts": null,
+        "saw_retry_backoff": false,
+        "nntp_wedged_requests": 1,
+        "nntp_served_requests": 0,
+        "active_nntp_conns_end": 1,
+        "jellyfin_notified": false
+      }
+    },
+    {
+      "id": "progress_and_idle_no_false_positive",
+      "status": "passed",
+      "duration_s": 4.65,
+      "detail": "idle daemon and slow-but-progressing download had zero false recoveries",
+      "observations": {
+        "idle_status": "ok",
+        "completed_status": "completed",
+        "post_restart_status": "completed",
+        "recovery_attempts": 0,
+        "stale_reconciled_post": 0
+      }
+    },
+    {
+      "id": "vpn_fail_closed_and_bt_lease",
+      "status": "failed",
+      "duration_s": 19.09,
+      "detail": "BT job missing durable worker_lease_id / heartbeat_at / active_leases: {'vpndown_preserved': True, 'vpnup_bt_status': 'downloading', 'has_worker_lease_id': False, 'has_heartbeat_at': False, 'active_leases': None}",
+      "observations": {
+        "vpndown_preserved": true,
+        "vpnup_bt_status": "downloading",
+        "has_worker_lease_id": false,
+        "has_heartbeat_at": false,
+        "active_leases": null
+      }
+    }
+  ]
+}
