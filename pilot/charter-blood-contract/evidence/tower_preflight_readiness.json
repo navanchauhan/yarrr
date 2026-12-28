@@ -1,0 +1,178 @@
+{
+  "schema_version": "1.0.0",
+  "work_order": "WO-BLD-NEXT",
+  "phase": "bounded_safety_preflight_synthetic_only",
+  "real_library_accessed": false,
+  "candidate_executed_on_tower": false,
+  "production_modified": false,
+  "host_packages_installed": false,
+  "docker_images_pulled": false,
+  "preflight_verdict": "ISOLATION_VERIFIED_WITH_LOAD_AND_LIBARCHIVE_CAVEATS",
+  "tower_readonly_inventory": {
+    "os_kernel": "Linux 6.18.38-Unraid x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E31220 @ 3.10GHz",
+    "cpu_cores": 4,
+    "isa_flags_checked": {
+      "sse4_2": true,
+      "avx": true,
+      "avx2": false,
+      "bmi2": false,
+      "requires_blood_cpu_generic": true
+    },
+    "load_average_observed": {
+      "initial": "7.27 7.42 6.75",
+      "before_preflight": "7.96 7.54 6.80",
+      "after_preflight": "7.80 7.53 6.81",
+      "headroom_assessment": "HIGH_CPU_CONTENTION (~1.8x-2.0x over 4 cores; unsafe for noisy native perf benchmarks without quiet window or non-production x86_64 host)"
+    },
+    "memory_mb": {
+      "total": 32079,
+      "used": 20862,
+      "available": 11216
+    },
+    "tmp_ephemeral_disk_mb": {
+      "total": 15968,
+      "used": 1028,
+      "available": 14941,
+      "used_pct": "7%"
+    },
+    "host_abi": {
+      "glibc": "GNU libc 2.43",
+      "openssl": "OpenSSL 3.5.7",
+      "shared_libs_present_on_host": [
+        "libc.so.6",
+        "libcrypto.so.3",
+        "libssl.so.3",
+        "libsqlite3.so.0",
+        "libarchive.so.13"
+      ]
+    },
+    "runtime_availability": {
+      "docker": "29.5.3 (x86_64, Cgroup v2; kernel swap-limit cgroup disabled)",
+      "podman": false,
+      "qemu_system_x86_64": true,
+      "unshare": true,
+      "bwrap": false,
+      "host_python3": false
+    }
+  },
+  "cached_native_x64_container_candidates": {
+    "selected_cached_image": {
+      "image": "python:3-slim",
+      "image_id_short": "e2aa284468eb",
+      "size": "123MB",
+      "glibc": "Debian GLIBC 2.41-12+deb13u4",
+      "python3": "/usr/local/bin/python3",
+      "openssl": "/usr/bin/openssl",
+      "shared_libs_present": [
+        "libc.so.6",
+        "libcrypto.so.3",
+        "libssl.so.3",
+        "libsqlite3.so.0"
+      ],
+      "shared_libs_missing": [
+        "libarchive.so.13"
+      ],
+      "abi_compatibility_with_a3a069a4": {
+        "candidate_max_glibc": "GLIBC_2.34",
+        "candidate_openssl": "OPENSSL_3.0.0",
+        "compatible_for_catalog_parity_and_api_sqlite_bt_bench": true,
+        "missing_libarchive_impact": "Only affects archive extraction (Usenet ZIP/RAR5 W6); does not affect read-only library catalog adoption (WO-BLD-05) or HTTP/SQLite/catalog/BT benchmarks (W1-W5, W7)."
+      }
+    }
+  },
+  "production_yarrr_health_aggregate": {
+    "before_preflight": {
+      "status": "ok",
+      "version": "0.5.0",
+      "commit": "b10df51",
+      "sqlite_wal": true,
+      "airvpn_enabled": true,
+      "airvpn_state": "up",
+      "bittorrent_allowed": true,
+      "usenet_active_connections": 0,
+      "worker_active_leases": 2
+    },
+    "after_preflight": {
+      "status": "ok",
+      "version": "0.5.0",
+      "commit": "b10df51",
+      "sqlite_wal": true,
+      "airvpn_enabled": true,
+      "airvpn_state": "up",
+      "bittorrent_allowed": true,
+      "usenet_active_connections": 0,
+      "worker_active_leases": 2
+    },
+    "health_impact": "NONE"
+  },
+  "synthetic_only_isolation_preflight": {
+    "image": "python:3-slim",
+    "isolation_flags": [
+      "--rm",
+      "--network=none",
+      "--read-only",
+      "--tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m",
+      "--cap-drop=ALL",
+      "--security-opt=no-new-privileges:true",
+      "--user 65534:65534",
+      "--cpus=0.5",
+      "--memory=256m",
+      "--memory-swap=256m",
+      "--pids-limit=64",
+      "-v <ephemeral_synth_movies>:/synth-ro/movies:ro"
+    ],
+    "results": {
+      "uname_m": "x86_64",
+      "uid": 65534,
+      "gid": 65534,
+      "cgroup_cpu_max": "50000 100000",
+      "cgroup_mem_max": "268435456",
+      "cgroup_pids_max": "64",
+      "outside_mounts_absent": {
+        "mnt_absent": true,
+        "boot_absent": true,
+        "docker_sock_absent": true,
+        "home_empty": true,
+        "sensitive_env_vars": []
+      },
+      "readonly_writes_denied": {
+        "synth_ro_file": true,
+        "synth_ro_existing": true,
+        "rootfs_etc": true
+      },
+      "tmp_writable": true,
+      "tmp_noexec_enforced": true,
+      "outbound_egress_blocked": true,
+      "outbound_egress_errno": 101,
+      "loopback_http_ok": true,
+      "synthetic_ro_catalog_scan": {
+        "subfolders": 2,
+        "mkv_files_stat_only": 2,
+        "media_bytes_read": 0
+      },
+      "ephemeral_cleanup_verified": true
+    },
+    "status": "PASS"
+  },
+  "blockers_and_risk_gates": [
+    {
+      "id": "TOWER-LOAD-CONTENTION",
+      "severity": "medium",
+      "detail": "Tower 4-core Xeon E31220 observed load average 7.27-7.96 with 2 active production Yarrr leases. Running multi-rep performance benchmarks under heavy load risks both benchmark noise/confounds and production contention.",
+      "mitigation": "Prefer an isolated non-production native x86_64 Linux host for WO-BLD-PERF AB/BA runs; if Tower is used, gate on low load (<2.0 5m avg), --cpus=1 --memory=512m bounds, strictly sequential runs, and automatic abort on any /healthz degradation."
+    },
+    {
+      "id": "CACHED-IMAGE-NO-LIBARCHIVE",
+      "severity": "low",
+      "detail": "Cached `python:3-slim` (Debian 13 Trixie, glibc 2.41) provides all required ABI libraries except `libarchive.so.13`.",
+      "mitigation": "Not a blocker for WO-BLD-05 read-only library catalog parity or WO-BLD-PERF W1-W5/W7. For W6 (Usenet ZIP/RAR5 unpack), either mark W6 not-comparable in unmodified `python:3-slim` or run WO-BLD-PERF on a non-production native x86_64 host / authorized derived container image with `libarchive13`."
+    },
+    {
+      "id": "KERNEL-NO-SWAP-LIMIT-CGROUP",
+      "severity": "low",
+      "detail": "Unraid kernel logs warning that cgroup swap-limit accounting is not enabled (`--memory` RSS cap is still enforced at memory.max).",
+      "mitigation": "Keep tight `--memory` limits (512m for bench, 1024m for catalog parity) and abort if host available RAM drops below 4096 MB."
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0.0",
+  "id": "WO-BLD-NEXT",
+  "title": "Tower Bounded Safety Preflight & Gated Native Benchmark / Read-Only Catalog Parity Plan",
+  "status": "PREFLIGHT_COMPLETE_AWAITING_AUTHORIZATION",
+  "prerequisites_satisfied": {
+    "offline_v2_conformance": "7/7 PASS (commit a3a069a4e99be167adbbeed730cb1adf2bcfe910, ELF sha256:4cf26a511a1a67579a19e52cfddca2ea8f3532cb3548ef785bfdfef2e8f372cd)",
+    "offline_v1_conformance": "6/6 PASS",
+    "negative_control_v2": "0/7 PASS (7/7 FAIL)",
+    "tower_synthetic_isolation_preflight": "PASS (evidence/tower_preflight_readiness.json)"
+  },
+  "preserved_baseline_and_candidate_pins": {
+    "go_baseline_commit": "b10df51547a0ae943576fcfbd258697c8efefb25",
+    "blood_candidate_commit": "a3a069a4e99be167adbbeed730cb1adf2bcfe910",
+    "blood_candidate_archive_sha256": "130483b848c3b8729524eeac05b0156eab258a4db087c4043a29d910f1a3f36c",
+    "blood_candidate_elf_sha256": "4cf26a511a1a67579a19e52cfddca2ea8f3532cb3548ef785bfdfef2e8f372cd",
+    "independent_source_rebuild_completed": false,
+    "production_cutover_authorized": false
+  },
+  "gated_phase_1_native_ab_ba_benchmark": {
+    "work_order_ref": "WO-BLD-PERF",
+    "protocol_ref": "pilot/charter-blood-contract/benchmark/PROTOCOL.md",
+    "driver_ref": "pilot/charter-blood-contract/benchmark/bench_driver.py",
+    "status": "PROPOSED_NOT_STARTED",
+    "host_selection_policy": {
+      "preferred": "Isolated non-production native x86_64 Linux environment (avoids Tower 7.5-8.0 CPU load confound and eliminates any production contention risk; also supports clean native source rebuild + libarchive13 for W6).",
+      "fallback_tower_synthetic": "Allowed ONLY if operator approves Tower fallback, 5m load < 2.0 (or explicit override), container strictly capped at --cpus=1 --memory=512m --pids-limit=128 --network=none --read-only --user 65534:65534, and production GET /healthz monitored before every repetition with immediate abort on any degradation."
+    },
+    "matched_comparison_requirements": {
+      "target_arch": "identical native x86_64 Linux host and identical container/cgroup bounds",
+      "go_build": "b10df51547a0ae943576fcfbd258697c8efefb25 release mode (CGO_ENABLED=0 GOOS=linux GOARCH=amd64 -trimpath -buildvcs=false -ldflags='-s -w')",
+      "blood_binary": "a3a069a4 generic x86_64 ELF (sha256:4cf26a51...; plus independent native rebuild comparison when available)",
+      "design": "Interleaved randomized AB/BA repetitions (>=5 reps per workload), separate cold vs warmed measurements, identical synthetic fixture seeds and concurrency",
+      "metrics": [
+        "cold_start_readiness_ms",
+        "idle_and_peak_rss_pss_mb",
+        "cpu_time_per_completed_unit_ms",
+        "read_and_write_api_p50_p95_p99_ms_and_throughput",
+        "sqlite_wal_writes_catalog_scan_and_reopen_ms",
+        "synthetic_local_nntp_and_bt_throughput (marked not_comparable if libarchive absent in unmodified python:3-slim)",
+        "binary_size_and_compile_time_reported_separately"
+      ],
+      "correctness_gate": "Every timed run must verify exact HTTP status codes, output/response parity hashes, and SQLite durability; any failure or unsupported workload reported strictly as not_comparable."
+    }
+  },
+  "gated_phase_2_tower_readonly_library_catalog_parity": {
+    "work_order_ref": "WO-BLD-05",
+    "status": "PROPOSED_NOT_STARTED",
+    "hard_safety_contract": {
+      "container_image": "cached python:3-slim (e2aa284468eb, zero pulls, zero host installs)",
+      "isolation": [
+        "--rm",
+        "--network=none",
+        "--read-only",
+        "--tmpfs /tmp:rw,noexec,nosuid,nodev,size=512m",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges:true",
+        "--user 65534:65534",
+        "--cpus=1",
+        "--memory=1024m",
+        "--pids-limit=128"
+      ],
+      "mounts": [
+        "candidate/reference binary dir mounted :ro",
+        "explicit media root directories mounted :ro ONLY (NO production DB, NO -wal/-shm, NO production config, NO /var/run/docker.sock, NO /home, NO SSH agent)"
+      ],
+      "no_media_bytes_read": "Strictly filename/directory/stat metadata catalog adoption (`POST /api/v1/library/adopt`) with zero media file byte reads, zero transcoding, zero hashing of media bytes, zero file transfers, zero renames (`files_renamed == 0`).",
+      "no_background_activity": "Launched in `--twin-mode` with AirVPN disabled, zero indexers, zero providers, zero credentials, zero watcher/scheduler jobs.",
+      "execution_order": "Strictly sequential: (1) check prod /healthz -> (2) run Go b10df51 adopt into ephemeral /tmp/go_shadow.sqlite -> stop -> (3) check prod /healthz -> (4) run Blood a3a069a4 adopt into ephemeral /tmp/blood_shadow.sqlite -> stop -> (5) check prod /healthz -> (6) compare locally in ephemeral /tmp -> delete ephemeral DBs.",
+      "privacy_preserving_output_only": "Emit ONLY aggregate counts and mismatch-class histograms (e.g., total_movies_go, total_movies_blood, total_series_go, total_series_blood, total_files_go, total_files_blood, files_renamed_always_0, exact_path_matches, missing_in_blood_by_class, extra_in_blood_by_class, episode_link_deltas_count). ZERO real filenames, ZERO private paths, ZERO real IDs in logs or committed evidence."
+    }
+  },
+  "business_and_operational_impact": {
+    "preflight_impact_observed": "Zero production impact; original Yarrr remained status=ok (commit b10df51, airvpn=up, active_leases=2) before and after.",
+    "phase_1_risk_and_value": "Establishes objective native x86_64 Blood vs Go performance numbers (answering Navan's performance question without emulation bias) with zero production mutation; off-Tower x86_64 host eliminates Tower load risk.",
+    "phase_2_risk_and_value": "Validates Blood clean-room catalog adoption parity against real library directory structures under hardware/kernel read-only + network-none isolation while keeping production DB, live media, and tonight's operational recovery check 100% untouched."
+  }
+}
