@@ -1,0 +1,189 @@
+{
+  "schema_version": "1.1.0",
+  "rehearsal_id": "WO-BLD-05-OFF-TOWER-READONLY-SHADOW-REHEARSAL",
+  "scope_and_limitations": {
+    "execution_environment": "Linux x86_64 (7.2.9-orbstack-00391-g2b298d05fbd4) \u2014 off-Tower cached container, emulated functional rehearsal ONLY (NOT native performance, NOT Tower real library)",
+    "real_library_accessed": false,
+    "audit_limitation_explicit": "No syscall tracing tool (strace/ltrace/perf/auditctl/bpftrace) is installed in the cached container image, and CAP_SYS_PTRACE is dropped under --cap-drop=ALL. Therefore, passing adoption over chmod 0000 files proves that media file content bytes are NOT necessary for catalog/adoption execution and that the kernel blocked every content read (EACCES), NOT that zero open() syscall attempts occurred."
+  },
+  "verified_binaries": {
+    "go_b10df51_elf_sha256": "sha256:373d8d8c37c9d2c986376a562f6ca17b1bcd9400f3e417dcf6546158d426d9ea",
+    "go_b10df51_elf_bytes": 25555106,
+    "blood_a3a069a4_elf_sha256": "sha256:4cf26a511a1a67579a19e52cfddca2ea8f3532cb3548ef785bfdfef2e8f372cd",
+    "blood_a3a069a4_elf_bytes": 1588376
+  },
+  "isolation_and_0000_proofs": {
+    "uid": 65534,
+    "gid": 65534,
+    "net_interfaces": [
+      "lo"
+    ],
+    "loopback_only_netns": true,
+    "outbound_tcp_blocked": true,
+    "outbound_tcp_errno": "ENETUNREACH",
+    "mountinfo_ro_check": {
+      "mount_found": true,
+      "recursive_all_ro": true,
+      "mount_entries_checked": 1,
+      "entries": [
+        {
+          "mount_point": "/media-ro",
+          "vfs_ro": true,
+          "superblock_ro": false,
+          "effective_ro": true
+        }
+      ]
+    },
+    "write_probe_denied_errno": "EROFS",
+    "rename_probe_denied_errno": "EROFS",
+    "synthetic_media_files_total": 22,
+    "all_files_stat_ok": true,
+    "all_files_mode_0000": true,
+    "all_files_open_denied_eacces": true,
+    "audit_tools_present_in_cached_image": {
+      "strace": false,
+      "ltrace": false,
+      "perf": false,
+      "auditctl": false,
+      "bpftrace": false
+    },
+    "syscall_open_attempt_tracing_available": false
+  },
+  "tree_integrity_pre_mid_post": {
+    "pre_pass": {
+      "dir_count": 20,
+      "file_count": 22,
+      "total_bytes": 43168,
+      "manifest_digest": "sha256:3fc8a90e054aa2f3011992c1de3ae4bd60933642a73d400551c3ab14a13f825d"
+    },
+    "after_go_pass": {
+      "dir_count": 20,
+      "file_count": 22,
+      "total_bytes": 43168,
+      "manifest_digest": "sha256:3fc8a90e054aa2f3011992c1de3ae4bd60933642a73d400551c3ab14a13f825d"
+    },
+    "after_blood_pass": {
+      "dir_count": 20,
+      "file_count": 22,
+      "total_bytes": 43168,
+      "manifest_digest": "sha256:3fc8a90e054aa2f3011992c1de3ae4bd60933642a73d400551c3ab14a13f825d"
+    },
+    "zero_drift_verified": true
+  },
+  "go_b10df51_shadow_pass": {
+    "status": "PASS",
+    "adopt_movies_cold": {
+      "adopted_items": 12,
+      "adopted_files": 12,
+      "files_renamed": 0
+    },
+    "adopt_tv_cold": {
+      "adopted_items": 2,
+      "adopted_files": 6,
+      "files_renamed": 0
+    },
+    "adopt_movies_readopt": {
+      "adopted_items": 0,
+      "adopted_files": 12,
+      "files_renamed": 0
+    },
+    "adopt_tv_readopt": {
+      "adopted_items": 0,
+      "adopted_files": 6,
+      "files_renamed": 0
+    },
+    "catalog_summary": {
+      "movie_count": 12,
+      "series_count": 2,
+      "episode_count": 0,
+      "episodes_with_file_count": 0,
+      "adopted_file_count": 18,
+      "decoy_files_adopted": 0,
+      "movies_digest": "sha256:5f4fee813cffe4f3dfb459426f3ac92edae23a13b0c9c1e6a901e065968d33bf",
+      "series_digest": "sha256:6cb776a396d11fbb25e7f5363e50a673571fdaa9860f0146d8f87d9f507bf79a",
+      "episodes_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "adopted_files_digest": "sha256:6cdc3e794b380fd4ea3b1769dfb1e870db2ea1a040c5539c659bcc8da953cacd"
+    },
+    "candidate_log_eacces_mentions": 0
+  },
+  "blood_a3a069a4_shadow_pass": {
+    "status": "PASS",
+    "adopt_movies_cold": {
+      "adopted_items": 12,
+      "adopted_files": 12,
+      "files_renamed": 0
+    },
+    "adopt_tv_cold": {
+      "adopted_items": 2,
+      "adopted_files": 6,
+      "files_renamed": 0
+    },
+    "adopt_movies_readopt": {
+      "adopted_items": 0,
+      "adopted_files": 0,
+      "files_renamed": 0
+    },
+    "adopt_tv_readopt": {
+      "adopted_items": 0,
+      "adopted_files": 0,
+      "files_renamed": 0
+    },
+    "catalog_summary": {
+      "movie_count": 12,
+      "series_count": 2,
+      "episode_count": 6,
+      "episodes_with_file_count": 0,
+      "adopted_file_count": 18,
+      "decoy_files_adopted": 0,
+      "movies_digest": "sha256:5f4fee813cffe4f3dfb459426f3ac92edae23a13b0c9c1e6a901e065968d33bf",
+      "series_digest": "sha256:acd3eebca6d87b7261824f759ece7b2d2207ba66b4f6f224b38786d49f0c603d",
+      "episodes_digest": "sha256:d6338dc780fe599cb28375424e35653cc84e6da20b7233d1188100f7d368a1ef",
+      "adopted_files_digest": "sha256:6cdc3e794b380fd4ea3b1769dfb1e870db2ea1a040c5539c659bcc8da953cacd"
+    },
+    "candidate_log_eacces_mentions": 0
+  },
+  "safety_and_file_set_parity_checks": {
+    "isolation_and_0000_eacces_proofs_pass": true,
+    "movie_count_exact_match": true,
+    "series_count_exact_match": true,
+    "adopted_file_count_exact_match": true,
+    "zero_decoys_adopted_both": true,
+    "movies_digest_exact_match": true,
+    "adopted_files_digest_exact_match": true,
+    "files_renamed_zero_both": true,
+    "tree_manifest_unchanged_pre_mid_post": true
+  },
+  "strict_catalog_and_counter_checks": {
+    "episode_count_exact_match_unhydrated_tv": false,
+    "episodes_digest_exact_match_unhydrated_tv": false,
+    "series_detail_digest_exact_match": false,
+    "readopt_movies_adopted_files_counter_exact_match": false,
+    "readopt_tv_adopted_files_counter_exact_match": false
+  },
+  "observed_parity_deltas": [
+    {
+      "class": "unhydrated_tv_episode_synthesis",
+      "go_b10df51_observed": {
+        "episode_count": 0
+      },
+      "blood_a3a069a4_observed": {
+        "episode_count": 6
+      },
+      "impact": "During disk-only TV adoption without prior TVDB hydration, Go creates 0 episode rows (only linking pre-existing episodes) whereas Blood synthesizes episode rows from SxxExx/Sxx.Eyy filenames. Adopted media_files set is identical."
+    },
+    {
+      "class": "readopt_adopted_files_counter_semantics",
+      "go_b10df51_observed": {
+        "movies_readopt_adopted_files": 12,
+        "tv_readopt_adopted_files": 6
+      },
+      "blood_a3a069a4_observed": {
+        "movies_readopt_adopted_files": 0,
+        "tv_readopt_adopted_files": 0
+      },
+      "impact": "On idempotent re-adoption, Go reports total matched video files while Blood reports newly inserted files (0). Persisted media_items and media_files sets are identical with files_renamed == 0."
+    }
+  ],
+  "safety_and_isolation_verdict": "PASS",
+  "strict_full_catalog_parity_verdict": "DELTA_OBSERVED"
+}

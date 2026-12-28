@@ -1,51 +1,80 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "2.0.0",
+  "revision": 2,
   "id": "WO-BLD-NEXT",
-  "title": "Tower Bounded Safety Preflight & Gated Native Benchmark / Read-Only Catalog Parity Plan",
-  "status": "PREFLIGHT_COMPLETE_AWAITING_AUTHORIZATION",
+  "title": "Tower Bounded Safety Preflight, Off-Tower Shadow Rehearsal & Hardened Gated Native Benchmark / Read-Only Catalog Parity Plan",
+  "status": "GATED_DEFERRED_AWAITING_TOWER_HEADROOM_AND_AUTHORIZATION",
   "prerequisites_satisfied": {
     "offline_v2_conformance": "7/7 PASS (commit a3a069a4e99be167adbbeed730cb1adf2bcfe910, ELF sha256:4cf26a511a1a67579a19e52cfddca2ea8f3532cb3548ef785bfdfef2e8f372cd)",
+    "offline_v2_charter_receipt_and_replay": "accepted + bit-exact reproduced (order sha256:64258d90..., receipt sha256:3dc7df8f8bc5e51e34d2f5e033db69bcc068123f6cc40779b514259503d9bf5d; local unsigned review-only rehearsal)",
     "offline_v1_conformance": "6/6 PASS",
     "negative_control_v2": "0/7 PASS (7/7 FAIL)",
-    "tower_synthetic_isolation_preflight": "PASS (evidence/tower_preflight_readiness.json)"
+    "tower_synthetic_isolation_preflight": "PASS (evidence/tower_preflight_readiness.json; observed 4-core load 7.27-7.96 -> workloads paused)",
+    "off_tower_exact_binary_readonly_shadow_rehearsal": "SAFETY_AND_ISOLATION PASS, STRICT_CATALOG DELTA_OBSERVED (evidence/off_tower_readonly_shadow_rehearsal.json)"
   },
   "preserved_baseline_and_candidate_pins": {
     "go_baseline_commit": "b10df51547a0ae943576fcfbd258697c8efefb25",
+    "go_baseline_linux_amd64_elf_sha256": "373d8d8c37c9d2c986376a562f6ca17b1bcd9400f3e417dcf6546158d426d9ea",
+    "go_baseline_linux_amd64_elf_bytes": 25555106,
     "blood_candidate_commit": "a3a069a4e99be167adbbeed730cb1adf2bcfe910",
     "blood_candidate_archive_sha256": "130483b848c3b8729524eeac05b0156eab258a4db087c4043a29d910f1a3f36c",
     "blood_candidate_elf_sha256": "4cf26a511a1a67579a19e52cfddca2ea8f3532cb3548ef785bfdfef2e8f372cd",
+    "blood_candidate_elf_bytes": 1588376,
     "independent_source_rebuild_completed": false,
     "production_cutover_authorized": false
   },
+  "independent_native_x64_environment_audit": {
+    "checked_without_extra_expense_or_host_changes": true,
+    "production_coolify_probed_or_used": false,
+    "tower_workloads_started": false,
+    "findings": [
+      "Root native x86_64 cloud host lacks Docker and blocks NETLINK_ROUTE inside unshare --net, preventing loopback-only network namespace isolation; --require-loopback-only guard is preserved unmodified and exploratory timings are NOT claimed.",
+      "T3 linked environments list contains only an unreachable desktop host and the explicitly prohibited production Coolify host (not probed/used).",
+      "Local macOS Docker contexts (orbstack, desktop-linux) run ARM64 macOS with Rosetta emulation (not native x86_64)."
+    ],
+    "decision": "DEFER native paired AB/BA benchmark (WO-BLD-PERF-NATIVE-X64) until Tower satisfies strict headroom gates (5m load < 2.0 and stable live service) unless an independent native x86_64 network-none environment becomes available."
+  },
+  "off_tower_readonly_shadow_rehearsal_summary": {
+    "evidence_ref": "pilot/charter-blood-contract/evidence/off_tower_readonly_shadow_rehearsal.json",
+    "script_ref": "pilot/charter-blood-contract/verifier-runtime/run_readonly_shadow_rehearsal.py",
+    "safety_and_isolation_verdict": "PASS",
+    "strict_full_catalog_parity_verdict": "DELTA_OBSERVED",
+    "verified_facts": [
+      "Both exact validated binaries (Go ELF sha256:373d8d8c... and Blood ELF sha256:4cf26a51...) ran sequentially as non-root UID 65534 in --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true.",
+      "Invented synthetic tree (12 movies + 3 decoys + 2 TV series with 6 episodes + 1 decoy = 22 files) mounted read-only with mode 0555 dirs and mode 0000 content-unreadable files.",
+      "Kernel verified: /proc/self/mountinfo effective_ro=true, write & rename denied (EROFS), open() denied with EACCES on 22/22 files while stat() succeeded on 22/22.",
+      "Zero writes, zero renames (files_renamed=0), zero decoys adopted, zero EACCES log lines, bit-exact movies_digest and adopted_files_digest parity across all 18 adopted files, and identical pre/mid/post tree manifest digest."
+    ],
+    "audit_limitation_explicit": "No syscall tracing utility (strace/ltrace/perf/auditctl/bpftrace) exists in the cached container image and CAP_SYS_PTRACE is dropped under --cap-drop=ALL. Successful adoption over chmod 0000 files proves media content bytes are NOT necessary for adoption/catalog execution and that all reads were blocked by EACCES, NOT that zero open() syscall attempts occurred.",
+    "pre_registered_parity_deltas_observed": [
+      "unhydrated_tv_episode_synthesis: on disk-only TV adoption without prior TVDB metadata, Go creates 0 episode rows while Blood synthesizes 6 episode rows from SxxExx/Sxx.Eyy filenames (adopted media_files set is identical).",
+      "readopt_adopted_files_counter_semantics: on second idempotent adopt, Go returns adopted_files=total_matched (12/6) while Blood returns adopted_files=newly_inserted (0/0); persisted state is identical with files_renamed=0."
+    ]
+  },
   "gated_phase_1_native_ab_ba_benchmark": {
-    "work_order_ref": "WO-BLD-PERF",
+    "work_order_ref": "WO-BLD-PERF-NATIVE-X64",
     "protocol_ref": "pilot/charter-blood-contract/benchmark/PROTOCOL.md",
-    "driver_ref": "pilot/charter-blood-contract/benchmark/bench_driver.py",
-    "status": "PROPOSED_NOT_STARTED",
-    "host_selection_policy": {
-      "preferred": "Isolated non-production native x86_64 Linux environment (avoids Tower 7.5-8.0 CPU load confound and eliminates any production contention risk; also supports clean native source rebuild + libarchive13 for W6).",
-      "fallback_tower_synthetic": "Allowed ONLY if operator approves Tower fallback, 5m load < 2.0 (or explicit override), container strictly capped at --cpus=1 --memory=512m --pids-limit=128 --network=none --read-only --user 65534:65534, and production GET /healthz monitored before every repetition with immediate abort on any degradation."
+    "driver_ref": "pilot/charter-blood-contract/benchmark/bench_driver_native_x64.py",
+    "runbook_ref": "pilot/charter-blood-contract/benchmark/NATIVE_X64_CLOUD_RUNBOOK.md",
+    "status": "DEFERRED_PENDING_TOWER_HEADROOM_OR_INDEPENDENT_NATIVE_X64_NETNONE_HOST",
+    "hard_execution_gates": {
+      "driver_guards_immutable": "MUST run with --require-native and --require-loopback-only intact (never bypassed or removed).",
+      "tower_load_gate": "NO candidate run while Tower 5-minute load average >= 2.0 (on 4 cores).",
+      "tower_live_health_gate": "Check aggregate live Yarrr /healthz before every repetition; abort immediately on any status/health change.",
+      "no_host_installs_or_pulls_on_busy_host": true,
+      "cached_tower_image_w6_limitation": "In Tower's cached python:3-slim (e2aa284468eb), libarchive.so.13 is absent, so W6_synthetic_nntp_throughput MUST be reported strictly as not_comparable unless a preexisting compatible image/dependency is verified on Tower when idle (zero host installs, zero pulls on busy host)."
     },
     "matched_comparison_requirements": {
-      "target_arch": "identical native x86_64 Linux host and identical container/cgroup bounds",
-      "go_build": "b10df51547a0ae943576fcfbd258697c8efefb25 release mode (CGO_ENABLED=0 GOOS=linux GOARCH=amd64 -trimpath -buildvcs=false -ldflags='-s -w')",
-      "blood_binary": "a3a069a4 generic x86_64 ELF (sha256:4cf26a51...; plus independent native rebuild comparison when available)",
-      "design": "Interleaved randomized AB/BA repetitions (>=5 reps per workload), separate cold vs warmed measurements, identical synthetic fixture seeds and concurrency",
-      "metrics": [
-        "cold_start_readiness_ms",
-        "idle_and_peak_rss_pss_mb",
-        "cpu_time_per_completed_unit_ms",
-        "read_and_write_api_p50_p95_p99_ms_and_throughput",
-        "sqlite_wal_writes_catalog_scan_and_reopen_ms",
-        "synthetic_local_nntp_and_bt_throughput (marked not_comparable if libarchive absent in unmodified python:3-slim)",
-        "binary_size_and_compile_time_reported_separately"
-      ],
+      "target_arch": "identical native x86_64 Linux host and identical container/cgroup bounds (--cpus=1 --memory=512m --pids-limit=128 --network=none --read-only --cap-drop=ALL --user 65534:65534)",
+      "go_build": "b10df51547a0ae943576fcfbd258697c8efefb25 release mode (ELF sha256:373d8d8c37c9d2c986376a562f6ca17b1bcd9400f3e417dcf6546158d426d9ea)",
+      "blood_binary": "a3a069a4 generic x86_64 ELF (sha256:4cf26a511a1a67579a19e52cfddca2ea8f3532cb3548ef785bfdfef2e8f372cd)",
+      "design": "Interleaved randomized AB/BA repetitions (>=5 reps per workload, seed 1227), process-tree RSS/PSS/CPU accounting, separate cold vs warmed measurements",
       "correctness_gate": "Every timed run must verify exact HTTP status codes, output/response parity hashes, and SQLite durability; any failure or unsupported workload reported strictly as not_comparable."
     }
   },
   "gated_phase_2_tower_readonly_library_catalog_parity": {
     "work_order_ref": "WO-BLD-05",
-    "status": "PROPOSED_NOT_STARTED",
+    "status": "GATED_NOT_STARTED_AWAITING_TOWER_HEADROOM_AND_ROOT_APPROVAL",
     "hard_safety_contract": {
       "container_image": "cached python:3-slim (e2aa284468eb, zero pulls, zero host installs)",
       "isolation": [
@@ -60,19 +89,35 @@
         "--memory=1024m",
         "--pids-limit=128"
       ],
-      "mounts": [
-        "candidate/reference binary dir mounted :ro",
-        "explicit media root directories mounted :ro ONLY (NO production DB, NO -wal/-shm, NO production config, NO /var/run/docker.sock, NO /home, NO SSH agent)"
-      ],
-      "no_media_bytes_read": "Strictly filename/directory/stat metadata catalog adoption (`POST /api/v1/library/adopt`) with zero media file byte reads, zero transcoding, zero hashing of media bytes, zero file transfers, zero renames (`files_renamed == 0`).",
-      "no_background_activity": "Launched in `--twin-mode` with AirVPN disabled, zero indexers, zero providers, zero credentials, zero watcher/scheduler jobs.",
-      "execution_order": "Strictly sequential: (1) check prod /healthz -> (2) run Go b10df51 adopt into ephemeral /tmp/go_shadow.sqlite -> stop -> (3) check prod /healthz -> (4) run Blood a3a069a4 adopt into ephemeral /tmp/blood_shadow.sqlite -> stop -> (5) check prod /healthz -> (6) compare locally in ephemeral /tmp -> delete ephemeral DBs.",
-      "privacy_preserving_output_only": "Emit ONLY aggregate counts and mismatch-class histograms (e.g., total_movies_go, total_movies_blood, total_series_go, total_series_blood, total_files_go, total_files_blood, files_renamed_always_0, exact_path_matches, missing_in_blood_by_class, extra_in_blood_by_class, episode_link_deltas_count). ZERO real filenames, ZERO private paths, ZERO real IDs in logs or committed evidence."
+      "recursive_readonly_mount_requirements": {
+        "mount_flags": "--mount type=bind,src=<bounded_shard>,dst=/media-ro,readonly,bind-propagation=rprivate (with recursive read-only MS_RDONLY|MS_REC semantics enforced where nested submounts exist)",
+        "mandatory_prelaunch_verification": "Verify /proc/self/mountinfo shows effective_ro=true on /media-ro AND every nested submount under /media-ro, plus write-probe and rename-probe denial (EROFS/EACCES), before starting either binary.",
+        "forbidden_mounts": [
+          "production_database_or_wal_shm",
+          "production_config_or_secrets",
+          "/var/run/docker.sock",
+          "/home_or_ssh_agent"
+        ]
+      },
+      "bounded_shard_and_health_monitoring": {
+        "bounded_shard_execution": "Run strictly bounded directory shards (explicit max file/dir cap and hard wall-time cap per shard; never an unbounded full-array walk in one pass).",
+        "load_abort_threshold": "HARD GATE: refuse to start and abort immediately if Tower 5-minute load average >= 2.0 (checked pre-pass-1, inter-pass, and post-pass-2).",
+        "live_service_health_abort": "HARD GATE: check aggregate live Yarrr /healthz (status, commit, airvpn_state, active_leases) pre-pass-1, inter-pass, and post-pass-2; abort immediately on any change or degradation.",
+        "io_pressure_monitoring": "Sample /proc/pressure/io (PSI some/full avg10/avg60 when supported) and /proc/stat %iowait before, between, and after passes; abort if I/O pressure stalls or %iowait spikes.",
+        "disk_health_monitoring": "Verify aggregate array/disk health status (boolean healthy + degraded_disks_count==0; ZERO device serials or raw host paths in receipts) before and after shard execution; abort immediately on any degradation."
+      },
+      "input_drift_detection_between_sequential_passes": {
+        "method": "Compute anonymized salted tree manifest digest (dir_count, file_count, total_bytes, sorted SHA-256 over hashed relative paths + mode + size + mtime_ns + inode) immediately pre-pass-1, between Go pass and Blood pass, and post-pass-2.",
+        "drift_rule": "If pre_pass_digest != mid_pass_digest or mid_pass_digest != post_pass_digest, mark shard comparison as input_drifted_retry_required and emit NO false candidate mismatch claims."
+      },
+      "no_media_bytes_read_and_audit_disclosure": "Strictly filename/directory/stat metadata catalog adoption (POST /api/v1/library/adopt) with zero media byte transcoding/hashing/transfer and files_renamed==0. Without kernel syscall tracing under --cap-drop=ALL, absence of content reads relies on read-only mount + metadata-only adoption code path (proven content-unnecessary by off-Tower 0000 rehearsal).",
+      "no_background_activity": "Launched in --twin-mode with AirVPN disabled, zero indexers, zero providers, zero credentials, zero watcher/scheduler jobs.",
+      "privacy_preserving_receipts_only": "Emit ONLY aggregate counts, anonymized mismatch-class histograms (including pre-registered unhydrated_tv_episode_synthesis and readopt_adopted_files_counter_semantics), salted manifest drift boolean, load/IO-pressure/array-health booleans, and durations. ZERO real filenames, ZERO private paths, ZERO device paths/serials, ZERO real titles/IDs in receipts or logs."
     }
   },
   "business_and_operational_impact": {
-    "preflight_impact_observed": "Zero production impact; original Yarrr remained status=ok (commit b10df51, airvpn=up, active_leases=2) before and after.",
-    "phase_1_risk_and_value": "Establishes objective native x86_64 Blood vs Go performance numbers (answering Navan's performance question without emulation bias) with zero production mutation; off-Tower x86_64 host eliminates Tower load risk.",
-    "phase_2_risk_and_value": "Validates Blood clean-room catalog adoption parity against real library directory structures under hardware/kernel read-only + network-none isolation while keeping production DB, live media, and tonight's operational recovery check 100% untouched."
+    "preflight_and_rehearsal_impact": "Zero Tower workload executed; zero production impact. Off-Tower exact-binary shadow rehearsal verified kernel read-only/0000/network-none safety AND proactively identified two disk-only adoption parity classes before touching real data.",
+    "phase_1_risk_and_value": "Preserves strict native/loopback benchmark integrity without weakening guards or fabricating emulated ratios; defers execution until Tower headroom (<2.0 5m load) is verified.",
+    "phase_2_risk_and_value": "Adds recursive-RO verification, bounded shards, I/O pressure & disk health monitoring, inter-pass input drift detection, and hard load/live-health abort gates so any future authorized Tower read-only library shadow run is provably bounded and zero-write."
   }
 }
