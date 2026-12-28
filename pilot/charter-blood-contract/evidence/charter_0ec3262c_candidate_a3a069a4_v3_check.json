@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0.0",
+  "campaign_id": "yarrr-blood-campaign-1227",
+  "contract_version": "v3_readonly_adoption_parity",
+  "charter_cli_commit_sha": "0ec3262c587f96720a99a2dd09d7f642ed94757f",
+  "candidate_a3a069a4_pins": {
+    "source_commit_sha": "a3a069a4e99be167adbbeed730cb1adf2bcfe910",
+    "private_bundle_sha256": "sha256:130483b848c3b8729524eeac05b0156eab258a4db087c4043a29d910f1a3f36c",
+    "program_yarrr_sha256": "sha256:4cf26a511a1a67579a19e52cfddca2ea8f3532cb3548ef785bfdfef2e8f372cd",
+    "prior_v2_accepted_receipt_preserved_sha256": "sha256:3dc7df8f8bc5e51e34d2f5e033db69bcc068123f6cc40779b514259503d9bf5d"
+  },
+  "v3_order_digest": "sha256:536467b1138b1f3b08ebd624bc0d1cff6c2edbbc7877bde2c05fe1deefc3a1bd",
+  "v3_candidate_receipt_path": "pilot/charter-blood-contract/evidence/receipt_candidate_a3a069a4_v3_expected_fail_rehearsal.json",
+  "v3_candidate_receipt_sha256": "sha256:6437bb05cab008f981a1c269075f59ad9c9842037502886571fb3413097ffc39",
+  "verdict": "rejected",
+  "violations": [],
+  "passed_checks_count": 7,
+  "failed_checks_count": 1,
+  "passed_checks": [
+    "check_01_interface_auth_mcp_cli",
+    "check_02_catalog_naming_profiles_adv",
+    "check_03_usenet_unpack_failover_adv",
+    "check_04_bt_airvpn_recycle_subtitles_sync",
+    "check_05_crash_recovery_adv22_adv23",
+    "check_06_storage_wal_fk_clock_rollback",
+    "check_07_v2_cli_envelopes_hydration_lease"
+  ],
+  "failed_checks": [
+    "check_08_v3_readonly_adoption_parity"
+  ],
+  "gate_review": {
+    "returncode": 1,
+    "stderr": "refused: the work was not accepted (verdict: rejected)"
+  },
+  "gate_release": {
+    "returncode": 1,
+    "stderr": "refused: the work was not accepted (verdict: rejected)"
+  },
+  "public_observable_failure_summary": "Fails check_08_v3_readonly_adoption_parity on ADOPT-V3-01 (invented synthetic episode rows on unhydrated disk-only TV series adoption instead of linking preexisting hydrated episodes only) and ADOPT-V3-03 (repeat adopt returns adopted_files=0 instead of total matched video files). Prior v2 7/7 acceptance receipt remains preserved untouched.",
+  "note_on_emulated_cpu_starvation": "An initial --cpus=1 Rosetta attempt observed a single transient check_03 timeout alongside check_08; check_03 passed cleanly in isolation (rc=0) and in the --cpus=2 full 8-check Charter run recorded here."
+}

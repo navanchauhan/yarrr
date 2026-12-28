@@ -1,0 +1,164 @@
+{
+  "charter": "charter/spec/v0",
+  "id": "yarrr-blood-rebuild-v0",
+  "intent": "Verify that a clean-room language-neutral rebuild of Yarrr at program/run achieves full black-box behavioral parity with deployed baseline b10df51547a0ae943576fcfbd258697c8efefb25 across HTTP/MCP/CLI interfaces, SQLite WAL migrations, catalog/naming/profiles, Usenet/BitTorrent/AirVPN engines, subtitles/sync, and ADV-01 through ADV-23 under offline synthetic twins.",
+  "behaviors": [
+    {
+      "id": "interface_auth_mcp_cli",
+      "observable": "program/run migrates legacy_v021.sqlite.sql online in WAL mode, enforces API-key & Pocket ID OIDC JWT scopes (AUTH-01/02, ADV-03 incl. alg:none/jku/HS256/expired/nbf), Idempotency-Key rules (IDEMP-01, ADV-04), zero canary secret leakage (SEC-01), CRUD & live SSE /api/v1/events, MCP Streamable HTTP + stdio (13 tools, 4 resources, ADV-08 upgrade gate), and CLI subcommands/exit codes.",
+      "check": "check_01_interface_auth_mcp_cli"
+    },
+    {
+      "id": "catalog_naming_profiles_adv",
+      "observable": "program/run enforces Jellyfin flat-movie & TV naming/sanitization (NAME-01..03), non-destructive in-place adoption ignoring trailers/samples (ADOPT-01, ADV-06) and preserving/linking SxxExx & dotted Sxx.Eyy episodes (ADV-15, ADV-19), opt-in dry-run/preview-token rename (RENAME-01), HD 2GB/hr & prefer_smallest ranking with Usenet priority and LimeTorrents disabled (PROF-01..05, ADV-20), apikey redaction (ADV-05), exact title/year/alias/original-language matching (ADV-07, ADV-10, ADV-12, ADV-18, ADV-21).",
+      "check": "check_02_catalog_naming_profiles_adv"
+    },
+    {
+      "id": "usenet_unpack_failover_adv",
+      "observable": "program/run executes end-to-end TLS NNTP Usenet downloads with global MaxConnections pooling & multipart yEnc pcrc32+crc32 verification (ADV-14), obfuscated multi-file quoted-subject dedup (ADV-16), safe ZIP & RAR5 extraction rejecting POSIX zip-slip, Windows backslash traversal (ADV-01), and encrypted RAR5 while extracting clean RAR5 containing 0x04 payload bytes (ADV-09), watcher & RSS sync automatic failover across dead-430/encrypted/corrupt posts without blocklisting transient NNTP 502 errors (ADV-17), writing NFO XML, .en.srt subtitles, and notifying Jellyfin.",
+      "check": "check_03_usenet_unpack_failover_adv"
+    },
+    {
+      "id": "bt_airvpn_recycle_subtitles_sync",
+      "observable": "program/run enforces AirVPN best-server discovery (VPN-03), completes BitTorrent swarm downloads over AirVPN transport with zero-duplication move-and-seed (PIPE-BT-01), adopts foreign qBittorrent seeds with .partfile compaction, 100% SHA-1 verification, tamper rejection (ADV-11), and restart persistence (PIPE-ADOPT-SEED-01), recycles upgraded video+subtitles safely refusing collision overwrites until vacated (ADV-02), sends Accept: application/json on all OpenSubtitles REST v1 calls (ADV-13), syncs Jellyfin & Trakt idempotently, and meets external p95/RSS budgets.",
+      "check": "check_04_bt_airvpn_recycle_subtitles_sync"
+    },
+    {
+      "id": "crash_recovery_adv22_adv23",
+      "observable": "program/run recovers orphaned mid-flight downloads after unclean SIGKILL without mutating completed/paused states (ADV-22), heals ghost blocklisted downloading rows, enforces bounded recovery attempts escalating to recovery_budget_exhausted, aborts wedged TLS NNTP sockets within bounded timeout and recovers automatically with 0 leaked connections, never falsely restarts slow-progressing or paused_vpn_down jobs, persists worker leases/heartbeats, and surfaces /healthz recovery metrics (ADV-23).",
+      "check": "check_05_crash_recovery_adv22_adv23"
+    },
+    {
+      "id": "storage_wal_fk_clock_rollback",
+      "observable": "Through real application process and HTTP API entrypoints, program/run emits advancing real UTC SQL default timestamps (never frozen at Dec 15 2026), enforces PRAGMA foreign_keys = ON on every freshly reopened connection (rejecting invalid FKs with HTTP 400 and cascading deletes cleanly), preserves committed uncheckpointed WAL frames across unclean SIGKILL and reopen without -shm, and leaves rejected or rolled-back state absent immediately and across reopen (STORAGE-01..04).",
+      "check": "check_06_storage_wal_fk_clock_rollback"
+    },
+    {
+      "id": "v2_cli_envelopes_hydration_lease",
+      "observable": "Through real synthetic app entrypoints, program/run accepts both `--flag=value` and `--flag value` CLI forms across serve/mcp stdio/discover/adopt-torrents with contract exit codes (CLI-FLAG-01), emits exact machine-readable v2 OpenAPI response envelopes including media detail `{item, files, episodes}`, adoption `{root_folder_id, adopted_items, adopted_files, files_renamed}`, and AirVPN status `{enabled, state, bittorrent_allowed, auto_heal_enabled, auto_heal_rotations}` (ENVELOPE-01), hydrates movie and series metadata/episodes from TMDB/TVDB on ID-only POST /api/v1/media without title while rejecting invalid roots/unknown IDs/unsupported media types with 400 ErrorEnvelope and zero persisted rows (HYDRATE-01..03), and persists live active worker_lease_id and heartbeat_at with /healthz recovery.active_leases >= 1 while in flight and clears the lease upon exit (LEASE-01).",
+      "check": "check_07_v2_cli_envelopes_hydration_lease"
+    },
+    {
+      "id": "v3_readonly_adoption_parity",
+      "observable": "Through real synthetic app entrypoints, program/run performs metadata-only non-destructive in-place adoption (files_renamed == 0, decoys excluded, succeeding on stat-able content-unreadable chmod 0000 media files without reading file bytes or mutating the tree), links adopted TV media_files ONLY to preexisting hydrated episodes without inventing synthetic episodes from filenames when unhydrated while preserving pre-hydrated SxxExx and dotted Sxx.Eyy episode linkage, reports total matched non-decoy video files in adopted_files on every repeat POST /api/v1/library/adopt call while deduplicating persisted rows (adopted_items == 0 on unchanged repeat, +N when N new folders added), and rejects unknown root_folder_id with 400/404 ErrorEnvelope (ADOPT-V3-01..04).",
+      "check": "check_08_v3_readonly_adoption_parity"
+    }
+  ],
+  "checks": [
+    {
+      "id": "check_01_interface_auth_mcp_cli",
+      "argv": [
+        "python3",
+        "{oracle}/judge.py",
+        "--program",
+        "program/run",
+        "--spec-root",
+        ".",
+        "--check",
+        "check_01_interface_auth_mcp_cli"
+      ],
+      "files": [],
+      "timeout_s": 120
+    },
+    {
+      "id": "check_02_catalog_naming_profiles_adv",
+      "argv": [
+        "python3",
+        "{oracle}/judge.py",
+        "--program",
+        "program/run",
+        "--spec-root",
+        ".",
+        "--check",
+        "check_02_catalog_naming_profiles_adv"
+      ],
+      "files": [],
+      "timeout_s": 120
+    },
+    {
+      "id": "check_03_usenet_unpack_failover_adv",
+      "argv": [
+        "python3",
+        "{oracle}/judge.py",
+        "--program",
+        "program/run",
+        "--spec-root",
+        ".",
+        "--check",
+        "check_03_usenet_unpack_failover_adv"
+      ],
+      "files": [],
+      "timeout_s": 120
+    },
+    {
+      "id": "check_04_bt_airvpn_recycle_subtitles_sync",
+      "argv": [
+        "python3",
+        "{oracle}/judge.py",
+        "--program",
+        "program/run",
+        "--spec-root",
+        ".",
+        "--check",
+        "check_04_bt_airvpn_recycle_subtitles_sync"
+      ],
+      "files": [],
+      "timeout_s": 150
+    },
+    {
+      "id": "check_05_crash_recovery_adv22_adv23",
+      "argv": [
+        "python3",
+        "{oracle}/judge.py",
+        "--program",
+        "program/run",
+        "--spec-root",
+        ".",
+        "--check",
+        "check_05_crash_recovery_adv22_adv23"
+      ],
+      "files": [],
+      "timeout_s": 240
+    },
+    {
+      "id": "check_06_storage_wal_fk_clock_rollback",
+      "argv": [
+        "python3",
+        "{oracle}/check_storage_wal.py",
+        "--program",
+        "program/run",
+        "--spec-root",
+        "."
+      ],
+      "files": [],
+      "timeout_s": 120
+    },
+    {
+      "id": "check_07_v2_cli_envelopes_hydration_lease",
+      "argv": [
+        "python3",
+        "{oracle}/check_v2_contract_clarifications.py",
+        "--program",
+        "program/run",
+        "--spec-root",
+        "."
+      ],
+      "files": [],
+      "timeout_s": 120
+    },
+    {
+      "id": "check_08_v3_readonly_adoption_parity",
+      "argv": [
+        "python3",
+        "{oracle}/check_v3_readonly_adoption_parity.py",
+        "--program",
+        "program/run",
+        "--spec-root",
+        "."
+      ],
+      "files": [],
+      "timeout_s": 120
+    }
+  ],
+  "open_questions": []
+}

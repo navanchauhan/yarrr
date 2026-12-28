@@ -1,0 +1,27 @@
+{
+  "added": [
+    "v3_readonly_adoption_parity"
+  ],
+  "changed": {
+    ".spec/conformance/manifest.json": "modified",
+    ".spec/conformance/vectors/v3_readonly_adoption_parity.json": "added",
+    ".spec/contracts/openapi.json": "modified",
+    "contracts/behavioral_contract.md": "modified",
+    "judge/README.md": "modified",
+    "judge/spec.charter-v0.json": "modified"
+  },
+  "charter": "charter/ratchet/v0",
+  "exceptions": {},
+  "from_commit": "",
+  "from_tree": "sha256:856cbda7b08e60744df4597277ba3f61f3a536e3bdfde746aad5a95d278c4e74",
+  "new_spec": "sha256:aba361e626df1c4ac9ccdae1229074876e435a19a1fc0faa6a14ea5a168696d0",
+  "scope": [
+    ".spec/**",
+    "contracts/**",
+    "judge/**",
+    "toolchain.blood-v0.0.25.json"
+  ],
+  "to_commit": "",
+  "to_oracle_tree": "sha256:de1bd4a4af5fa4806762bb99d9fa61e82ad409f3a75669803df81ced1751da6c",
+  "to_tree": "sha256:efff479499516b253bb56cd67eb958279dd1ac73eaa2b2c297eb98de1ce11cba"
+}

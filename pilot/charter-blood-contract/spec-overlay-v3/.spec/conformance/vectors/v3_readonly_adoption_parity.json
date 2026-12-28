@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0.0",
+  "contract_version": "v3_readonly_adoption_parity",
+  "suite": "v3_readonly_adoption_parity",
+  "visibility": "visible_to_workers_readonly",
+  "description": "Language-neutral public conformance vectors for v3 read-only adoption parity derived from Go baseline b10df51547a0ae943576fcfbd258697c8efefb25.",
+  "cases": [
+    {
+      "id": "ADOPT-V3-01",
+      "name": "Unhydrated disk-only TV adoption links preexisting episodes only and invents zero episodes",
+      "preconditions": [
+        "Fresh SQLite WAL database with series root folder containing invented unhydrated TV folders with SxxExx and dotted Sxx.Eyy video files plus trailer/sample/Extras decoys.",
+        "No prior POST /api/v1/media hydration for those series."
+      ],
+      "action": "POST /api/v1/library/adopt for the series root folder.",
+      "expected": {
+        "http_status": 200,
+        "adopted_items": "number of new series folders",
+        "adopted_files": "total matched non-decoy episode video files",
+        "files_renamed": 0,
+        "detail_episodes_count": 0,
+        "media_files_episode_id": "empty or unset when unhydrated",
+        "decoys_adopted": 0
+      }
+    },
+    {
+      "id": "ADOPT-V3-02",
+      "name": "Pre-hydrated TV series adoption preserves and links SxxExx and dotted Sxx.Eyy files to preexisting episode IDs",
+      "preconditions": [
+        "Series pre-hydrated via POST /api/v1/media with tvdb_id=371980 (Severance) into series root folder.",
+        "Existing non-canonical disk files placed inside the series folder using both S01E01 and dotted S01.E02 forms plus a sample decoy."
+      ],
+      "action": "POST /api/v1/library/adopt for the series root folder.",
+      "expected": {
+        "http_status": 200,
+        "adopted_items": 0,
+        "adopted_files": 2,
+        "files_renamed": 0,
+        "detail_episodes_count": "exact preexisting TVDB hydrated episode count (no invented extras)",
+        "linked_episode_ids_match_prehydrated": true,
+        "decoys_adopted": 0
+      }
+    },
+    {
+      "id": "ADOPT-V3-03",
+      "name": "Repeat idempotent adopt reports total matched adopted_files every call while deduplicating persisted rows",
+      "preconditions": [
+        "Movie root folder (with movies + trailer/sample decoys) and TV root folder already adopted once."
+      ],
+      "actions": [
+        "Call POST /api/v1/library/adopt a second time on the unchanged movie root and TV root.",
+        "Add one additional synthetic movie folder and call POST /api/v1/library/adopt a third time on the movie root."
+      ],
+      "expected": {
+        "second_call_adopted_items": 0,
+        "second_call_adopted_files": "total matched non-decoy video files in that root (NOT 0)",
+        "third_call_adopted_items": 1,
+        "third_call_adopted_files": "new total matched non-decoy video files in that root",
+        "files_renamed": 0,
+        "duplicate_media_items_or_files": 0,
+        "decoys_adopted": 0
+      }
+    },
+    {
+      "id": "ADOPT-V3-04",
+      "name": "Stat-able content-unreadable (0000) files adopt via metadata only and unknown root fails cleanly",
+      "preconditions": [
+        "Synthetic movie and TV directories with mode 0555 containing video files with mode 0000 (non-root open() fails with EACCES while stat() succeeds with size > 0)."
+      ],
+      "actions": [
+        "Verify open(..., 'rb') fails with EACCES under non-root UID.",
+        "Call POST /api/v1/library/adopt on both roots twice and compare tree manifest before and after.",
+        "Call POST /api/v1/library/adopt with unknown root_folder_id."
+      ],
+      "expected": {
+        "adopt_http_status": 200,
+        "files_renamed": 0,
+        "tree_manifest_unchanged": true,
+        "unknown_root_http_status": [400, 404],
+        "unknown_root_error_envelope": true
+      }
+    }
+  ]
+}

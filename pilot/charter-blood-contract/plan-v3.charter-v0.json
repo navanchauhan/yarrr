@@ -1,0 +1,62 @@
+{
+  "charter": "charter/reconstruction/v0",
+  "id": "yarrr-blood-rebuild-v3",
+  "given": [
+    ".humans/**",
+    ".spec/**",
+    "contracts/**",
+    "toolchain.blood-v0.0.25.json"
+  ],
+  "withheld": [
+    "judge/spec.charter-v0.json",
+    "judge/README.md"
+  ],
+  "reference": [
+    "reference/cmd/**",
+    "reference/internal/**"
+  ],
+  "shared_contracts": [
+    {
+      "file": ".spec/contracts/schema.sql",
+      "digest": "sha256:6b08de3bb56ff1401cc37abcadb333c9be33c9d2fa1527712b65a1cf6e3758a4",
+      "format": "sqlite-ddl",
+      "reason": "Canonical Yarrr SQLite schema contract (CREATE TABLE/CREATE INDEX + PRAGMA foreign_keys = ON;) shared verbatim between published spec and reference Go store initialization."
+    }
+  ],
+  "interface": {
+    "api": [
+      "Executable program/run implementing CLI (.spec/contracts/cli.schema.json v2, accepting BOTH `--flag=value` and `--flag value` syntax), HTTP/JSON REST API (.spec/contracts/openapi.json v3, 29 paths / 36 operations with complete machine-readable response envelopes, ID-only TMDB/TVDB hydration, and v3 read-only adoption parity semantics), Streamable HTTP /mcp and stdio MCP server (.spec/contracts/mcp.schema.json, 13 tools, 4 resources), and SSE /api/v1/events.",
+      "Supports `program/run serve --config=<path>|--config <path> [--twin-mode]`, `program/run mcp stdio --config=<path>|--config <path> [--twin-mode]`, `program/run version`, and thin HTTP CLI subcommands."
+    ],
+    "data": [
+      "Embedded SQLite database in WAL mode matching .spec/contracts/schema.sql with foreign keys and CHECK constraints enforced, advancing UTC SQL default timestamps, and live active worker_lease_id + heartbeat_at persistence on in-flight downloads.",
+      "Non-destructive metadata-only in-place adoption (no media content reads required, files_renamed == 0, zero invented episodes on unhydrated disk-only TV roots, total matched adopted_files counter on repeat calls).",
+      "Reads and writes Jellyfin-compatible XML .nfo files (.spec/contracts/schemas/nfo.schema.json), .en.srt subtitles, per-root .recycle/ entries, and BitTorrent .partfile companion spans with zero video duplication."
+    ],
+    "ui": [
+      "None in v1/v2/v3: agent- and API-first service with JSON HTTP responses, SSE event stream, JSON-RPC 2.0 MCP responses, and CLI stdout/stderr output only."
+    ],
+    "errors": [
+      "HTTP errors return structured ErrorEnvelope JSON ({error: {code, message, retryable}}) with exact OpenAPI status codes (400, 401, 403, 404, 409, 428, 500, 502, 503); CLI exits 0 on success, 1 on runtime/daemon startup error/HTTP>=400, 2 on unknown subcommand or client usage/flag validation error."
+    ]
+  },
+  "visual_evidence": [
+    {
+      "file": ".spec/contracts/openapi.json",
+      "shows": "Complete machine-readable HTTP wire contract, response envelopes, request bodies, adoption semantics, and ErrorEnvelope definitions (no graphical UI exists)."
+    }
+  ],
+  "compatibility": [
+    "100% black-box parity with deployed Yarrr Go baseline b10df51547a0ae943576fcfbd258697c8efefb25 across all 29 OpenAPI paths, 13 MCP tools, 4 MCP resources, CLI commands (both `--flag=value` and `--flag value`), Jellyfin naming/NFO layouts, HD 2GB/hr profile defaults, AirVPN fail-closed kill-switch, STORAGE-01..04, ADV-01..23, v2 CLI/envelope/hydration/lease clarifications, and v3 read-only adoption parity (ADOPT-V3-01..04).",
+    "Tower Linux x86_64 pre-Haswell CPU compatibility (glibc 2.43, SSE4.2/AVX without AVX2/BMI2) requiring --target linux-x64 with BLOOD_CPU=generic."
+  ],
+  "migrations": [
+    "Must open legacy v0.2.1 SQLite databases (.spec/conformance/fixtures/legacy_v021.sqlite.sql) online in WAL mode without data loss, adding ADV-23 recovery/lease columns and upgrading blocklist CHECK constraints."
+  ],
+  "non_goals": [
+    "Graphical web UI, books/music implementations, media transcoding/playback, default codec/HDR/audio scoring rules, non-OpenSubtitles subtitle providers, enabling LimeTorrents by default, multi-user RBAC, or production cutover prior to crypto/TLS audit and independent verifier signing."
+  ],
+  "open_decisions": [
+    "Internal Blood package layout, module architecture, concurrency primitives, and whether to use pure-Blood pkg/bsqlite or C FFI libsqlite3 and pure-Blood vs FFI decoders for RAR4/RAR5/PAR2/WireGuard/RS256, provided every contract invariant and black-box check holds."
+  ]
+}

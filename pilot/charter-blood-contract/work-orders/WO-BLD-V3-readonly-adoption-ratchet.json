@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0.0",
+  "id": "WO-BLD-V3",
+  "phase": "v3_readonly_adoption_parity_ratchet",
+  "title": "Narrow Charter v2 -> v3 Ratchet for Read-Only Adoption Parity (Unhydrated Disk-Only TV & Repeat Counter Semantics)",
+  "status": "PUBLISHED_AWAITING_REPAIRED_BLOOD_CANDIDATE",
+  "depends_on": [
+    "WO-BLD-04",
+    "WO-BLD-NEXT"
+  ],
+  "blocks": [
+    "WO-BLD-PERF-NATIVE-X64",
+    "WO-BLD-05",
+    "WO-BLD-06"
+  ],
+  "preserved_frozen_contracts": {
+    "v1_order_digest": "sha256:1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af",
+    "v1_archive_sha256": "sha256:87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3",
+    "v2_order_digest": "sha256:64258d90bb633b2daab66af7b3a81bbf4cc0391f193c44b890de0ccd38d59685",
+    "v2_archive_sha256": "sha256:cfe4022ea13543f03ee4170b6856598eb7bff4c7e8e0465252f25b11a03b9c8f",
+    "v2_candidate_a3a069a4_accepted_receipt_sha256": "sha256:3dc7df8f8bc5e51e34d2f5e033db69bcc068123f6cc40779b514259503d9bf5d",
+    "v1_v2_unmodified": true
+  },
+  "v3_contract_pins": {
+    "baseline_go_commit": "b10df51547a0ae943576fcfbd258697c8efefb25",
+    "charter_cli_commit": "0ec3262c587f96720a99a2dd09d7f642ed94757f",
+    "ratchet_v2_to_v3_digest": "sha256:0d740eaf50ee0564bee23e78f265fee1fb0dc57399ed5a496f26ec1c615d4941",
+    "ratchet_exceptions": {},
+    "v3_order_digest": "sha256:536467b1138b1f3b08ebd624bc0d1cff6c2edbbc7877bde2c05fe1deefc3a1bd",
+    "v3_judge_tree": "sha256:efff479499516b253bb56cd67eb958279dd1ac73eaa2b2c297eb98de1ce11cba",
+    "v3_oracle_tree": "sha256:de1bd4a4af5fa4806762bb99d9fa61e82ad409f3a75669803df81ced1751da6c",
+    "v3_builder_package_archive_path": "pilot/charter-blood-contract/dist/yarrr-blood-builder-package-v3.tar.gz",
+    "v3_builder_package_archive_sha256": "sha256:19cf29b2fcb7e2171d3444cd17b24287b2baa1ba01de3c784e767e0774217286",
+    "v3_builder_package_archive_bytes": 75145,
+    "v3_builder_package_file_count": 53,
+    "go_b10df515_v3_receipt_digest": "sha256:ce890c57919cef96f83c9339abc033e33027a0fcc0d930c46b7f7c327cc93adb",
+    "go_b10df515_v3_replay": "reproduced (8/8 PASS)",
+    "trusted_release_gate": "off (refused)"
+  },
+  "public_builder_delta_requirements": [
+    "ADOPT-V3-01: On unhydrated disk-only TV adoption (POST /api/v1/library/adopt over a series root without prior TVDB hydration), link adopted media_files.episode_id ONLY to preexisting hydrated episodes rows; DO NOT synthesize/insert episodes rows from filenames (GET /api/v1/media/{id} returns episodes: [] and files carry empty/unset episode_id); exclude trailers/samples/Extras; files_renamed == 0.",
+    "ADOPT-V3-02: Preserve pre-hydrated TV series episode linkage for BOTH SxxExx and dotted Sxx.Eyy files to exact preexisting hydrated episode IDs without inventing extra episodes or renaming files.",
+    "ADOPT-V3-03: Repeat idempotent POST /api/v1/library/adopt MUST return adopted_items == 0 (newly created items only; +N if N new folders added) and adopted_files == total matched non-decoy video files scanned/upserted on EVERY call (NOT newly inserted files only), while keeping persisted media_items/media_files deduplicated and files_renamed == 0.",
+    "ADOPT-V3-04: Adoption MUST rely solely on filesystem stat/dir metadata (succeeding over stat-able chmod 0000 content-unreadable media files without reading bytes or mutating the tree), and reject unknown root_folder_id with HTTP 400 or 404 ErrorEnvelope."
+  ],
+  "tower_and_benchmark_gate": {
+    "real_tower_or_native_benchmark_permitted_now": false,
+    "required_gates": [
+      "Repaired Blood candidate passes 8/8 on frozen v3 order sha256:536467b1138b1f3b08ebd624bc0d1cff6c2edbbc7877bde2c05fe1deefc3a1bd.",
+      "Tower 5-minute load average drops below 2.0 on 4 cores with stable live Yarrr service health (latest read-only check observed 5m load 6.00 >= 2.0 -> remains gated)."
+    ]
+  }
+}
