@@ -1,0 +1,9 @@
+{
+  "charter": "charter/claim/v0",
+  "order": "sha256:64258d90bb633b2daab66af7b3a81bbf4cc0391f193c44b890de0ccd38d59685",
+  "result": "done",
+  "changed_paths": [
+    "program/run",
+    "program/yarrr"
+  ]
+}

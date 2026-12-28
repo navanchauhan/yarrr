@@ -1,0 +1,407 @@
+{
+  "schema_version": "2.0.0",
+  "work_order": "WO-BLD-PERF",
+  "driver": "bench_driver_native_x64.py",
+  "mode": "functional_smoke_only_no_timing_claims",
+  "official_native_benchmark_valid": false,
+  "timing_claim_disclosure": "NOT VALID FOR NATIVE PERFORMANCE CLAIMS (functional smoke, emulated host, or reps < 5).",
+  "reps_per_workload": 1,
+  "schedule_seed": 1227,
+  "host_environment_and_confounds": {
+    "os": "Linux",
+    "release": "7.2.9-orbstack-00391-g2b298d05fbd4",
+    "machine": "x86_64",
+    "cpu_count_logical": 12,
+    "python_version": "3.11.2",
+    "pss_supported": true,
+    "pss_note": "Linux process-tree /proc/<pid>/smaps_rollup sum",
+    "process_tree_accounting": true,
+    "loadavg_start": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "cpu_model": "VirtualApple @ 2.50GHz",
+    "cpu_features": "aes sse4_2",
+    "ram_bytes": 8392278016,
+    "net_interfaces": [
+      "lo"
+    ],
+    "loopback_only_netns": true,
+    "cgroup_limits": {
+      "cpu_max": "100000 100000",
+      "memory_max": "1073741824",
+      "pids_max": "max"
+    },
+    "emulation_detected": true,
+    "emulation_reasons": [
+      "cpu_model_rosetta_or_virtualapple",
+      "kernel_release_orbstack",
+      "proc_self_maps_rosetta"
+    ],
+    "native_x64_linux_valid": false,
+    "loadavg_end": [
+      0.332,
+      0.08,
+      0.026
+    ]
+  },
+  "build_and_binary_artifacts_separate": {
+    "go-b10df51": {
+      "entrypoint_name": "run",
+      "entrypoint_size_bytes": 25555106,
+      "entrypoint_sha256": "sha256:373d8d8c37c9d2c986376a562f6ca17b1bcd9400f3e417dcf6546158d426d9ea",
+      "is_wrapper": false,
+      "binary_name": "run",
+      "binary_size_bytes": 25555106,
+      "binary_sha256": "sha256:373d8d8c37c9d2c986376a562f6ca17b1bcd9400f3e417dcf6546158d426d9ea",
+      "elf_machine": "x86_64",
+      "elf_dynamic_needed": [],
+      "clean_compile_time_ms": null
+    },
+    "blood-a3a069a4": {
+      "entrypoint_name": "run",
+      "entrypoint_size_bytes": 92,
+      "entrypoint_sha256": "sha256:1131c6db6688e9a81c184b4b9bf7a24a04ad0640a9aa7d5c9c1fb47ea33df46f",
+      "is_wrapper": true,
+      "binary_name": "yarrr",
+      "binary_size_bytes": 1588376,
+      "binary_sha256": "sha256:4cf26a511a1a67579a19e52cfddca2ea8f3532cb3548ef785bfdfef2e8f372cd",
+      "elf_machine": "x86_64",
+      "elf_dynamic_needed": [
+        "libc.so.6",
+        "libcrypto.so.3",
+        "libssl.so.3"
+      ],
+      "clean_compile_time_ms": null
+    }
+  },
+  "workloads": {
+    "W1_cold_start_readiness": {
+      "schedule": [
+        "B_then_A"
+      ],
+      "go-b10df51": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 1,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cold_start_ms",
+            "cpu_ms",
+            "idle_pss_mb",
+            "idle_rss_mb"
+          ]
+        },
+        "metrics": null
+      },
+      "blood-a3a069a4": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 2,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cold_start_ms",
+            "cpu_ms",
+            "idle_pss_mb",
+            "idle_rss_mb"
+          ]
+        },
+        "metrics": null
+      },
+      "comparable": false,
+      "status": "functional_smoke_pass",
+      "ratios_b_over_a": null
+    },
+    "W2_api_read_concurrency": {
+      "schedule": [
+        "B_then_A"
+      ],
+      "go-b10df51": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 1,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cold_p50_ms",
+            "cold_p95_ms",
+            "cold_p99_ms",
+            "cpu_ms_per_req",
+            "peak_pss_mb",
+            "peak_rss_mb",
+            "throughput_req_s",
+            "warm_p50_ms",
+            "warm_p95_ms",
+            "warm_p99_ms"
+          ]
+        },
+        "metrics": null
+      },
+      "blood-a3a069a4": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 2,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cold_p50_ms",
+            "cold_p95_ms",
+            "cold_p99_ms",
+            "cpu_ms_per_req",
+            "peak_pss_mb",
+            "peak_rss_mb",
+            "throughput_req_s",
+            "warm_p50_ms",
+            "warm_p95_ms",
+            "warm_p99_ms"
+          ]
+        },
+        "metrics": null
+      },
+      "comparable": false,
+      "status": "functional_smoke_pass",
+      "ratios_b_over_a": null
+    },
+    "W3_sqlite_write_reopen": {
+      "schedule": [
+        "B_then_A"
+      ],
+      "go-b10df51": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 1,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cpu_ms_per_op",
+            "peak_pss_mb",
+            "peak_rss_mb",
+            "reopen_ms",
+            "write_ops_s",
+            "write_p50_ms",
+            "write_p95_ms",
+            "write_p99_ms"
+          ]
+        },
+        "metrics": null
+      },
+      "blood-a3a069a4": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 2,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cpu_ms_per_op",
+            "peak_pss_mb",
+            "peak_rss_mb",
+            "reopen_ms",
+            "write_ops_s",
+            "write_p50_ms",
+            "write_p95_ms",
+            "write_p99_ms"
+          ]
+        },
+        "metrics": null
+      },
+      "comparable": false,
+      "status": "functional_smoke_pass",
+      "ratios_b_over_a": null
+    },
+    "W4_catalog_adopt_scan": {
+      "schedule": [
+        "B_then_A"
+      ],
+      "go-b10df51": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 1,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cold_adopt_ms",
+            "cpu_ms_per_file",
+            "peak_pss_mb",
+            "peak_rss_mb",
+            "warm_readopt_ms"
+          ]
+        },
+        "metrics": null
+      },
+      "blood-a3a069a4": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 2,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cold_adopt_ms",
+            "cpu_ms_per_file",
+            "peak_pss_mb",
+            "peak_rss_mb",
+            "warm_readopt_ms"
+          ]
+        },
+        "metrics": null
+      },
+      "comparable": false,
+      "status": "functional_smoke_pass",
+      "ratios_b_over_a": null
+    },
+    "W5_mixed_api_workload": {
+      "schedule": [
+        "B_then_A"
+      ],
+      "go-b10df51": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 1,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cpu_ms_per_req",
+            "p50_ms",
+            "p95_ms",
+            "p99_ms",
+            "peak_pss_mb",
+            "peak_rss_mb",
+            "throughput_req_s"
+          ]
+        },
+        "metrics": null
+      },
+      "blood-a3a069a4": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 2,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cpu_ms_per_req",
+            "p50_ms",
+            "p95_ms",
+            "p99_ms",
+            "peak_pss_mb",
+            "peak_rss_mb",
+            "throughput_req_s"
+          ]
+        },
+        "metrics": null
+      },
+      "comparable": false,
+      "status": "functional_smoke_pass",
+      "ratios_b_over_a": null
+    },
+    "W6_synthetic_nntp_throughput": {
+      "schedule": [
+        "B_then_A"
+      ],
+      "go-b10df51": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 1,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cpu_ms_per_mib",
+            "peak_pss_mb",
+            "peak_rss_mb",
+            "throughput_mib_s",
+            "wall_ms"
+          ]
+        },
+        "metrics": null
+      },
+      "blood-a3a069a4": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 2,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cpu_ms_per_mib",
+            "peak_pss_mb",
+            "peak_rss_mb",
+            "throughput_mib_s",
+            "wall_ms"
+          ]
+        },
+        "metrics": null
+      },
+      "comparable": false,
+      "status": "functional_smoke_pass",
+      "ratios_b_over_a": null
+    },
+    "W7_synthetic_bt_throughput": {
+      "schedule": [
+        "B_then_A"
+      ],
+      "go-b10df51": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 1,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cpu_ms_per_mib",
+            "peak_pss_mb",
+            "peak_rss_mb",
+            "throughput_mib_s",
+            "wall_ms"
+          ]
+        },
+        "metrics": null
+      },
+      "blood-a3a069a4": {
+        "status": "functional_smoke_ok",
+        "ok_reps": 1,
+        "total_reps": 1,
+        "max_process_count": 2,
+        "telemetry_checks": {
+          "rss_measured": true,
+          "pss_measured": true,
+          "metric_keys_present": [
+            "cpu_ms_per_mib",
+            "peak_pss_mb",
+            "peak_rss_mb",
+            "throughput_mib_s",
+            "wall_ms"
+          ]
+        },
+        "metrics": null
+      },
+      "comparable": false,
+      "status": "functional_smoke_pass",
+      "ratios_b_over_a": null
+    }
+  }
+}

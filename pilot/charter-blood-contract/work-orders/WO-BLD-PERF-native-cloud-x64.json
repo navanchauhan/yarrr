@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0.0",
+  "id": "WO-BLD-PERF-NATIVE-X64",
+  "parent_work_order": "WO-BLD-PERF",
+  "phase": "off_tower_native_x64_synthetic_benchmarks",
+  "title": "Reproducible Native Off-Tower Linux x86_64 Paired AB/BA Synthetic Benchmark Kit (Go b10df51 vs Blood a3a069a4)",
+  "status": "ready_for_root_native_cloud_execution",
+  "depends_on": [
+    "WO-BLD-04",
+    "WO-BLD-NEXT-TOWER-PREFLIGHT"
+  ],
+  "blocks": [
+    "WO-BLD-06"
+  ],
+  "tower_gate_status": {
+    "tower_execution_permitted_now": false,
+    "reason": "Tower preflight observed 4-core load average 7.27-7.96 (1m/5m/15m). All Tower workloads and read-only library shadow walks remain paused until sustained 5m load < 2.0 and stable live service.",
+    "coolify_probing_or_use": "explicitly_prohibited",
+    "production_changes": "none"
+  },
+  "frozen_contract_immutability": {
+    "v1_order_digest": "sha256:1c0e833d387e0160e44f206bd109a85597e0a2f2de9d582ee443c65f526f99af",
+    "v2_order_digest": "sha256:64258d90bb633b2daab66af7b3a81bbf4cc0391f193c44b890de0ccd38d59685",
+    "v1_archive_sha256": "sha256:87e20b5b997947a27498ebc1e3850a5a25db13d0cc08ce57e745d0eb622d12e3",
+    "v2_archive_sha256": "sha256:cfe4022ea13543f03ee4170b6856598eb7bff4c7e8e0465252f25b11a03b9c8f",
+    "oracle_modified": false,
+    "correctness_gates_weakened": false
+  },
+  "subjects": {
+    "reference_a_go": {
+      "label": "go-b10df51",
+      "repo": "https://github.com/navanchauhan/yarrr.git",
+      "commit_sha": "b10df51547a0ae943576fcfbd258697c8efefb25",
+      "build_command": "CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -trimpath -buildvcs=false -ldflags='-s -w' -o <out>/run ./cmd/yarrr",
+      "architecture": "single_process_static_elf"
+    },
+    "candidate_b_blood": {
+      "label": "blood-a3a069a4",
+      "source_branch": "pilot/charter-blood-candidate",
+      "source_commit_sha": "a3a069a4e99be167adbbeed730cb1adf2bcfe910",
+      "source_tree_sha": "93cbf01bb83f99e1c97344416ab0b61c6fc916cd",
+      "private_bundle_sha256": "sha256:130483b848c3b8729524eeac05b0156eab258a4db087c4043a29d910f1a3f36c",
+      "private_bundle_bytes": 882678,
+      "elf_binary_sha256": "sha256:4cf26a511a1a67579a19e52cfddca2ea8f3532cb3548ef785bfdfef2e8f372cd",
+      "elf_binary_bytes": 1588376,
+      "elf_abi": "x86_64, max GLIBC_2.34, OPENSSL_3.0.0, BLOOD_CPU=generic",
+      "required_runtime_libs": [
+        "libc.so.6",
+        "libcrypto.so.3",
+        "libssl.so.3",
+        "libsqlite3.so.0",
+        "libarchive.so.13"
+      ],
+      "architecture": "two_process_serve_with_worker_via_wrapper_run"
+    }
+  },
+  "portability_and_fairness_upgrades": [
+    "Full Linux /proc process-tree RSS, PSS (smaps_rollup), and CPU (utime+stime+cutime+cstime across root + live descendants) accounting so 2-process Blood and 1-process Go are measured on strictly equal footing.",
+    "Thin-wrapper resolution (program/run 92 B -> program/yarrr 1,588,376 B) + --verify-elf-sha-b SHA-256 pinning.",
+    "Process-group teardown (start_new_session=True, SIGTERM->SIGKILL) preventing residual worker processes between repetitions.",
+    "Emulation detector + --require-native and --require-loopback-only mechanical refusal guards.",
+    "--functional-smoke-only mode suppressing timing outputs (metrics=null) so emulated verification cannot be misquoted as native performance."
+  ],
+  "execution_constraints": {
+    "target_host": "Independent native x86_64 Linux cloud host (NOT Rosetta Mac, NOT Tower, NOT Coolify)",
+    "network_isolation": "Loopback-only zero-egress (--network=none container or unshare --net with lo up); no real providers, downloads, or credentials",
+    "filesystem_isolation": "Read-only repo & binary mounts, dedicated ephemeral tmpfs/tempdir for SQLite WAL and synthetic fixtures, zero live media access",
+    "minimum_repetitions": 5,
+    "schedule": "Interleaved balanced randomized AB/BA (--reps 5 --seed 1227) across all 7 workloads W1..W7",
+    "timing_claims_policy": "Zero performance claims permitted until native paired x86_64 AB/BA run completes with official_native_benchmark_valid=true."
+  },
+  "artifacts": {
+    "driver": "pilot/charter-blood-contract/benchmark/bench_driver_native_x64.py",
+    "runbook": "pilot/charter-blood-contract/benchmark/NATIVE_X64_CLOUD_RUNBOOK.md",
+    "protocol": "pilot/charter-blood-contract/benchmark/PROTOCOL.md",
+    "functional_smoke_evidence_no_timings": "pilot/charter-blood-contract/evidence/bench_native_x64_driver_functional_smoke.json"
+  }
+}

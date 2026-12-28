@@ -1,0 +1,64 @@
+{
+  "base_commit": "",
+  "base_tree": "sha256:856cbda7b08e60744df4597277ba3f61f3a536e3bdfde746aad5a95d278c4e74",
+  "build": {},
+  "candidate_commit": "",
+  "candidate_tree": "sha256:62ac1d4c5da18251a02176301f2aea3ebf71889159f2c10817feb47c06866f9d",
+  "changed": {
+    "program/run": "added",
+    "program/yarrr": "added"
+  },
+  "charter": "charter/receipt/v0",
+  "checks": [
+    {
+      "detail": "exit code 0",
+      "id": "check_01_interface_auth_mcp_cli",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "check_02_catalog_naming_profiles_adv",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "check_03_usenet_unpack_failover_adv",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "check_04_bt_airvpn_recycle_subtitles_sync",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "check_05_crash_recovery_adv22_adv23",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "check_06_storage_wal_fk_clock_rollback",
+      "status": "passed"
+    },
+    {
+      "detail": "exit code 0",
+      "id": "check_07_v2_cli_envelopes_hydration_lease",
+      "status": "passed"
+    }
+  ],
+  "claim": "sha256:7518548e05ee2904754c12deb232193b1910e87181880614b68bc8cf2332aee2",
+  "claimed": "done",
+  "ignored": [],
+  "isolation": {
+    "extra_reads": [],
+    "mode": "local",
+    "note": "Fresh temporary copy per check and a reduced environment. Not isolated: checks can use the network and read or change any file this user can."
+  },
+  "oracle": {
+    "commit": "",
+    "tree": "sha256:0c1d9137f700af5ba052b3adf166a0c8974310fc397df94bf2f0792a9bcc13fa"
+  },
+  "order": "sha256:64258d90bb633b2daab66af7b3a81bbf4cc0391f193c44b890de0ccd38d59685",
+  "verdict": "accepted",
+  "violations": []
+}

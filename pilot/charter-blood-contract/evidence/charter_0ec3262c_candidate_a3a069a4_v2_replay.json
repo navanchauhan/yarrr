@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0.0",
+  "campaign_id": "yarrr-blood-campaign-1227",
+  "contract_version": "v2_cli_envelopes_hydration_lease",
+  "charter_cli_commit_sha": "0ec3262c587f96720a99a2dd09d7f642ed94757f",
+  "trust_and_custody_disclosure": {
+    "charter_isolation_mode": "local",
+    "signed_receipt": false,
+    "release_gate_open": false,
+    "execution_container": "yarrr-blood-judge-x64:bookworm-libarchive-v1 (sha256:d8cae9562ced93370cc91a188acb91130325a3ae1168dfb5b98f09b825d08b09), --network=none, --read-only, --cap-drop=ALL, --user 65534:65534, --cpus=1, --memory=1024m",
+    "host_emulation_note": "Executed under off-Tower macOS OrbStack Rosetta linux/amd64 container; functional conformance only, NOT native performance and NOT an independent source rebuild (authorized transferred binary evaluated).",
+    "limitations": [
+      "LOCAL UNSIGNED REVIEW-ONLY REHEARSAL (--isolation local, --release off). Charter 0ec3262c refuses signing in local mode.",
+      "Authorized transferred binary (not independently rebuilt from source by external judge); independent signer custody and VM isolation are not established.",
+      "Does not authorize production cutover or Tower write operations."
+    ]
+  },
+  "pinned_v2_order": {
+    "order_path": "pilot/charter-blood-contract/evidence/order_rebuild_v2.json",
+    "order_digest": "sha256:64258d90bb633b2daab66af7b3a81bbf4cc0391f193c44b890de0ccd38d59685",
+    "base_tree": "sha256:856cbda7b08e60744df4597277ba3f61f3a536e3bdfde746aad5a95d278c4e74",
+    "oracle_tree": "sha256:0c1d9137f700af5ba052b3adf166a0c8974310fc397df94bf2f0792a9bcc13fa"
+  },
+  "candidate_a3a069a4_pins": {
+    "source_branch": "pilot/charter-blood-candidate",
+    "source_commit_sha": "a3a069a4e99be167adbbeed730cb1adf2bcfe910",
+    "source_tree_sha": "93cbf01bb83f99e1c97344416ab0b61c6fc916cd",
+    "private_bundle_sha256": "sha256:130483b848c3b8729524eeac05b0156eab258a4db087c4043a29d910f1a3f36c",
+    "private_bundle_bytes": 882678,
+    "program_run_sha256": "sha256:1131c6db6688e9a81c184b4b9bf7a24a04ad0640a9aa7d5c9c1fb47ea33df46f",
+    "program_yarrr_sha256": "sha256:4cf26a511a1a67579a19e52cfddca2ea8f3532cb3548ef785bfdfef2e8f372cd",
+    "program_yarrr_bytes": 1588376,
+    "candidate_tree": "sha256:62ac1d4c5da18251a02176301f2aea3ebf71889159f2c10817feb47c06866f9d",
+    "claim_path": "pilot/charter-blood-contract/evidence/claim_candidate_a3a069a4_v2.json",
+    "claim_sha256": "sha256:7518548e05ee2904754c12deb232193b1910e87181880614b68bc8cf2332aee2",
+    "receipt_path": "pilot/charter-blood-contract/evidence/receipt_candidate_a3a069a4_v2_local_rehearsal.json",
+    "receipt_sha256": "sha256:3dc7df8f8bc5e51e34d2f5e033db69bcc068123f6cc40779b514259503d9bf5d"
+  },
+  "charter_check_v2": {
+    "returncode": 0,
+    "stdout": "accepted sha256:3dc7df8f8bc5e51e34d2f5e033db69bcc068123f6cc40779b514259503d9bf5d",
+    "checks_passed": 7,
+    "checks_total": 7,
+    "verdict": "accepted",
+    "violations": []
+  },
+  "charter_replay_v2": {
+    "returncode": 0,
+    "stdout": "reproduced",
+    "bit_exact_match": true
+  },
+  "charter_gate_review_v2": {
+    "returncode": 0,
+    "stdout": "review permitted",
+    "stderr": "receipt signed by: not established; checks ran in: local mode\nCharter does not perform it."
+  },
+  "charter_gate_release_v2": {
+    "returncode": 1,
+    "stdout": "",
+    "stderr": "refused: release is off in this order"
+  }
+}
